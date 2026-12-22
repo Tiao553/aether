@@ -1,0 +1,8 @@
+{
+  "schema": "r05.Envelope/v1",
+  "cli_version": "0.1.0",
+  "request_id": "req-invalid-001",
+  "producer": "fixture",
+  "outcome": { "kind": "ok", "data": {} },
+  "timestamp": "2026-12-22T14:00:00.000Z"
+}

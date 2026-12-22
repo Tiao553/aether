@@ -1,0 +1,9 @@
+{
+  "schema": "themis.TaskAuthorization/v3",
+  "authorization_id": "auth-inv-01",
+  "task_id": "T-01",
+  "scope": { "workspace_id": "ws-01", "project_id": "proj-a", "role": "builder" },
+  "status": "active",
+  "issued_at": "2026-12-22T14:00:00.000Z",
+  "expires_at": "2026-12-23T14:00:00.000Z"
+}

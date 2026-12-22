@@ -1,0 +1,74 @@
+name: aether
+cli_version: 0.1.0
+ecosystem: olimpo
+contract_standard: r05.local.v1
+json_schema_draft: "https://json-schema.org/draft/2020-12/schema"
+runtime:
+  node_min: "24.0.0"
+  sqlite_driver: "node:sqlite"
+  determinism: "D3"
+commands:
+  active_r0:
+    - id: doctor
+      description: "Verifica ambiente Node LTS, node:sqlite/FTS5 e schemas carregados"
+    - id: describe
+      description: "Publica comandos, versões de schema e tabela canônica de exit codes"
+    - id: "contracts validate"
+      description: "Valida arquivo JSON local contra schema registrado em contracts/"
+  planned:
+    - id: "context admit"
+      round: R1
+    - id: "output filter|offload|restore"
+      round: R2
+    - id: "window inspect|maintain"
+      round: R2
+    - id: "session checkpoint|restore"
+      round: R4
+    - id: "benchmark run"
+      round: R4
+    - id: "ctx read"
+      round: R3
+contracts:
+  - id: "r05.Envelope/v1"
+    file: "contracts/r05.envelope.v1.schema.json"
+    producer: "any"
+    consumer: "olimpo"
+  - id: "aether.ContextRequest/v1"
+    file: "contracts/aether.context-request.v1.schema.json"
+    producer: "harness"
+    consumer: "aether"
+  - id: "aether.ContextProjection/v1"
+    file: "contracts/aether.context-projection.v1.schema.json"
+    producer: "aether"
+    consumer: "harness"
+  - id: "aether.HookEnvelope/v1"
+    file: "contracts/aether.hook-envelope.v1.schema.json"
+    producer: "harness"
+    consumer: "aether"
+  - id: "aether.MetricEvent/v1"
+    file: "contracts/aether.metric-event.v1.schema.json"
+    producer: "aether"
+    consumer: "telemetry"
+  - id: "themis.TaskHandoff/v3"
+    file: "contracts/external/themis.task-handoff.v3.schema.json"
+    producer: "themis"
+    consumer: "aether"
+  - id: "themis.TaskAuthorization/v3"
+    file: "contracts/external/themis.task-authorization.v3.schema.json"
+    producer: "themis"
+    consumer: "aether"
+  - id: "metis.Contribution/v1"
+    file: "contracts/external/metis.contribution.v1.schema.json"
+    producer: "metis"
+    consumer: "aether"
+  - id: "logos.OntologyProjection/v1"
+    file: "contracts/external/logos.ontology-projection.v1.schema.json"
+    producer: "logos"
+    consumer: "aether"
+exit_codes:
+  0: OK
+  2: INVALID_SCHEMA_OR_ARGS
+  3: BLOCKED_REQUIRED_CONTEXT
+  4: CAS_REVISION_CONFLICT
+  5: PROVIDER_UNAVAILABLE
+  6: OPERATIONAL_FAILURE

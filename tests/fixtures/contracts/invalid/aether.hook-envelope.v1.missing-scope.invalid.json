@@ -1,0 +1,9 @@
+{
+  "schema": "aether.HookEnvelope/v1",
+  "event_id": "hk-inv-01",
+  "session_id": "sess-01",
+  "harness_id": "opencode",
+  "event": "post.tool",
+  "timestamp": "2026-12-22T14:01:00.000Z",
+  "payload": {}
+}

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/aether.metric-event.v1.schema.json",
+  "title": "aether.MetricEvent/v1",
+  "description": "Evento append-only de telemetria de custo líquido com suporte explícito a UNKNOWN.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "event_id",
+    "session_id",
+    "timestamp",
+    "active_tokens",
+    "lacuna_tokens",
+    "cache_read",
+    "cache_write",
+    "latency_ms",
+    "scope"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aether.MetricEvent/v1"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "active_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "lacuna_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cache_read": {
+      "$ref": "#/$defs/ObservableInt"
+    },
+    "cache_write": {
+      "$ref": "#/$defs/ObservableInt"
+    },
+    "latency_ms": {
+      "$ref": "#/$defs/ObservableNumber"
+    },
+    "restore_count": {
+      "$ref": "#/$defs/ObservableInt"
+    },
+    "scope": {
+      "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Scope"
+    }
+  },
+  "$defs": {
+    "ObservableInt": {
+      "oneOf": [
+        { "type": "integer", "minimum": 0 },
+        { "const": "UNKNOWN" }
+      ]
+    },
+    "ObservableNumber": {
+      "oneOf": [
+        { "type": "number", "minimum": 0 },
+        { "const": "UNKNOWN" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "schema": "aether.HookEnvelope/v1",
+  "event_id": "hk-inv-02",
+  "session_id": "sess-01",
+  "harness_id": "opencode",
+  "event": "invalid.event",
+  "scope": { "workspace_id": "ws-01", "project_id": "proj-a", "role": "builder" },
+  "timestamp": "not-a-date",
+  "payload": {}
+}

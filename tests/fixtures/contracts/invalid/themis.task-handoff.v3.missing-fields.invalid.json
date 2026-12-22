@@ -1,0 +1,9 @@
+{
+  "schema": "themis.TaskHandoff/v3",
+  "task_id": "T-inv-01",
+  "revision": "rev-001",
+  "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "scope": { "workspace_id": "ws-01", "project_id": "proj-a", "role": "builder" },
+  "objective": "Missing write_scope and criteria.",
+  "layer_hint": "L0"
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/external/themis.task-handoff.v3.schema.json",
+  "title": "themis.TaskHandoff/v3",
+  "description": "Contrato de fronteira de handoff emitido pelo Themis (protegido em L0).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "task_id",
+    "revision",
+    "digest",
+    "scope",
+    "write_scope",
+    "objective",
+    "acceptance_criteria",
+    "layer_hint"
+  ],
+  "properties": {
+    "schema": {
+      "const": "themis.TaskHandoff/v3"
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "digest": {
+      "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Sha256Digest"
+    },
+    "scope": {
+      "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Scope"
+    },
+    "write_scope": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "objective": {
+      "type": "string",
+      "minLength": 1
+    },
+    "acceptance_criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "layer_hint": {
+      "const": "L0"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "trace_id": "session-pressure-01",
+  "description": "Trace determinístico de pressão progressiva da janela L0-L3 para validar AIMD + Lacuna em R1/R2.",
+  "model_profile": {
+    "id": "claude-sonnet-4",
+    "input_limit": 200000,
+    "output_reserve": 8192,
+    "lacuna_ratio": 0.3
+  },
+  "scope": {
+    "workspace_id": "ws-01",
+    "project_id": "proj-a",
+    "role": "builder"
+  },
+  "turns": [
+    { "turn": 1, "event": "session.start", "expected_revision": 0, "layer": "L0", "tokens": 1200, "expected_state": "FLOW_NORMAL" },
+    { "turn": 2, "event": "pre.prompt", "expected_revision": 1, "layer": "L1", "tokens": 6400, "expected_state": "FLOW_NORMAL" },
+    { "turn": 3, "event": "post.tool", "expected_revision": 2, "layer": "L3", "tokens": 28000, "artifact": "tests/fixtures/outputs/pytest-fail.log", "expected_state": "FLOW_NORMAL" },
+    { "turn": 4, "event": "post.tool", "expected_revision": 3, "layer": "L3", "tokens": 105000, "artifact": "tests/fixtures/outputs/tsc-fail.log", "expected_state": "MICRO_PRESSURE" },
+    { "turn": 5, "event": "pre.model", "expected_revision": 4, "layer": "L3", "tokens": 0, "expected_cache_prefix_intact": true, "expected_state": "FLOW_NORMAL" }
+  ]
+}

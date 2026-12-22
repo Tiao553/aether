@@ -1,0 +1,36 @@
+{
+  "schema": "aether.ContextProjection/v1",
+  "request_id": "req-9f81",
+  "status": "ok",
+  "revision": 8,
+  "window_state": "FLOW_NORMAL",
+  "budget": {
+    "available_b": 185000,
+    "used_tokens": 24310,
+    "lacuna_free_tokens": 160690,
+    "cache_prefix_intact": true
+  },
+  "admitted_items": [
+    {
+      "item_id": "it-01",
+      "layer": "L0",
+      "ref": "handoff:T-20261222-r0",
+      "tokens": 1200,
+      "mode": "full"
+    },
+    {
+      "item_id": "it-99",
+      "layer": "L3",
+      "ref": "artifact:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "tokens": 190,
+      "mode": "micro_folded_handle"
+    }
+  ],
+  "omissions": [
+    {
+      "ref": "log:pytest-01",
+      "reason": "tcp_micro_fold",
+      "restore_uri": "artifact:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ]
+}

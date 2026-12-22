@@ -1,0 +1,253 @@
+# Aether CLI — Round Control (AgentSpec SDD)
+
+> Documento operacional de rastreamento de rounds, gates de qualidade, ADRs e cortes de escopo para a construção da CLI **Aether** no ecossistema **Olimpo**, seguindo o ciclo Spec-Driven Development (SDD) do AgentSpec.
+
+---
+
+## 1. Metadados de Governança
+
+| Atributo | Valor |
+| :--- | :--- |
+| **Projeto** | `Aether CLI` (Ecossistema `Olimpo`) |
+| **Repositório Local** | `c:\Users\sebas\Documents\projetos\olimpo\aether` |
+| **Estratégia Ativa** | Abordagem A — **MVP F1-A autônomo em 4 rounds** (`R0 → R1 → R2 → R4`) + **Onda 2 mapeada** (`R3`, `R5`) |
+| **Determinismo do MVP** | **100% D3** (sem resumo semântico LLM D2 no MVP; `COMPACTION` via `checkpoint + renew` determinístico) |
+| **Fontes Canônicas (Notion)** | `Projects / Olimpo` (`v0.2`, ID `4396da43-5be4-8175-9459-cc51f8e55782`, atualizado em `2026-12-17`)<br>`Projects / Olimpo / Aether / Arquitetura — Intenção e Design de Solução` (`v0.4`, ID `4386da43-5be4-81fd-86d7-e8d585a2a03f`, atualizado em `2026-12-17`) |
+| **Documento de Origem** | [.agents/sdd/features/BRAINSTORM_AETHER_CLI.md](../.agents/sdd/features/BRAINSTORM_AETHER_CLI.md) |
+| **Status Atual** | `Round 0 — Fase 4 (/ship) CONCLUÍDA (96.91/100 PASS; tags r0-contracts-cli-foundation / v0.1.0-r0) — Round 1 liberado para /define` |
+| **Próximo Passo** | `Round 1 — /define R1-CONTROL-PLANE-CORE (AE-01, AE-04, AE-06)` |
+| **Última Atualização** | `2026-12-22` |
+
+> [!WARNING]
+> **Divergência documental registrada (Notion):** a página-mãe `Aether` (`4386da43-5be4-8116-934d-f339a153cfab`) ainda exibe o status *"arquitetura v0.1 para revisão; não autoriza implementação"*, enquanto sua subpágina ativa `Arquitetura — Intenção e Design de Solução` já está consolidada em **v0.4** (pós-auditoria de 7 ciclos). Além disso, `02 — Roadmap` (`4386da43-5be4-81dd-b29f-cdf03d1736eb`) está explicitamente marcado como **rascunho histórico não vigente**. Este `design/ROUND_CONTROL.md` atua como a trilha operacional local de SDD do repositório `aether`.
+
+---
+
+## 2. Estratégia de Ondas e Matriz Mestre de Rounds
+
+A construção segue fatias verticais independentes e testáveis alinhadas aos *seams* da arquitetura v0.4 e ao roadmap integrado `F0–F4` do Olimpo:
+
+- **Onda 1 — MVP F1-A Autônomo (4 Rounds SDD):** `R0` → `R1` → `R2` → `R4`. Entrega a CLI determinística completa operando com providers simulados (sem exigir `Tree-sitter`, daemon, `graph.db`, plugin do Olimpo ou adapter real de host).
+- **Onda 2 — Expansão CTX & Harnesses Reais (2 Rounds SDD):** `R3` (Plano de Dados `CTX` com `ripgrep` + `Tree-sitter` + MCP opcional) e `R5` (Adapters reais de harness via `LifecycleBridge`). O `R3` pode iniciar em paralelo ao `R2`/`R4` após o aceite do `R1`.
+
+```mermaid
+flowchart LR
+  B["Fase 0: /brainstorm (DONE)"] --> R0["R0: Contratos & CLI Base (Onda 1)"]
+  R0 --> R1["R1: Control Plane L0-L3 & CAS (Onda 1)"]
+  R1 --> R2["R2: TCP/AIMD & OutputFilter/Blob (Onda 1)"]
+  R2 --> R4["R4: Checkpoint & Telemetria (Onda 1)"]
+  R1 -.->|"Paralelo opcional"| R3["R3: CTX Data Plane (Onda 2)"]
+  R4 --> R5["R5: Harness Adapters (Onda 2)"]
+  R3 --> R5
+```
+
+### Matriz Mestre de Rastreamento
+
+Legenda de status: `PENDING` | `READY_FOR_DEFINE` | `IN_PROGRESS` | `OPEN` | `LOCKED` | `PASS` | `SHIPPED` | `BLOCKED` | `DEFERRED`.
+
+| Round | Feature SDD | Onda | Requisitos (AE / Olimpo) | Dependências | Define | Design | Build | Validate (`Spec/Code/Deliv/Council`) | Ship | Gate | Commit / Tag |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **R0** | `R0-CONTRACTS-CLI-FOUNDATION` | Onda 1 (MVP) | Olimpo `F0` / `R05` (local), CLI base | Brainstorm `DONE` | `PASS (15/15)` | `PASS` | `PASS` | `98.2 / 96.4 / 96.2 / 96.9 (PASS)` | `PASS` | `SHIPPED` | `r0-contracts-cli-foundation` / `v0.1.0-r0` (`master`) |
+| **R1** | `R1-CONTROL-PLANE-CORE` | Onda 1 (MVP) | `AE-01`, `AE-04`, `AE-06` | `R0` `PASS` | `READY_FOR_DEFINE` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `OPEN` | `-` |
+| **R2** | `R2-TCP-AIMD-OUTPUT-PLANE` | Onda 1 (MVP) | `AE-02`, `AE-05` | `R1` `PASS` | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `LOCKED` | `-` |
+| **R4** | `R4-CONTINUITY-TELEMETRY` | Onda 1 (MVP) | `AE-07`, `AE-08` | `R2` `PASS` | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `LOCKED` | `-` |
+| **R3** | `R3-CTX-DATA-PLANE` | Onda 2 | `AE-03` | `R1` `PASS` | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `DEFERRED` | `-` |
+| **R5** | `R5-HARNESS-ADAPTERS` | Onda 2 | Olimpo `F2` / `F4`, Seção 8 v0.4 | `R4` `PASS` (+ `R3` p/ E2E completo) | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `DEFERRED` | `-` |
+
+---
+
+## 3. Especificação Operacional de Cada Round
+
+### Round 0 — `R0-CONTRACTS-CLI-FOUNDATION` (Onda 1 — MVP)
+
+- **Objetivo e Seams:**
+  - Estabelecer o scaffold TypeScript strict em Node.js LTS (compatível com Windows 11 + Git Bash 5.3 / Linux), tooling de build/lint/test (`Vitest` + `fast-check`) e validação de contratos (`Ajv` JSON Schema 2020-12).
+  - Publicar contratos locais auto-contidos em `contracts/`, já aderentes ao envelope comum `R05` proposto no Olimpo (identidade, escopo, referência, provider, versão, resposta, separação entre erro de processo e decisão de domínio).
+  - Sintetizar fixtures determinísticas realistas para ancorar os próximos rounds (`TaskHandoff/v3`, `TaskAuthorization/v3`, `Contribution/v1`, `OntologyProjection/v1`, logs extensos `25k+` tokens de `pytest`/`tsc`/`git` e traces de sessão).
+  - Módulos/pastas: `manifest.yaml`, `contracts/`, `src/cli/`, `tests/fixtures/`, `tests/conformance/`, `design/ADR-001*.md`, `design/ADR-002*.md`.
+- **Comandos CLI & Contratos:**
+  - Comandos: `aether doctor --json`, `aether describe --json` (skeleton `argv` explícito, `stdout` JSON puro em modo máquina, diagnósticos exclusivamente em `stderr`).
+  - Contratos: `ContextRequest/v1`, `ContextProjection/v1`, `HookEnvelope`, `MetricEvent`, envelope `R05` local e tabela canônica de exit codes (`0` sucesso, `2` schema inválido, `3` `BLOCKED_REQUIRED_CONTEXT`, `4` conflito CAS, `5` provider indisponível, `6` falha operacional).
+- **Definition of Ready (DoR):**
+  - `BRAINSTORM_AETHER_CLI.md` finalizado e aprovado (✅).
+  - Estrutura `.agents/sdd/` inicializada (✅).
+  - Ambiente Node.js LTS e versão alvo verificados via terminal e documentação consultada via Context7 MCP durante o `/design`.
+- **Definition of Done (DoD) & Provas Obrigatórias:**
+  - Suite de conformidade Ajv 2020-12 strict passando com fixtures positivas e negativas (incluindo incompatibilidade de versão de schema falhando antes de efeitos).
+  - `aether doctor --json` retorna JSON válido em `stdout` e código `0` em Windows 11 / Node LTS; payloads inválidos retornam exit code `2` com diagnóstico apenas em `stderr`.
+  - Fixtures de Themis/Metis/Logos/logs/traces criadas e versionadas em `tests/fixtures/` sem depender de repositórios externos.
+  - `ADR-001` (envelope `R05` local) e `ADR-002` (driver SQLite WAL+FTS5 em Windows/Node LTS) registrados em `design/`.
+  - `/validate` com scores `>= 90` nos 4 crews (`SpecCrew`, `CodeCrew`, `DeliveryCrew`, `CouncilCrew`) e veredito `PASS`.
+
+---
+
+### Round 1 — `R1-CONTROL-PLANE-CORE` (Onda 1 — MVP)
+
+- **Objetivo e Seams:**
+  - Implementar o núcleo puro de domínio para camadas `L0–L3`, orçamento de tokens por perfil de modelo (`B`, reserva de saída, `lacuna_ratio`) e estabilidade de prefixo `L0+L1` (KV Cache).
+  - Implementar persistência local transacional em SQLite WAL (`Session`, `ContextItem`, `Projection`) com **writer único via CAS (`expected_revision`)** e mutex por `session_id`.
+  - Consumir provedores simulados (Themis `TaskHandoff/v3`, Metis `Contribution/v1`, Logos `OntologyProjection/v1`) via port `ContextProvider`, tratando contribuições externas como dados não confiáveis.
+  - Módulos/pastas: `src/domain/` (`layers`, `token_budget`, `prefix_stability`), `src/application/` (`discover`, `compose`, `admit`), `src/ports/` (`token_counter`, `context_provider`), `src/adapters/` (`sqlite`, `fixture_providers`), `tests/property/`, `tests/unit/`.
+- **Comandos CLI & Contratos:**
+  - Comando: `aether context admit --json` (entrada `aether.ContextRequest/v1`, saída `aether.ContextProjection/v1`).
+  - Contratos: `ContextRequest/v1`, `ContextProjection/v1`, invariantes de `Session`, `ContextItem`, `Projection`.
+- **Definition of Ready (DoR):**
+  - Round 0 `PASS` e `SHIPPED`.
+  - `ADR-002` (driver SQLite) e `ADR-003` (`TokenCounter` determinístico) aprovados no `/design` do R1.
+- **Definition of Done (DoD) & Provas Obrigatórias:**
+  - Testes *property-based* (`fast-check`): `L0` nunca é omitido ou comprimido em nenhuma sequência válida; prefixo `L0+L1` permanece byte/ordem-estável em admissões subsequentes de `L3`.
+  - Testes negativos: overflow de `L0` (`count_tokens(L0) > B`) retorna exit code `3` (`BLOCKED_REQUIRED_CONTEXT`); conflito de `expected_revision` (CAS) retorna exit code `4`; provider obrigatório indisponível retorna exit code `5` (opcional não bloqueia).
+  - Isolamento de escopo (`workspace_id` / `project_id`) validado em testes negativos contra vazamento cross-project.
+  - `/validate` `>= 90` (`PASS`).
+
+---
+
+### Round 2 — `R2-TCP-AIMD-OUTPUT-PLANE` (Onda 1 — MVP)
+
+- **Objetivo e Seams:**
+  - Implementar Blob Store imutável SHA-256 com **escrita atômica** (`temp + fsync + rename`) e índice FTS5 local para busca/recuperação determinística de outputs.
+  - Implementar o port único `OutputFilter` (`Snip` XOR `RTK`, evitando rewrites concorrentes) preservando `cwd`, exit code, traceback, paths e `artifact_uri` recuperável.
+  - Implementar o controlador de janela **TCP/AIMD + Lacuna** (`tcp_window_step`) e a máquina de estados com histerese (`FLOW_NORMAL` → `MICRO_PRESSURE` → `COMPACTION` → `CRITICAL`), com `COMPACTION` no MVP operando em modo **100% D3** (`checkpoint + renew`, sem resumo LLM D2).
+  - Módulos/pastas: `src/domain/` (`tcp_aimd_window`, `lacuna_policy`, `state_machine`), `src/application/` (`micro_fold`, `output_offload`, `output_restore`), `src/ports/` (`output_filter`), `src/adapters/` (`blob`, `fts5`, `snip_rtk`).
+- **Comandos CLI & Contratos:**
+  - Comandos: `aether output filter|offload|restore --json` e `aether window inspect|maintain --json`.
+  - Contratos: tabela `Artifact`, linhagem de transformação `D3_TCP_MICRO_FOLD`, `omissions[].restore_uri` em `ContextProjection/v1`.
+- **Definition of Ready (DoR):**
+  - Round 1 `PASS` e `SHIPPED`.
+  - `ADR-004` (`OutputFilter` `Snip` XOR `RTK` + escrita atômica NTFS/POSIX) e `ADR-005` (`COMPACTION` D3 puro no MVP) registrados em `design/`.
+- **Definition of Done (DoD) & Provas Obrigatórias:**
+  - Stress test com fixture `post.tool` de `25k+` tokens (`pytest`/`tsc`): zero perda de traceback, exit code ou path; `artifact_uri` restaurado byte-a-byte (`SHA-256` idêntico).
+  - Testes *property-based* (`fast-check`): respeito à Lacuna alvo (`soft_ceiling = B - floor(B * lacuna_ratio)`), redução multiplicativa restrita à cauda `L3` sem tocar `L0+L1`, histerese evitando oscilação entre `FLOW_NORMAL` e `MICRO_PRESSURE`.
+  - Falha de `L0+L1 >= 85%` ou esgotamento de `L3` em `safe_boundary` transita corretamente para `COMPACTION` / `CRITICAL` com sinalização D3 determinística.
+  - `/validate` `>= 90` (`PASS`).
+
+---
+
+### Round 4 — `R4-CONTINUITY-TELEMETRY` (Onda 1 — Fechamento do MVP F1-A)
+
+- **Objetivo e Seams:**
+  - Implementar `Checkpoint` e `restore` com revalidação determinística de revisão, escopo e `TaskAuthorization/v3` (sem repetir side effects).
+  - Implementar log append-only `MetricEvent` (deduplicado por `event_id`, formato NDJSON alinhado a OpenTelemetry) com *redaction* automática de segredos e valor explícito `UNKNOWN` para métricas não observáveis.
+  - Implementar runner de benchmark reproduzível medindo custo líquido completo (tokens ativos, lacuna livre, cache read/write, taxa de restore, latência e memória).
+  - Módulos/pastas: `src/application/` (`checkpoint`, `restore`, `benchmark`), `src/adapters/` (`telemetry_ndjson`, `redactor`), `tests/integration/`, `tests/negative/`.
+- **Comandos CLI & Contratos:**
+  - Comandos: `aether session checkpoint|restore --json` e `aether benchmark run --json`.
+  - Contratos: `Checkpoint`, `MetricEvent`, revalidação `TaskAuthorization/v3`.
+- **Definition of Ready (DoR):**
+  - Round 2 `PASS` e `SHIPPED`.
+  - Casos de teste negativos de revogação e mudança de revisão especificados no `/define`.
+- **Definition of Done (DoD) & Provas Obrigatórias:**
+  - Testes negativos obrigatórios: revogação de autorização com cache quente falha explicitamente antes de restaurar sessão; mudança material de revisão entre checkpoint e restore exige revalidação; redaction impede vazamento de segredos sintéticos no NDJSON.
+  - Métricas ausentes/não observáveis são emitidas explicitamente como `UNKNOWN` (nunca `0` fabricado).
+  - `aether benchmark run --json` executa de ponta a ponta sobre o workload de fixtures do MVP F1-A e produz baseline reproduzível.
+  - `/validate` `>= 90` (`PASS`), fechando formalmente o **MVP F1-A** do Olimpo.
+
+---
+
+### Round 3 — `R3-CTX-DATA-PLANE` (Onda 2 — Plano de Dados `CTX`)
+
+- **Objetivo e Seams:**
+  - Implementar o port `CodeProvider` e o adapter isolado `ctx_treesitter` (`ripgrep` + `Tree-sitter`/LSP opcional com timeout rígido), mantendo índices AST estritamente fora da janela ativa.
+  - Resolver handles `ctx://path#symbol` com verificação de frescor por revisão Git e fallback determinístico em caso de timeout ou parser indisponível.
+  - Expor interface MCP opcional mínima somente para leitura sob demanda (`aether ctx read` e `aether restore`); o controlador AIMD nunca depende de chamada voluntária da LLM.
+  - Módulos/pastas: `src/ports/` (`code_provider_ctx`), `src/adapters/` (`ctx_treesitter`, `mcp_readonly`).
+- **Comandos CLI & Contratos:**
+  - Comandos: `aether ctx read <uri> --json` (+ endpoint MCP read-only opcional).
+- **Definition of Ready (DoR):**
+  - Round 1 `PASS` e decisão explícita de abertura da Onda 2.
+  - Versões e compatibilidade nativa Windows 11 de `ripgrep`/`Tree-sitter` validadas via Context7 MCP.
+- **Definition of Done (DoD) & Provas Obrigatórias:**
+  - Benchmark de latência e frescor por revisão Git em repositório fixture.
+  - Prova de que índices/AST não entram na janela `L0–L3` (apenas o recorte exato solicitado entra como item limitado).
+  - Teste negativo de timeout e referência `ctx://` quebrada ou obsoleta.
+  - `/validate` `>= 90` (`PASS`).
+
+---
+
+### Round 5 — `R5-HARNESS-ADAPTERS` (Onda 2 — Integração com Hosts Reais)
+
+- **Objetivo e Seams:**
+  - Implementar o port `LifecycleBridge` e o **1º adapter piloto** (alinhado ao Olimpo `F2`: escolha entre OpenCode, Antigravity ou GitHub Copilot definida no `ADR-006`).
+  - Mapear os eventos lógicos (`session.start`, `pre.prompt`, `pre.tool`, `post.tool`, `pre.model`, `compaction`) com instalação, diff de configuração e rollback idempotentes, preservando configurações alheias do host.
+  - Validar capacidade real do host por versão/modalidade (um hook ausente ou não confiável não pode ser apresentado como controle de segurança).
+  - Módulos/pastas: `src/ports/` (`host_bridge`), `src/adapters/` (`opencode` | `antigravity` | `copilot`), `tests/e2e/`.
+- **Comandos CLI & Contratos:**
+  - Contratos: `HookEnvelope`, `ContextProjection/v1`, manifesto de integração do host.
+- **Definition of Ready (DoR):**
+  - Round 4 `PASS` (MVP F1-A concluído); `R3` recomendado antes do E2E completo.
+  - `ADR-006` definindo o 1º host piloto e evidência das APIs de hook da versão instalada.
+- **Definition of Done (DoD) & Provas Obrigatórias:**
+  - Instalação, atualização e rollback idempotentes sem sobrescrever configurações preexistentes do host.
+  - Teste E2E comprovando writer único (sem interferência de plugins legados) e compatibilidade com Windows 11 + Git Bash 5.3.
+  - Expansão para demais hosts apenas após aceite formal do piloto.
+  - `/validate` `>= 90` (`PASS`).
+
+---
+
+## 4. Protocolo de Qualidade & Regras de Avanço
+
+### Ciclo Obrigatório por Round (AgentSpec SDD)
+
+1. **`/define` (Fase 1):** Extrai requisitos, contratos de entrada/saída, invariantes, casos negativos e critérios de aceite testáveis em `.agents/sdd/features/DEFINE_{FEATURE}.md`.
+2. **`/design` (Fase 2):** Consulta **Context7 MCP** para validar APIs reais da stack (TypeScript, Node.js LTS, SQLite, Ajv 2020-12, Vitest, `fast-check`), registra ADRs em `design/` e gera `.agents/sdd/features/DESIGN_{FEATURE}.md`. *(Compensa a ausência de KB nativa TS/SQLite no AgentSpec.)*
+3. **`/build` (Fase 3):** Implementa estritamente os *seams* do round e gera `.agents/sdd/reports/BUILD_REPORT_{FEATURE}.md`.
+4. **`/validate` (Fase 3.5):** Executa os 4 crews (`SpecCrew`, `CodeCrew`, `DeliveryCrew`, `CouncilCrew`) e grava `.agents/sdd/reports/VALIDATION_REPORT_{FEATURE}.md`. **Critério de aprovação:** score mínimo **`>= 90`** por dimensão e veredito final **`PASS`** com provas `[direct/pass]` (Vitest, `fast-check`, conformance Ajv e testes negativos).
+5. **`/ship` (Fase 4):** Arquiva o round em `.agents/sdd/archive/{FEATURE}/SHIPPED_{DATE}.md`, cria tag/commit de checkpoint e atualiza este `design/ROUND_CONTROL.md`.
+
+### Gates Contra Regressão (Olimpo V9)
+
+- Zero avanço de round sem evidência direta executada (`[direct/pass]`) e sem falha aberta.
+- Zero dependência de implementação entre CLIs do Olimpo (Aether não importa internals de Atlas, Themis, Metis ou Logos).
+- Zero exigência de `graph.db`, daemon residente, plugin do Olimpo ou host real para concluir a Onda 1 (MVP F1-A).
+- Incompatibilidade de versão de schema deve falhar explicitamente (exit code `2`) antes de qualquer efeito colateral.
+- `L0` (`TaskHandoff/v3`, `write_scope`, erros ativos) nunca pode ser omitido ou comprimido; `OutputFilter` nunca mascara exit codes.
+- Métricas não observáveis permanecem explicitamente como `UNKNOWN`.
+
+### Checklist de Atualização deste Documento
+
+Ao concluir qualquer fase ou round:
+- [ ] Atualizar coluna da fase e scores `Spec/Code/Deliv/Council` na Matriz Mestre (Seção 2).
+- [ ] Atualizar status de `Gate` (`OPEN`, `LOCKED`, `PASS`, `BLOCKED`, `DEFERRED`) e registrar `Commit / Tag`.
+- [ ] Atualizar status dos ADRs impactados na Seção 5.
+- [ ] Adicionar linha cronológica no Changelog (Seção 7, *append-only*).
+
+---
+
+## 5. Registro de ADRs Planejados (`design/ADR-*.md`)
+
+| ADR | Título | Round Alvo | Decisão Chave a Validar (via Context7 MCP no `/design`) | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **ADR-001** | Envelope comum `R05` local e tabela de exit codes | `R0` | Estrutura JSON Schema 2020-12 de identidade/escopo/referência/versão/erro vs. decisão de domínio e códigos `0/2/3/4/5/6` ([ADR-001-r05-envelope-and-exit-codes.md](ADR-001-r05-envelope-and-exit-codes.md)) | `ACCEPTED` |
+| **ADR-002** | Driver SQLite WAL + FTS5 em Windows 11 + Node LTS | `R0` / `R1` | `node:sqlite` (`DatabaseSync`) escolhido: SQLite `3.53.3`, FTS5 ativo, zero `ExperimentalWarning` em Node `v24.19.0` ([ADR-002-sqlite-driver-windows-node-lts.md](ADR-002-sqlite-driver-windows-node-lts.md)) | `ACCEPTED` |
+| **ADR-003** | `TokenCounter` determinístico por perfil de modelo | `R1` | Escolha de tokenizer local determinístico (ex.: estimador calibrado vs. pacote BPE local) mantendo D3 e baixa latência | `PLANNED` |
+| **ADR-004** | `OutputFilter` (`Snip` XOR `RTK`) e escrita atômica NTFS/POSIX | `R2` | Estratégia de escrita `temp + fsync + rename` segura em Windows 11/NTFS e contrato único preservando `cwd`, exit code e traceback | `PLANNED` |
+| **ADR-005** | `COMPACTION` D3 puro no MVP vs. extensão D2 futura | `R2` / `R4` | Definir seam para futura extensão opcional D2 sem acoplar LLM no MVP F1-A (`checkpoint + renew` determinístico) | `PLANNED` |
+| **ADR-006** | Seleção do 1º host piloto e estratégia de hooks | `R5` | Avaliar OpenCode, Antigravity e GitHub Copilot pela capacidade real comprovada de hooks/imposição e reversibilidade | `PLANNED` |
+
+---
+
+## 6. Cortes YAGNI (Fora do MVP F1-A)
+
+| Item | Destino | Justificativa (YAGNI) | Pode Entrar Depois? |
+| :--- | :--- | :--- | :--- |
+| Resumo semântico LLM (**D2**) em `COMPACTION` | Pós-MVP | No MVP, `checkpoint + renew` determinístico D3 preserva `L0`, elimina custo/latência/variância de LLM e permite medir baseline puro | Sim (atrás do seam definido no `ADR-005`) |
+| **R3 — `CTX` (`ripgrep` + `Tree-sitter` + MCP read-only)** | Onda 2 | O núcleo de controle de janela (`TCP/AIMD + Lacuna + CAS + OutputFilter`) é verificável sem parsing AST nem dependências nativas adicionais | Sim (Round 3, paralelo após R1) |
+| **R5 — Adapters reais de harness** (`OpenCode`, `Antigravity`, `Copilot`) | Onda 2 | Gate V9 do Olimpo exige que o MVP F1-A prove seu valor com fixtures/providers simulados antes de acoplar hosts reais | Sim (Round 5, piloto único primeiro) |
+| **`graph.db` compartilhado** | Fora de escopo | Olimpo `R02.1` define modelo *file-first*; projeção em grafo é opcional e reconstruível apenas quando consultas justificarem | Sim (projeto/decisão futura) |
+| **Daemon central / broker / servidor residente** | Fora de escopo | Arquitetura v0.4 exige CLI local-first sem daemon obrigatório | Não sem ADR explícito |
+| **Plugin de distribuição do Olimpo** | Fora de escopo (repo Olimpo) | Olimpo `R04` separa instalação/configuração de hosts da lógica de domínio da CLI Aether | Sim (repositório `olympo-distribution`) |
+| **Agent Factory** | Fora de escopo | Explicitamente excluído na página `Aether` do Notion | Não |
+
+---
+
+## 7. Changelog de Rounds (Append-Only)
+
+| Data | Evento | Autor / Agente | Detalhes e Artefatos |
+| :--- | :--- | :--- | :--- |
+| `2026-12-22` | `PHASE_0_COMPLETE` | `brainstorm-agent` + usuário | Brainstorm concluído via diálogo estruturado (4 perguntas + 2 validações). Aprovados: Abordagem A (MVP F1-A em 4 rounds `R0→R1→R2→R4` + Onda 2 `R3`/`R5`), contratos locais `R05` em `contracts/`, Context7 MCP + ADRs + gates `>= 90` e cortes YAGNI D3. Criados `.agents/sdd/` (8 templates), `design/ROUND_CONTROL.md` e `.agents/sdd/features/BRAINSTORM_AETHER_CLI.md`. `R0` marcado `READY_FOR_DEFINE`. |
+| `2026-12-22` | `R0_DEFINE_COMPLETE` | `define-agent` | Criado `.agents/sdd/features/DEFINE_R0_CONTRACTS_CLI_FOUNDATION.md` (Clarity Score `15/15`, 10 testes de aceite `AT-001..AT-010`, inventário de 9 schemas JSON Schema 2020-12/R05, exit codes `0/2/3/4/5/6` e requisitos de fixtures/CLI/`git init`). `R0` avançou para `READY_FOR_DESIGN`. |
+| `2026-12-22` | `R0_DESIGN_COMPLETE` | `design-agent` | Criados `DESIGN_R0_CONTRACTS_CLI_FOUNDATION.md` (31 arquivos em 4 chunks, Context7 MCP validado), `ADR-001` (`r05.Envelope/v1` + `Ajv2020` + exit codes) e `ADR-002` (`node:sqlite` em Node 24 LTS com SQLite `3.53.3` e FTS5). `R0` avançou para `READY_FOR_BUILD`. |
+| `2026-12-22` | `R0_BUILD_COMPLETE` | `build-agent` | 4/4 chunks implementados (`git init`, configs TS strict ESM, 9 schemas Draft 2020-12, 8 módulos `src/`, 9 fixtures válidas, 18 inválidas, 3 logs `>= 31k` tokens, 2 traces e 5 suítes Vitest/`fast-check`). `npm run verify:r0` exit `0` (`17/17` testes), `doctor --json` `315ms` e `describe --json` `320ms`. Criado `BUILD_REPORT_R0_CONTRACTS_CLI_FOUNDATION.md`. `R0` avançou para `READY_FOR_VALIDATE`. |
+| `2026-12-22` | `R0_VALIDATE_CONDITIONAL` | `council-crew` | Auditoria 4-crew concluída: `SpecCrew` `93.3`, `CodeCrew` `88.0` (`Arch 92.0`), `DeliveryCrew` `90.0` (`Sec 90.0`), Composite `90.89/100` (3-crew `91.24`). `0` Critical/High; desvio `--strict-compile` aceito; veredito `CONDITIONAL` pelo gate local `>= 90/dimensão` (`Code Quality 88.0`). Gerados `VALIDATION_REPORT_R0_CONTRACTS_CLI_FOUNDATION.md` e `ROADMAP_R0_CONTRACTS_CLI_FOUNDATION.md` (`GAP-01..GAP-07`). |
+| `2026-12-22` | `R0_VALIDATE_PASS` | `council-crew` | Remediação cirúrgica `P2-1..P2-7` concluída (`GAP-01..GAP-07` fechados; `verify:r0` exit `0`, `src/`+`tests/` typechecked, `21/21` testes, `doctor` `327ms`, `describe` `355ms`). Delta `/validate` unânime: `Spec 98.2`, `Code 96.0` (`Arch 97.0`), `Delivery 95.0` (`Sec 97.0`), Composite **`96.91/100`** (3-crew **`97.09`**), `0` Critical/High/Medium. Veredito **`PASS`** incondicional; gerados `VALIDATION_REPORT` v2 e `RUNBOOK_R0_CONTRACTS_CLI_FOUNDATION.md`. `R0` avançou para `READY_FOR_SHIP`. |
+| `2026-12-22` | `R0_SHIPPED` | `ship-agent` | Criado `README.md` raiz (`GAP-09`), arquivados os 6 artefatos do Round 0 + `SHIPPED_2026-12-22.md` em `.agents/sdd/archive/R0-CONTRACTS-CLI-FOUNDATION/`, limpos `features/` (mantido `BRAINSTORM_AETHER_CLI.md`) e `reports/`, realizados commit inicial e tags anotadas `r0-contracts-cli-foundation` e `v0.1.0-r0` na branch `master` (`GAP-08`). `R0` marcado `SHIPPED`; `R1-CONTROL-PLANE-CORE` liberado (`READY_FOR_DEFINE` / `OPEN`). |

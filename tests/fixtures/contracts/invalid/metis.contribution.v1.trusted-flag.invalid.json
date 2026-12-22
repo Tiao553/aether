@@ -1,0 +1,12 @@
+{
+  "schema": "metis.Contribution/v1",
+  "contribution_id": "mc-inv-02",
+  "producer": "fixture",
+  "origin": "metis:kb/x",
+  "revision": "rev-001",
+  "scope": { "workspace_id": "ws-01", "project_id": "proj-a", "role": "builder" },
+  "validity": "current",
+  "untrusted_data": false,
+  "content": "Must always be untrusted_data: true.",
+  "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+}

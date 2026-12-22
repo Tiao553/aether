@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/external/metis.contribution.v1.schema.json",
+  "title": "metis.Contribution/v1",
+  "description": "Contribuição federada emitida pelo Metis e tratada como dado não confiável pelo Aether.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "contribution_id",
+    "producer",
+    "origin",
+    "revision",
+    "scope",
+    "validity",
+    "untrusted_data",
+    "content",
+    "digest"
+  ],
+  "properties": {
+    "schema": {
+      "const": "metis.Contribution/v1"
+    },
+    "contribution_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "producer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Scope"
+    },
+    "validity": {
+      "type": "string",
+      "enum": ["current", "stale", "revoked"]
+    },
+    "untrusted_data": {
+      "const": true
+    },
+    "content": {
+      "type": "string",
+      "minLength": 1
+    },
+    "digest": {
+      "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Sha256Digest"
+    }
+  }
+}

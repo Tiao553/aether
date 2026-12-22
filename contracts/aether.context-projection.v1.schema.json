@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/aether.context-projection.v1.schema.json",
+  "title": "aether.ContextProjection/v1",
+  "description": "Projeção de janela ativa emitida pelo plano de controle do Aether.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "status",
+    "revision",
+    "window_state",
+    "budget",
+    "admitted_items",
+    "omissions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aether.ContextProjection/v1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": ["ok", "blocked", "conflict"]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "window_state": {
+      "type": "string",
+      "enum": ["FLOW_NORMAL", "MICRO_PRESSURE", "COMPACTION", "CRITICAL"]
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available_b",
+        "used_tokens",
+        "lacuna_free_tokens",
+        "cache_prefix_intact"
+      ],
+      "properties": {
+        "available_b": { "type": "integer", "minimum": 0 },
+        "used_tokens": { "type": "integer", "minimum": 0 },
+        "lacuna_free_tokens": { "type": "integer", "minimum": 0 },
+        "cache_prefix_intact": { "type": "boolean" }
+      }
+    },
+    "admitted_items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["item_id", "layer", "ref", "tokens", "mode"],
+        "properties": {
+          "item_id": { "type": "string", "minLength": 1 },
+          "layer": { "type": "string", "enum": ["L0", "L1", "L2", "L3"] },
+          "ref": { "type": "string", "minLength": 1 },
+          "tokens": { "type": "integer", "minimum": 0 },
+          "mode": {
+            "type": "string",
+            "enum": ["full", "micro_folded_handle", "summary_ref"]
+          }
+        }
+      }
+    },
+    "omissions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "reason", "restore_uri"],
+        "properties": {
+          "ref": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 },
+          "restore_uri": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

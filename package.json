@@ -1,0 +1,38 @@
+{
+  "name": "@olimpo/aether",
+  "version": "0.1.0",
+  "description": "CLI determinística de Context Engineering do ecossistema Olimpo",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "bin": {
+    "aether": "./dist/cli/bin.js"
+  },
+  "files": [
+    "dist",
+    "contracts",
+    "manifest.yaml"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "fixtures:generate": "node tests/fixtures/generate-fixtures.ts",
+    "test": "vitest run",
+    "test:conformance": "vitest run tests/conformance",
+    "test:unit": "vitest run tests/unit",
+    "test:property": "vitest run tests/property",
+    "verify:r0": "npm run typecheck && npm run build && npm run test"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "fast-check": "^3.23.2",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "themis.TaskHandoff/v3",
+  "task_id": "T-inv-02",
+  "revision": "rev-001",
+  "digest": "bad-digest",
+  "scope": { "workspace_id": "ws-01", "project_id": "proj-a", "role": "builder" },
+  "write_scope": ["src/"],
+  "objective": "Wrong layer_hint.",
+  "acceptance_criteria": ["Must remain in L0."],
+  "layer_hint": "L3"
+}

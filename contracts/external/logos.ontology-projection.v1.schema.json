@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/external/logos.ontology-projection.v1.schema.json",
+  "title": "logos.OntologyProjection/v1",
+  "description": "Projeção semântica delimitada emitida pelo Logos distinguindo contrato aprovado de estado observado.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "projection_id",
+    "producer",
+    "revision",
+    "scope",
+    "approved_contract_ref",
+    "observed_state_status",
+    "entities",
+    "digest"
+  ],
+  "properties": {
+    "schema": {
+      "const": "logos.OntologyProjection/v1"
+    },
+    "projection_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "producer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Scope"
+    },
+    "approved_contract_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observed_state_status": {
+      "type": "string",
+      "enum": ["aligned", "divergent", "unknown"]
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "version"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "minLength": 1 },
+          "version": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "digest": {
+      "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Sha256Digest"
+    }
+  }
+}

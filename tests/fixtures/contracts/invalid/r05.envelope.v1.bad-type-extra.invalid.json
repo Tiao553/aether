@@ -1,0 +1,10 @@
+{
+  "schema": "r05.Envelope/v1",
+  "cli_version": "not-semver",
+  "request_id": "req-invalid-002",
+  "producer": "fixture",
+  "scope": { "workspace_id": "ws-1", "project_id": "p-1", "role": "builder" },
+  "outcome": { "kind": "ok", "data": {} },
+  "timestamp": "2026-12-22T14:00:00.000Z",
+  "unexpected_field": true
+}

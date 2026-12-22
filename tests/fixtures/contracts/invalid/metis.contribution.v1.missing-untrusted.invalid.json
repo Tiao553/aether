@@ -1,0 +1,10 @@
+{
+  "schema": "metis.Contribution/v1",
+  "contribution_id": "mc-inv-01",
+  "producer": "fixture",
+  "origin": "metis:kb/x",
+  "revision": "rev-001",
+  "scope": { "workspace_id": "ws-01", "project_id": "proj-a", "role": "builder" },
+  "validity": "current",
+  "content": "Missing untrusted_data and digest."
+}

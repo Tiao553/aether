@@ -1,0 +1,14 @@
+{
+  "trace_id": "session-revocation-02",
+  "description": "Trace determinístico de revogação de TaskAuthorization/v3 com cache quente para R4.",
+  "scope": {
+    "workspace_id": "ws-01",
+    "project_id": "proj-a",
+    "role": "builder"
+  },
+  "events": [
+    { "step": 1, "event": "checkpoint.create", "revision": 5, "authorization_status": "active", "task_revision_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" },
+    { "step": 2, "event": "authorization.update", "revision": 6, "authorization_status": "revoked", "task_revision_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" },
+    { "step": 3, "event": "session.restore", "expected_outcome": "blocked_authorization_revoked", "allow_side_effects": false }
+  ]
+}

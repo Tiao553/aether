@@ -1,0 +1,17 @@
+{
+  "schema": "aether.HookEnvelope/v1",
+  "event_id": "hk-001",
+  "session_id": "sess-01",
+  "harness_id": "opencode",
+  "event": "post.tool",
+  "scope": {
+    "workspace_id": "ws-01",
+    "project_id": "proj-a",
+    "role": "builder"
+  },
+  "timestamp": "2026-12-22T14:01:00.000Z",
+  "payload": {
+    "tool": "shell",
+    "exit_code": 1
+  }
+}

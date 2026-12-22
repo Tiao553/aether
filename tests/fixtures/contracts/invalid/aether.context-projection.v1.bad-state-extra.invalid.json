@@ -1,0 +1,11 @@
+{
+  "schema": "aether.ContextProjection/v1",
+  "request_id": "req-inv-04",
+  "status": "ok",
+  "revision": 1,
+  "window_state": "UNKNOWN_STATE",
+  "budget": { "available_b": 1000, "used_tokens": 100, "lacuna_free_tokens": 900, "cache_prefix_intact": true },
+  "admitted_items": [],
+  "omissions": [],
+  "extra_prop": 123
+}

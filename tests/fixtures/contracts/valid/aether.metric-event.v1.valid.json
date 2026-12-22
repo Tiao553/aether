@@ -1,0 +1,17 @@
+{
+  "schema": "aether.MetricEvent/v1",
+  "event_id": "met-001",
+  "session_id": "sess-01",
+  "timestamp": "2026-12-22T14:02:00.000Z",
+  "active_tokens": 24310,
+  "lacuna_tokens": 160690,
+  "cache_read": 18200,
+  "cache_write": "UNKNOWN",
+  "latency_ms": 42.5,
+  "restore_count": 0,
+  "scope": {
+    "workspace_id": "ws-01",
+    "project_id": "proj-a",
+    "role": "builder"
+  }
+}

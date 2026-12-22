@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json",
+  "title": "r05.Envelope/v1",
+  "description": "Envelope comum local aderente ao protocolo R05 proposto no ecossistema Olimpo.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "cli_version",
+    "request_id",
+    "producer",
+    "scope",
+    "outcome",
+    "timestamp"
+  ],
+  "properties": {
+    "schema": {
+      "const": "r05.Envelope/v1"
+    },
+    "cli_version": {
+      "$ref": "#/$defs/SemVer"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "producer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "$ref": "#/$defs/Scope"
+    },
+    "artifact_ref": {
+      "$ref": "#/$defs/ArtifactRef"
+    },
+    "outcome": {
+      "$ref": "#/$defs/Outcome"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$defs": {
+    "SemVer": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+    },
+    "Sha256Digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "Scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace_id", "project_id", "role"],
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ArtifactRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uri", "revision", "digest"],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "$ref": "#/$defs/Sha256Digest"
+        }
+      }
+    },
+    "Outcome": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "data"],
+          "properties": {
+            "kind": { "const": "ok" },
+            "data": { "type": "object" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "code", "reason"],
+          "properties": {
+            "kind": { "const": "domain_decision" },
+            "code": {
+              "type": "string",
+              "enum": ["BLOCKED_REQUIRED_CONTEXT", "CAS_REVISION_CONFLICT"]
+            },
+            "reason": { "type": "string", "minLength": 1 },
+            "details": { "type": "object" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "code", "message"],
+          "properties": {
+            "kind": { "const": "process_error" },
+            "code": {
+              "type": "string",
+              "enum": [
+                "INVALID_SCHEMA_OR_ARGS",
+                "PROVIDER_UNAVAILABLE",
+                "OPERATIONAL_FAILURE"
+              ]
+            },
+            "message": { "type": "string", "minLength": 1 },
+            "diagnostics": { "type": "object" }
+          }
+        }
+      ]
+    }
+  }
+}

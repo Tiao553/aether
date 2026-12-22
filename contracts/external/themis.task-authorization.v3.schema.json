@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/external/themis.task-authorization.v3.schema.json",
+  "title": "themis.TaskAuthorization/v3",
+  "description": "Contrato de fronteira de autorização emitido pelo Themis e revalidado no restore.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "authorization_id",
+    "task_id",
+    "task_revision_digest",
+    "scope",
+    "status",
+    "issued_at",
+    "expires_at"
+  ],
+  "properties": {
+    "schema": {
+      "const": "themis.TaskAuthorization/v3"
+    },
+    "authorization_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "task_revision_digest": {
+      "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Sha256Digest"
+    },
+    "scope": {
+      "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Scope"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["active", "revoked", "expired"]
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

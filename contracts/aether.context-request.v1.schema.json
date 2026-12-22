@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/aether.context-request.v1.schema.json",
+  "title": "aether.ContextRequest/v1",
+  "description": "Requisição determinística de admissão e projeção de contexto no Aether.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "session_id",
+    "harness",
+    "scope",
+    "model_profile",
+    "required_refs",
+    "expected_revision"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aether.ContextRequest/v1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "harness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "hook_event"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "hook_event": { "type": "string", "minLength": 1 }
+      }
+    },
+    "scope": {
+      "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Scope"
+    },
+    "model_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "input_limit", "output_reserve", "lacuna_ratio"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "input_limit": { "type": "integer", "minimum": 1024 },
+        "output_reserve": { "type": "integer", "minimum": 0 },
+        "lacuna_ratio": { "type": "number", "minimum": 0.05, "maximum": 0.8 }
+      }
+    },
+    "required_refs": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "expected_revision": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

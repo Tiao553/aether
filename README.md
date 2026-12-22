@@ -1,0 +1,140 @@
+# Aether CLI (`@olimpo/aether`)
+
+CLI determinística (**D3**) de *Context Engineering* do ecossistema **Olimpo**, *local-first*, sem dependências de implementação entre CLIs irmãs (**Gate V9**) e sem addons nativos (`node-gyp`/C++).
+
+> **Status atual:** Round 0 (`R0-CONTRACTS-CLI-FOUNDATION`) **SHIPPED** (`0.1.0`, validação `96.91/100 PASS`). Round 1 (`R1-CONTROL-PLANE-CORE`) liberado para `/define`.
+
+---
+
+## Pré-requisitos
+
+- **Node.js LTS `>= 24.0.0`** (validado em Windows 11 + Git Bash 5.3 / compatível Linux com `v24.19.0`)
+- **`node:sqlite` embutido** (`DatabaseSync`, SQLite `3.53.3` com **FTS5** ativo, conforme [ADR-002](design/ADR-002-sqlite-driver-windows-node-lts.md))
+- **npm** (`>= 11`, acompanha Node 24 LTS)
+
+## Instalação e Verificação
+
+```bash
+node -v
+npm ci
+npm run verify:r0
+```
+
+O script `npm run verify:r0` executa em sequência:
+1. `npm run typecheck` (`tsc --noEmit` em `src/` e `tsc -p tsconfig.test.json --noEmit` em `tests/`)
+2. `npm run build` (`tsc` → `dist/`)
+3. `npm run test` (`vitest run`: suítes `conformance`, `unit` e `property` com `fast-check`)
+
+---
+
+## Comandos Ativos (Round 0)
+
+Todos os comandos em modo `--json` utilizam `argv` explícito (zero interpolação de shell) e garantem pureza de canal (`stdout` vs. `stderr`):
+
+```bash
+# Health check do ambiente (Node >= 24.0.0, node:sqlite/FTS5, Draft 2020-12 e $id dos schemas)
+node dist/cli/bin.js doctor --json
+
+# Health check com compilação strict completa de todos os 9 schemas via Ajv2020
+node dist/cli/bin.js doctor --json --strict-compile
+
+# Autodescrição da CLI (comandos, versões de schema e tabela canônica de exit codes)
+node dist/cli/bin.js describe --json
+
+# Validação standalone de um payload JSON contra um schema registrado (limite <= 10 MiB)
+node dist/cli/bin.js contracts validate tests/fixtures/contracts/valid/r05.envelope.v1.valid.json --schema r05.Envelope/v1 --json
+```
+
+> Após `npm link` (ou uso via binário do pacote), os mesmos comandos podem ser invocados como `aether ...`.
+
+---
+
+## Roadmap da CLI
+
+| Onda | Round | Comandos / Escopo | Status |
+| :--- | :--- | :--- | :--- |
+| Onda 1 (MVP F1-A) | **R0** (`R0-CONTRACTS-CLI-FOUNDATION`) | `doctor`, `describe`, `contracts validate`, 9 schemas `2020-12`/`R05`, fixtures | **SHIPPED** (`0.1.0`) |
+| Onda 1 (MVP F1-A) | **R1** (`R1-CONTROL-PLANE-CORE`) | `context admit` (`AE-01`, `AE-04`, `AE-06` — `L0–L3`, estabilidade de prefixo, SQLite WAL + CAS) | `OPEN` (`/define`) |
+| Onda 1 (MVP F1-A) | **R2** (`R2-TCP-AIMD-OUTPUT-PLANE`) | `output filter\|offload\|restore`, `window inspect\|maintain` (`AE-02`, `AE-05` — Blob SHA-256, FTS5, TCP/AIMD) | `LOCKED` |
+| Onda 1 (MVP F1-A) | **R4** (`R4-CONTINUITY-TELEMETRY`) | `session checkpoint\|restore`, `benchmark run` (`AE-07`, `AE-08` — revogação, NDJSON/OTel, `"UNKNOWN"`) | `LOCKED` |
+| Onda 2 | **R3** (`R3-CTX-DATA-PLANE`) | `ctx read` + MCP read-only (`AE-03` — `ripgrep` + `Tree-sitter`) | `DEFERRED` |
+| Onda 2 | **R5** (`R5-HARNESS-ADAPTERS`) | `LifecycleBridge` para hosts reais (`OpenCode`, `Antigravity` ou `Copilot`) | `DEFERRED` |
+
+---
+
+## Contrato de Exit Codes e Pureza de Canal (`ADR-001`)
+
+| Exit Code | Símbolo | `stdout` | `stderr` | Semântica |
+| :---: | :--- | :---: | :---: | :--- |
+| `0` | `OK` | 1 JSON | vazio | Sucesso |
+| `2` | `INVALID_SCHEMA_OR_ARGS` | vazio | 1 JSON | Erro de processo: schema/versão incompatível, payload inválido, arquivo `> 10 MiB` ou argumentos inválidos |
+| `3` | `BLOCKED_REQUIRED_CONTEXT` | 1 JSON | vazio | Decisão de domínio: `L0` excede orçamento `B` ou referência obrigatória ausente |
+| `4` | `CAS_REVISION_CONFLICT` | 1 JSON | vazio | Decisão de domínio: `expected_revision` divergente |
+| `5` | `PROVIDER_UNAVAILABLE` | vazio | 1 JSON | Erro de processo: provider obrigatório indisponível |
+| `6` | `OPERATIONAL_FAILURE` | vazio | 1 JSON | Erro de processo: Node `< 24.0.0`, `manifest.yaml` inválido, erro de I/O ou falha interna |
+
+---
+
+## Contratos JSON Schema Draft `2020-12` (`contracts/`)
+
+Todos os 9 schemas utilizam `additionalProperties: false`, `$schema` Draft `2020-12` e validação strict via `Ajv2020` + `ajv-formats` (`date-time`, `uri`):
+
+| ID Canônico | Arquivo | Produtor → Consumidor |
+| :--- | :--- | :--- |
+| `r05.Envelope/v1` | `contracts/r05.envelope.v1.schema.json` | `any` → `olimpo` |
+| `aether.ContextRequest/v1` | `contracts/aether.context-request.v1.schema.json` | `harness` → `aether` |
+| `aether.ContextProjection/v1` | `contracts/aether.context-projection.v1.schema.json` | `aether` → `harness` |
+| `aether.HookEnvelope/v1` | `contracts/aether.hook-envelope.v1.schema.json` | `harness` → `aether` |
+| `aether.MetricEvent/v1` | `contracts/aether.metric-event.v1.schema.json` | `aether` → `telemetry` |
+| `themis.TaskHandoff/v3` | `contracts/external/themis.task-handoff.v3.schema.json` | `themis` → `aether` |
+| `themis.TaskAuthorization/v3` | `contracts/external/themis.task-authorization.v3.schema.json` | `themis` → `aether` |
+| `metis.Contribution/v1` | `contracts/external/metis.contribution.v1.schema.json` | `metis` → `aether` |
+| `logos.OntologyProjection/v1` | `contracts/external/logos.ontology-projection.v1.schema.json` | `logos` → `aether` |
+
+---
+
+## Estrutura do Repositório
+
+```text
+aether/
+├── contracts/                  # 9 schemas JSON Schema Draft 2020-12 (r05, aether.*, external/*)
+├── src/
+│   ├── cli/                    # Entrypoint argv (bin.ts, index.ts) e comandos (doctor, describe, contracts-validate)
+│   └── contracts/              # Exit codes/redaction, SchemaRegistry/manifest e validator Ajv2020
+├── tests/
+│   ├── conformance/            # Conformidade Ajv2020 strict e rejeição de versão incompatível
+│   ├── fixtures/               # 9 válidas, 18 inválidas, 2 traces de sessão e gerador de logs >= 25k tokens
+│   ├── property/               # Testes property-based com fast-check (numRuns: 100)
+│   └── unit/                   # Testes de CLI, exit codes, isolamento V9 e integridade de fixtures
+├── design/                     # ROUND_CONTROL.md e ADRs (ADR-001, ADR-002)
+├── .agents/sdd/                # Artefatos SDD (features/, reports/, archive/, templates/)
+├── manifest.yaml               # Manifesto único de runtime, comandos, contratos e exit codes
+├── tsconfig.json               # TypeScript strict ESM (NodeNext) para src/
+├── tsconfig.test.json          # Typecheck strict para tests/
+└── vitest.config.ts            # Configuração do runner Vitest
+```
+
+---
+
+## Scripts `npm`
+
+| Script | Finalidade |
+| :--- | :--- |
+| `npm run build` | Compila `src/` para `dist/` via `tsc` |
+| `npm run typecheck` | Executa `tsc --noEmit` em `src/` e `tests/` |
+| `npm run test` | Executa todas as suítes Vitest |
+| `npm run test:conformance` | Executa apenas `tests/conformance` |
+| `npm run test:unit` | Executa apenas `tests/unit` |
+| `npm run test:property` | Executa apenas `tests/property` |
+| `npm run fixtures:generate` | Regenera os logs determinísticos em `tests/fixtures/outputs/` |
+| `npm run verify:r0` | Gate completo do Round 0 (`typecheck && build && test`) |
+
+---
+
+## Documentação e Governança
+
+- [Round Control (R0–R5)](design/ROUND_CONTROL.md)
+- [ADR-001 — Envelope `R05` local e tabela de exit codes](design/ADR-001-r05-envelope-and-exit-codes.md)
+- [ADR-002 — Driver SQLite WAL + FTS5 em Windows 11 / Node LTS](design/ADR-002-sqlite-driver-windows-node-lts.md)
+- [Runbook operacional do Round 0](.agents/sdd/archive/R0-CONTRACTS-CLI-FOUNDATION/RUNBOOK_R0_CONTRACTS_CLI_FOUNDATION.md)
+- [Relatório de Ship do Round 0](.agents/sdd/archive/R0-CONTRACTS-CLI-FOUNDATION/SHIPPED_2026-12-22.md)

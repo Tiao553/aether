@@ -1,0 +1,23 @@
+{
+  "schema": "aether.ContextRequest/v1",
+  "request_id": "req-r1-overflow",
+  "session_id": "sess-r1-overflow",
+  "harness": {
+    "name": "antigravity",
+    "version": "1.0.0",
+    "hook_event": "pre.model"
+  },
+  "scope": {
+    "workspace_id": "ws-01",
+    "project_id": "proj-a",
+    "role": "builder"
+  },
+  "model_profile": {
+    "id": "claude-sonnet-4",
+    "input_limit": 1024,
+    "output_reserve": 980,
+    "lacuna_ratio": 0.2
+  },
+  "required_refs": ["handoff:T-20261222-r0"],
+  "expected_revision": 0
+}

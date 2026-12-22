@@ -11,7 +11,14 @@ import {
   redactMessage,
   redactValue,
 } from '../../src/contracts/exit-codes.js';
-import { SchemaRegistry, loadManifest, loadSchemaRegistry, resolvePackageRoot } from '../../src/contracts/registry.js';
+import {
+  SchemaRegistry,
+  assertPathWithinRoot,
+  loadManifest,
+  loadSchemaRegistry,
+  resolvePackageRoot,
+  validateManifestForDescribe,
+} from '../../src/contracts/registry.js';
 
 const ROOT = resolvePackageRoot();
 
@@ -119,6 +126,43 @@ describe('Exit codes, redaction, manifest validation, and isolation (AT-007, AT-
 
     const errRedacted = redactValue(new Error('token=xyz999')) as Record<string, unknown>;
     expect(errRedacted['message']).toBe('token=[REDACTED]');
+
+    // AT-114: redactMessage também é aplicado em folhas string dentro de redactValue()
+    const nestedStr = redactValue({
+      note: 'Authorization header was Bearer sk-flat-secret-999',
+      available_b: 191808,
+      used_tokens: 1200,
+      lacuna_free_tokens: 190608,
+      lacuna_tokens: 57542,
+      active_tokens: 1200,
+      tokens: 1200,
+    }) as Record<string, unknown>;
+    expect(nestedStr['note']).toBe('Authorization header was Bearer [REDACTED]');
+    expect(nestedStr['available_b']).toBe(191808);
+    expect(nestedStr['used_tokens']).toBe(1200);
+    expect(nestedStr['lacuna_free_tokens']).toBe(190608);
+    expect(nestedStr['lacuna_tokens']).toBe(57542);
+    expect(nestedStr['active_tokens']).toBe(1200);
+    expect(nestedStr['tokens']).toBe(1200);
+  });
+
+  it('AT-114: assertPathWithinRoot blocks cross-drive/absolute escapes, validateManifestForDescribe validates full manifest, and .gitignore ignores WAL files', () => {
+    expect(() => assertPathWithinRoot('C:\\workspace\\aether', 'D:\\evil\\schema.json', 'schema')).toThrow(
+      ProcessError,
+    );
+    expect(() => assertPathWithinRoot(ROOT, '/etc/passwd', 'schema')).toThrow(ProcessError);
+
+    const minimal = {
+      name: 'aether',
+      cli_version: '0.1.0',
+      runtime: { node_min: '24.0.0' },
+      contracts: [],
+    } as unknown as ReturnType<typeof loadManifest>;
+    expect(() => validateManifestForDescribe(minimal)).toThrow(ProcessError);
+
+    const gitignore = readFileSync(resolve(ROOT, '.gitignore'), 'utf8');
+    expect(gitignore).toContain('*.db*');
+    expect(gitignore).toContain('.aether/');
   });
 
   it('GAP-03: rejects malformed YAML, YAML arrays, missing manifest keys, duplicate IDs, and path escape', () => {

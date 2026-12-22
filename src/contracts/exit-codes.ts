@@ -160,6 +160,9 @@ export function redactValue(value: unknown, seen: WeakSet<object> = new WeakSet(
     }
     return out;
   }
+  if (typeof value === 'string') {
+    return redactMessage(value);
+  }
   return value;
 }
 

@@ -2,7 +2,7 @@
 
 CLI determinística (**D3**) de *Context Engineering* do ecossistema **Olimpo**, *local-first*, sem dependências de implementação entre CLIs irmãs (**Gate V9**) e sem addons nativos (`node-gyp`/C++).
 
-> **Status atual:** Round 0 (`R0-CONTRACTS-CLI-FOUNDATION`) **SHIPPED** (`0.1.0`, validação `96.91/100 PASS`). Round 1 (`R1-CONTROL-PLANE-CORE`) liberado para `/define`.
+> **Status atual:** Round 1 (`R1-CONTROL-PLANE-CORE`) **SHIPPED** (`0.2.0`, validação `96.00/100 PASS`). Round 2 (`R2-TCP-AIMD-OUTPUT-PLANE`) liberado para `/define`.
 
 ---
 
@@ -17,17 +17,20 @@ CLI determinística (**D3**) de *Context Engineering* do ecossistema **Olimpo**,
 ```bash
 node -v
 npm ci
-npm run verify:r0
+npm run verify:r1
+npm run verify
 ```
 
-O script `npm run verify:r0` executa em sequência:
+O script `npm run verify:r1` executa em sequência:
 1. `npm run typecheck` (`tsc --noEmit` em `src/` e `tsc -p tsconfig.test.json --noEmit` em `tests/`)
 2. `npm run build` (`tsc` → `dist/`)
-3. `npm run test` (`vitest run`: suítes `conformance`, `unit` e `property` com `fast-check`)
+3. `npm run test` (`vitest run`: `9/9` suítes, `40/40` testes — `conformance`, `unit`, `property` com `fast-check` e `integration`)
+
+O script `npm run verify` executa `typecheck`, `build`, `vitest run`, `doctor --json --strict-compile` e o smoke gate sequencial `context admit --json` (`< 500ms`).
 
 ---
 
-## Comandos Ativos (Round 0)
+## Comandos Ativos (Round 0 + Round 1)
 
 Todos os comandos em modo `--json` utilizam `argv` explícito (zero interpolação de shell) e garantem pureza de canal (`stdout` vs. `stderr`):
 
@@ -53,6 +56,11 @@ aether contracts list --json
 
 # Validação standalone de um payload JSON contra um schema registrado (limite <= 10 MiB)
 node dist/cli/bin.js contracts validate tests/fixtures/contracts/valid/r05.envelope.v1.valid.json --schema r05.Envelope/v1 --json
+
+# Admissão determinística de contexto L0–L3 em SQLite WAL + CAS (arquivo ou stdin, limite <= 10 MiB)
+node dist/cli/bin.js context admit tests/fixtures/r1/request-valid.json --db .aether/session.db --json
+node dist/cli/bin.js context admit tests/fixtures/r1/request-turn2.json --db .aether/session.db --candidates tests/fixtures/r1/candidates-l3.json --json
+cat tests/fixtures/r1/request-valid.json | node dist/cli/bin.js context admit --stdin --db .aether/session.db --json
 ```
 
 > Após `npm link` (ou uso via binário do pacote), os mesmos comandos podem ser invocados como `aether ...`.
@@ -64,11 +72,11 @@ node dist/cli/bin.js contracts validate tests/fixtures/contracts/valid/r05.envel
 | Onda | Round | Comandos / Escopo | Status |
 | :--- | :--- | :--- | :--- |
 | Onda 1 (MVP F1-A) | **R0** (`R0-CONTRACTS-CLI-FOUNDATION`) | `doctor`, `describe`, `contracts validate`, 9 schemas `2020-12`/`R05`, fixtures | **SHIPPED** (`0.1.0`) |
-| Onda 1 (MVP F1-A) | **R1** (`R1-CONTROL-PLANE-CORE`) | `context admit` (`AE-01`, `AE-04`, `AE-06` — `L0–L3`, estabilidade de prefixo, SQLite WAL + CAS) | `OPEN` (`/define`) |
-| Onda 1 (MVP F1-A) | **R2** (`R2-TCP-AIMD-OUTPUT-PLANE`) | `output filter\|offload\|restore`, `window inspect\|maintain` (`AE-02`, `AE-05` — Blob SHA-256, FTS5, TCP/AIMD) | `LOCKED` |
+| Onda 1 (MVP F1-A) | **R1** (`R1-CONTROL-PLANE-CORE`) | `context admit` (`AE-01`, `AE-04`, `AE-06` — `L0–L3`, estabilidade de prefixo, SQLite WAL + CAS, `ADR-003`) | **SHIPPED** (`0.2.0`) |
+| Onda 1 (MVP F1-A) | **R2** (`R2-TCP-AIMD-OUTPUT-PLANE`) | `output filter\|offload\|restore`, `window inspect\|maintain` (`AE-02`, `AE-05` — Blob SHA-256, FTS5, TCP/AIMD) | `OPEN` (`/define`) |
 | Onda 1 (MVP F1-A) | **R4** (`R4-CONTINUITY-TELEMETRY`) | `session checkpoint\|restore`, `benchmark run` (`AE-07`, `AE-08` — revogação, NDJSON/OTel, `"UNKNOWN"`) | `LOCKED` |
 | Onda 2 | **R3** (`R3-CTX-DATA-PLANE`) | `ctx read` + MCP read-only (`AE-03` — `ripgrep` + `Tree-sitter`) | `DEFERRED` |
-| Onda 2 | **R5** (`R5-HARNESS-ADAPTERS`) | `LifecycleBridge` para hosts reais (`OpenCode`, `Antigravity` ou `Copilot`) | `DEFERRED` |
+| Onda 2 | **R5** (`R5-HARNESS-ADAPTERS`) | `LifecycleBridge` para hosts reais (`GitHub Copilot`, `Antigravity`, `Codex`, `Claude`; `OpenCode` diferido) | `DEFERRED` |
 
 ---
 
@@ -109,14 +117,19 @@ Todos os 9 schemas utilizam `additionalProperties: false`, `$schema` Draft `2020
 aether/
 ├── contracts/                  # 9 schemas JSON Schema Draft 2020-12 (r05, aether.*, external/*)
 ├── src/
-│   ├── cli/                    # Entrypoint argv (bin.ts, index.ts) e comandos (doctor, describe, contracts-validate)
+│   ├── domain/                 # Núcleo puro (layers, token-budget, prefix-stability)
+│   ├── ports/                  # Ports hexagonais (TokenCounter, ContextProvider, SqliteStorePort)
+│   ├── adapters/               # token-counter (ADR-003), sqlite (WAL/STRICT/probe), fixture-providers
+│   ├── application/            # Casos de uso (session-mutex, discover, compose, admit)
+│   ├── cli/                    # Entrypoint argv (bin.ts, index.ts) e comandos (doctor, describe, contracts, context-admit, help)
 │   └── contracts/              # Exit codes/redaction, SchemaRegistry/manifest e validator Ajv2020
 ├── tests/
 │   ├── conformance/            # Conformidade Ajv2020 strict e rejeição de versão incompatível
-│   ├── fixtures/               # 9 válidas, 18 inválidas, 2 traces de sessão e gerador de logs >= 25k tokens
+│   ├── fixtures/               # Fixtures R0 + r1/ (requests, candidatos, casos negativos/untrusted)
+│   ├── integration/            # Fluxos end-to-end (context admit, CAS, stdin, escopo, exit codes)
 │   ├── property/               # Testes property-based com fast-check (numRuns: 100)
-│   └── unit/                   # Testes de CLI, exit codes, isolamento V9 e integridade de fixtures
-├── design/                     # ROUND_CONTROL.md e ADRs (ADR-001, ADR-002)
+│   └── unit/                   # Testes de domínio, SQLite WAL, CLI, exit codes e isolamento V9
+├── design/                     # ROUND_CONTROL.md e ADRs (ADR-001, ADR-002, ADR-003)
 ├── .agents/sdd/                # Artefatos SDD (features/, reports/, archive/, templates/)
 ├── manifest.yaml               # Manifesto único de runtime, comandos, contratos e exit codes
 ├── tsconfig.json               # TypeScript strict ESM (NodeNext) para src/
@@ -163,7 +176,8 @@ npm run changelog:draft
 | `npm run test:property` | Executa apenas `tests/property` |
 | `npm run fixtures:generate` | Regenera os logs determinísticos em `tests/fixtures/outputs/` |
 | `npm run verify:r0` | Gate completo do Round 0 (`typecheck && build && test`) |
-| `npm run verify` | Gate portável completo (`typecheck`, `build`, `vitest` e `doctor --json --strict-compile`) |
+| `npm run verify:r1` | Gate completo do Round 1 (`typecheck && build && test`) |
+| `npm run verify` | Gate portável completo (`typecheck`, `build`, `vitest`, `doctor --json --strict-compile` e `context admit` `< 500ms`) |
 | `npm run changelog:check` | Valida `CHANGELOG.md` (Keep a Changelog 1.1.0 + SemVer 2.0.0) |
 | `npm run changelog:draft` | Gera rascunho de changelog a partir dos commits desde a última tag |
 | `npm run hooks:install` | Instala os hooks `pre-commit`, `commit-msg` e `pre-push` |
@@ -178,5 +192,8 @@ npm run changelog:draft
 - [Round Control (R0–R5)](design/ROUND_CONTROL.md)
 - [ADR-001 — Envelope `R05` local e tabela de exit codes](design/ADR-001-r05-envelope-and-exit-codes.md)
 - [ADR-002 — Driver SQLite WAL + FTS5 em Windows 11 / Node LTS](design/ADR-002-sqlite-driver-windows-node-lts.md)
+- [ADR-003 — `TokenCounter` determinístico por perfil de modelo](design/ADR-003-deterministic-token-counter.md)
 - [Runbook operacional do Round 0](.agents/sdd/archive/R0-CONTRACTS-CLI-FOUNDATION/RUNBOOK_R0_CONTRACTS_CLI_FOUNDATION.md)
 - [Relatório de Ship do Round 0](.agents/sdd/archive/R0-CONTRACTS-CLI-FOUNDATION/SHIPPED_2026-12-22.md)
+- [Runbook operacional do Round 1](.agents/sdd/archive/R1-CONTROL-PLANE-CORE/RUNBOOK_R1_CONTROL_PLANE_CORE.md)
+- [Relatório de Ship do Round 1](.agents/sdd/archive/R1-CONTROL-PLANE-CORE/SHIPPED_2026-12-22.md)

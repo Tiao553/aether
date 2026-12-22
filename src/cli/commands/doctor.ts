@@ -1,18 +1,14 @@
-import { DatabaseSync } from 'node:sqlite';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
 import { loadManifest, loadSchemaRegistry, resolvePackageRoot } from '../../contracts/registry.js';
+import { probeSqliteRuntime, type SqliteProbeResult } from '../../adapters/sqlite/probe.js';
+
+export type { SqliteProbeResult };
 
 const DRAFT_2020_12 = 'https://json-schema.org/draft/2020-12/schema';
 
 export interface DoctorOptions {
   readonly strictCompile?: boolean;
   readonly nodeVersion?: string;
-}
-
-export interface SqliteProbeResult {
-  readonly driver: 'node:sqlite';
-  readonly version: string;
-  readonly fts5: boolean;
 }
 
 export interface DoctorReport {
@@ -50,34 +46,6 @@ export function isNodeVersionSupported(currentVersion: string, minVersion: strin
   return cur[2] >= min[2];
 }
 
-function probeSqlite(): SqliteProbeResult {
-  const db = new DatabaseSync(':memory:', {
-    enableForeignKeyConstraints: true,
-    defensive: true,
-    allowUnknownNamedParameters: false,
-  });
-  try {
-    const versionRow = db.prepare('SELECT sqlite_version() AS version').get() as
-      | { readonly version?: unknown }
-      | undefined;
-    const version =
-      versionRow && typeof versionRow.version === 'string' ? versionRow.version : 'UNKNOWN';
-
-    db.exec("CREATE VIRTUAL TABLE _aether_probe USING fts5(content); INSERT INTO _aether_probe VALUES ('aether ok');");
-    const matches = db
-      .prepare("SELECT content FROM _aether_probe WHERE _aether_probe MATCH 'aether'")
-      .all();
-
-    return {
-      driver: 'node:sqlite',
-      version,
-      fts5: matches.length === 1,
-    };
-  } finally {
-    db.close();
-  }
-}
-
 export async function runDoctor(
   rootDir: string = resolvePackageRoot(),
   options: DoctorOptions = {},
@@ -109,7 +77,7 @@ export async function runDoctor(
     strictCompiled = true;
   }
 
-  const sqlite = probeSqlite();
+  const sqlite = probeSqliteRuntime();
   if (!draft2020Verified || !sqlite.fts5) {
     throw new ProcessError(
       EXIT_CODES.OPERATIONAL_FAILURE,

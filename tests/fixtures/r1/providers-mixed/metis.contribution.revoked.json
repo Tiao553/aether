@@ -1,0 +1,16 @@
+{
+  "schema": "metis.Contribution/v1",
+  "contribution_id": "mc-revoked-01",
+  "producer": "fixture",
+  "origin": "metis:kb/obsolete-rule",
+  "revision": "rev-009",
+  "scope": {
+    "workspace_id": "ws-01",
+    "project_id": "proj-a",
+    "role": "builder"
+  },
+  "validity": "revoked",
+  "untrusted_data": true,
+  "content": "Revoked note that must never be admitted.",
+  "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+}

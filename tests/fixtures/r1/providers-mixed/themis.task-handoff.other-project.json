@@ -1,0 +1,15 @@
+{
+  "schema": "themis.TaskHandoff/v3",
+  "task_id": "T-PROJ-B-SECRET",
+  "revision": "rev-001",
+  "digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+  "scope": {
+    "workspace_id": "ws-01",
+    "project_id": "proj-b",
+    "role": "builder"
+  },
+  "write_scope": ["secret/proj-b/"],
+  "objective": "CONFIDENTIAL_PROJ_B_PAYLOAD_MUST_NOT_LEAK",
+  "acceptance_criteria": ["Never leak across projects."],
+  "layer_hint": "L0"
+}

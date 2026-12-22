@@ -13,6 +13,8 @@ export type HelpTopic =
   | 'contracts'
   | 'contracts validate'
   | 'contracts list'
+  | 'context'
+  | 'context admit'
   | 'version'
   | 'help';
 
@@ -95,6 +97,10 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       {
         usage: 'contracts validate <file> --schema <id>',
         description: 'Valida um arquivo JSON local contra um schema registrado (<= 10 MiB)',
+      },
+      {
+        usage: 'context admit <request-file|->',
+        description: 'Admite contexto L0–L3 em SQLite WAL com CAS e emite ContextProjection/v1',
       },
       {
         usage: 'version',
@@ -186,6 +192,39 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       'aether contracts validate payload.json --schema aether.ContextRequest/v1 --json',
     ],
   },
+  context: {
+    summary: 'Opera o plano de controle determinístico (D3) de camadas L0–L3, orçamento e CAS.',
+    usage: 'aether context <subcomando> [opções]',
+    commands: [
+      {
+        usage: 'admit <request-file|->',
+        description: 'Executa admissão e projeção de contexto (entrada ContextRequest/v1, saída ContextProjection/v1)',
+      },
+    ],
+    options: [
+      { flags: '--json', description: 'Emite saída estruturada em JSON puro em stdout' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do grupo context' },
+    ],
+    examples: [
+      'aether context admit request.json --json',
+      'aether context admit request.json --db .aether/aether.db --json',
+    ],
+  },
+  'context admit': {
+    summary: 'Admite e projeta contexto L0–L3 com estabilidade de prefixo L0+L1 e CAS em SQLite WAL.',
+    usage: 'aether context admit <request-file|-> [opções]',
+    options: [
+      { flags: '--db <path>', description: 'Caminho do banco SQLite WAL (default: .aether/aether.db)' },
+      { flags: '--fixtures-dir <path>', description: 'Diretório base das fixtures dos providers simulados' },
+      { flags: '--candidates <file>', description: 'Arquivo JSON opcional com itens candidatos L2/L3' },
+      { flags: '--json', description: 'Emite ContextProjection/v1 compacto em JSON puro em stdout' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando context admit' },
+    ],
+    examples: [
+      'aether context admit request.json --json',
+      'aether context admit request.json --db .aether/aether.db --candidates candidates.json --json',
+    ],
+  },
   version: {
     summary: 'Exibe a versão da CLI e informações do ambiente Node.js.',
     usage: 'aether version [--json] | aether --version [--json]',
@@ -228,6 +267,10 @@ export function resolveHelpTopic(tokens: readonly string[]): HelpTopic | undefin
       return 'contracts validate';
     case 'contracts list':
       return 'contracts list';
+    case 'context':
+      return 'context';
+    case 'context admit':
+      return 'context admit';
     case 'version':
       return 'version';
     case 'help':

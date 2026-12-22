@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { EXIT_CODES, ProcessError } from './exit-codes.js';
@@ -30,6 +30,7 @@ export interface AetherManifest {
   };
   readonly commands: {
     readonly active_r0: readonly ManifestCommandEntry[];
+    readonly active_r1?: readonly ManifestCommandEntry[];
     readonly planned: readonly ManifestCommandEntry[];
   };
   readonly contracts: readonly ManifestContractEntry[];
@@ -99,6 +100,50 @@ function validateManifestShape(value: unknown): AetherManifest {
   }
 
   return value as unknown as AetherManifest;
+}
+
+export function assertPathWithinRoot(
+  rootDir: string,
+  targetRelPath: string,
+  label: string,
+): string {
+  const resolvedRoot = resolve(rootDir);
+  const fullPath = resolve(resolvedRoot, targetRelPath);
+  const rel = relative(resolvedRoot, fullPath);
+  if (isAbsolute(rel) || rel.startsWith('..') || resolve(resolvedRoot, rel) !== fullPath) {
+    throw new ProcessError(
+      EXIT_CODES.OPERATIONAL_FAILURE,
+      'OPERATIONAL_FAILURE',
+      `Caminho de ${label} fora do diretório raiz permitido: ${targetRelPath}`,
+    );
+  }
+  return fullPath;
+}
+
+export function validateManifestForDescribe(manifest: AetherManifest): void {
+  const raw = manifest as unknown as Record<string, unknown>;
+  const runtime = isPlainRecord(raw['runtime']) ? raw['runtime'] : undefined;
+  const commands = isPlainRecord(raw['commands']) ? raw['commands'] : undefined;
+  const exitCodes = isPlainRecord(raw['exit_codes']) ? raw['exit_codes'] : undefined;
+
+  if (
+    !isNonEmptyString(raw['ecosystem']) ||
+    !isNonEmptyString(raw['contract_standard']) ||
+    !isNonEmptyString(raw['json_schema_draft']) ||
+    !runtime ||
+    !isNonEmptyString(runtime['sqlite_driver']) ||
+    !isNonEmptyString(runtime['determinism']) ||
+    !commands ||
+    !Array.isArray(commands['active_r0']) ||
+    !Array.isArray(commands['planned']) ||
+    !exitCodes
+  ) {
+    throw new ProcessError(
+      EXIT_CODES.OPERATIONAL_FAILURE,
+      'OPERATIONAL_FAILURE',
+      'manifest.yaml inválido para describe: campos obrigatórios ausentes (ecosystem, contract_standard, json_schema_draft, runtime, commands, exit_codes).',
+    );
+  }
 }
 
 export function loadManifest(rootDir: string = resolvePackageRoot()): AetherManifest {
@@ -173,15 +218,7 @@ export function loadSchemaRegistry(
   });
 
   const entries: SchemaEntry[] = contracts.map((item) => {
-    const fullPath = resolve(resolvedRoot, item.file);
-    const rel = relative(resolvedRoot, fullPath);
-    if (rel.startsWith('..') || resolve(resolvedRoot, rel) !== fullPath) {
-      throw new ProcessError(
-        EXIT_CODES.OPERATIONAL_FAILURE,
-        'OPERATIONAL_FAILURE',
-        `Caminho de schema fora do diretório raiz permitido: ${item.file}`,
-      );
-    }
+    const fullPath = assertPathWithinRoot(resolvedRoot, item.file, 'schema');
     let raw: string;
     try {
       raw = readFileSync(fullPath, 'utf8');

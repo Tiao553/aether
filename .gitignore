@@ -4,6 +4,8 @@ coverage/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+*.db*
+.aether/
 .env
 .env.*
 *.log

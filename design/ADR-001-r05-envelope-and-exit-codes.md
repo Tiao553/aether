@@ -64,11 +64,11 @@ Antes de executar qualquer lógica de domínio ou efeito colateral, o validador 
 | Exit Code | Código Simbólico | Categoria | `stdout` (modo `--json`) | `stderr` |
 | :---: | :--- | :--- | :--- | :--- |
 | `0` | `OK` | Sucesso | Exatamente **1** documento JSON válido | Vazio (`0` bytes) |
-| `2` | `INVALID_SCHEMA_OR_ARGS` | Erro de contrato / uso | Vazio (`0` bytes) | **1** JSON estruturado de erro (`code`, `message`, `errors[]`) |
+| `2` | `INVALID_SCHEMA_OR_ARGS` | Erro de contrato / uso | Vazio (`0` bytes) | **1** JSON estruturado de erro (`code`, `exit_code`, `message`, `details?`) |
 | `3` | `BLOCKED_REQUIRED_CONTEXT` | Decisão de domínio | **1** JSON válido (`outcome.kind: "domain_decision"`) | Vazio (`0` bytes) |
 | `4` | `CAS_REVISION_CONFLICT` | Decisão de domínio | **1** JSON válido (`outcome.kind: "domain_decision"`) | Vazio (`0` bytes) |
-| `5` | `PROVIDER_UNAVAILABLE` | Erro de dependência | Vazio (`0` bytes) | **1** JSON estruturado de erro (`code`, `message`, `provider`) |
-| `6` | `OPERATIONAL_FAILURE` | Erro de processo / I/O | Vazio (`0` bytes) | **1** JSON estruturado de erro (`code`, `message`) |
+| `5` | `PROVIDER_UNAVAILABLE` | Erro de dependência | Vazio (`0` bytes) | **1** JSON estruturado de erro (`code`, `exit_code`, `message`, `details?` com `provider`) |
+| `6` | `OPERATIONAL_FAILURE` | Erro de processo / I/O | Vazio (`0` bytes) | **1** JSON estruturado de erro (`code`, `exit_code`, `message`, `details?`) |
 
 > **Regra de ouro:** pipes downstream (`aether ... --json | jq ...`) nunca correm risco de interpretar um stack trace ou erro de uso como payload válido; decisões legítimas de domínio (`3` e `4`) entregam envelope JSON completo e auditável em `stdout`.
 

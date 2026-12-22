@@ -11,6 +11,7 @@ import { resolvePackageRoot } from '../contracts/registry.js';
 export interface CliIO {
   readonly writeStdout: (chunk: string) => void;
   readonly writeStderr: (chunk: string) => void;
+  readonly readStdin?: () => Promise<string>;
 }
 
 function isParseArgsError(err: unknown): boolean {
@@ -138,7 +139,7 @@ export async function runCli(
           EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
           'INVALID_SCHEMA_OR_ARGS',
           `Tópico de ajuda desconhecido: ${positionals.join(' ')}`,
-          [{ supported: ['doctor', 'describe', 'contracts', 'contracts list', 'contracts validate', 'version', 'help'] }],
+          [{ supported: ['doctor', 'describe', 'contracts', 'contracts list', 'contracts validate', 'context', 'context admit', 'version', 'help'] }],
         );
       }
 
@@ -329,11 +330,95 @@ export async function runCli(
       return EXIT_CODES.OK;
     }
 
+    if (command === 'context') {
+      const subcommand = argv[1];
+
+      if (argv.length === 1 || subcommand === '--help' || subcommand === '-h') {
+        const { values } = parseArgs({
+          args: argv.slice(1),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('context', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('context', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand !== 'admit') {
+        throw new ProcessError(
+          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+          'INVALID_SCHEMA_OR_ARGS',
+          `Subcomando de "context" inválido ou ausente: ${subcommand ?? '(nenhum)'}`,
+          [{ supported: ['context admit'] }],
+        );
+      }
+
+      const { values, positionals } = parseArgs({
+        args: argv.slice(2),
+        options: {
+          help: { type: 'boolean', short: 'h', default: false },
+          db: { type: 'string' },
+          'fixtures-dir': { type: 'string' },
+          candidates: { type: 'string' },
+          json: { type: 'boolean', default: false },
+        },
+        strict: true,
+        allowPositionals: true,
+      });
+
+      if (values.help) {
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('context admit', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('context admit', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      const requestPath = positionals[0];
+      if (!requestPath || positionals.length > 1) {
+        throw new ProcessError(
+          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+          'INVALID_SCHEMA_OR_ARGS',
+          'Uso esperado: aether context admit <request-file|-> [--db <path>] [--fixtures-dir <path>] [--candidates <file>] [--json]',
+        );
+      }
+
+      const { runContextAdmit } = await import('./commands/context-admit.js');
+      const projection = await runContextAdmit(
+        {
+          requestPath,
+          ...(values.db !== undefined ? { dbPath: values.db } : {}),
+          ...(values['fixtures-dir'] !== undefined ? { fixturesDir: values['fixtures-dir'] } : {}),
+          ...(values.candidates !== undefined ? { candidatesPath: values.candidates } : {}),
+          ...(io.readStdin !== undefined ? { readStdin: io.readStdin } : {}),
+        },
+        rootDir,
+      );
+
+      if (values.json) {
+        io.writeStdout(`${JSON.stringify(projection)}\n`);
+      } else {
+        io.writeStdout(`${JSON.stringify(projection, null, 2)}\n`);
+      }
+      return EXIT_CODES.OK;
+    }
+
     throw new ProcessError(
       EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
       'INVALID_SCHEMA_OR_ARGS',
       `Comando desconhecido ou ausente: ${command ?? '(nenhum)'}`,
-      [{ supported: ['doctor', 'describe', 'contracts list', 'contracts validate', 'version', 'help'] }],
+      [{ supported: ['doctor', 'describe', 'contracts list', 'contracts validate', 'context admit', 'version', 'help'] }],
     );
   }, io);
 }

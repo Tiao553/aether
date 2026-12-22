@@ -1,0 +1,23 @@
+{
+  "schema": "aether.ContextRequest/v1",
+  "request_id": "req-r1-002",
+  "session_id": "sess-r1-01",
+  "harness": {
+    "name": "copilot",
+    "version": "1.0.0",
+    "hook_event": "pre.model"
+  },
+  "scope": {
+    "workspace_id": "ws-01",
+    "project_id": "proj-a",
+    "role": "builder"
+  },
+  "model_profile": {
+    "id": "claude-sonnet-4",
+    "input_limit": 200000,
+    "output_reserve": 8192,
+    "lacuna_ratio": 0.3
+  },
+  "required_refs": ["handoff:T-20261222-r0"],
+  "expected_revision": 1
+}

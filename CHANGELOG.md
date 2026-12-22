@@ -6,13 +6,38 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 ## [Unreleased]
 
+## [0.2.0-r1] - 2026-12-22
+
 ### Added
 
+- **Round 1 (`R1-CONTROL-PLANE-CORE`):** núcleo determinístico (`D3`) do plano de controle (`AE-01`, `AE-04`, `AE-06`), tags `r1-control-plane-core` / `v0.2.0-r1`, veredito `/validate PASS 96.00/100`.
+- **Domínio puro (`src/domain/`):** hierarquia de camadas `L0–L3` (`layers.ts`), orçamento por perfil de modelo (`available_b`, `lacuna_target`, `soft_ceiling` em `token-budget.ts`) e estabilidade byte/ordem de prefixo `L0+L1` com ordenação UTF-16 `compareCodeUnits()` e `canonicalJson()` (`prefix-stability.ts`).
+- **Ports hexagonais (`src/ports/`):** `TokenCounter`, `ContextProvider` e `SqliteStorePort`.
+- **Persistência SQLite WAL `STRICT` (`src/adapters/sqlite/`):** `SqliteStoreAdapter` sobre `node:sqlite` (`DatabaseSync`, `ADR-002`) com PK composta `(session_id, item_id)`, `UNIQUE (session_id, revision)`, writer único CAS (`expected_revision`), `BEGIN IMMEDIATE`, `db.isTransaction`, abertura `{ lazy: true }` e `probeSqliteRuntime()` extraído para `probe.ts`.
+- **Adapters de fixtures (`src/adapters/fixture-providers/`):** consumo validado em `Ajv2020` strict de `themis.TaskHandoff/v3`, `metis.Contribution/v1`, `logos.OntologyProjection/v1` e candidatos opcionais (com cap `10 MiB` e cache de leitura por diretório).
+- **Decisão arquitetural aceita (`ADR-003`):** `CalibratedLexicalTokenCounter` determinístico (`D3`, zero dependências de runtime/rede, `< 1ms`, validado via Context7 MCP).
+- **Casos de uso e CLI (`src/application/`, `src/cli/commands/context-admit.ts`):** `SessionMutex` FIFO por `session_id`, `discover`, `compose`, `admit` e comando `aether context admit --json` (arquivo ou `--stdin` até `10 MiB`, `--db`, `--fixtures-dir`, `--candidates`) respeitando exit codes `0/2/3/4/5/6`.
+- **Fixtures e suítes de teste:** `9` fixtures JSON em `tests/fixtures/r1/`, testes *property-based* (`fast-check`, `numRuns: 100`), unidade, SQLite concorrente e integração (`40/40` testes em `9/9` suítes), script `npm run verify:r1` e gate sequencial `< 500ms` (`runContextAdmitSmoke()`) em `scripts/run-gate.mjs`.
+- **Documentação e arquivo SDD:** `RUNBOOK_R1_CONTROL_PLANE_CORE.md` e `SHIPPED_2026-12-22.md` em `.agents/sdd/archive/R1-CONTROL-PLANE-CORE/`.
 - Framework de qualidade `pre-commit.com` (`.pre-commit-config.yaml`) cobrindo higiene de arquivos, `check-yaml`, `check-json`, `detect-private-key`, `conventional-pre-commit` (`commit-msg`), scan local de segredos, typecheck strict (`src/` + `tests/`), conformidade Ajv `2020-12` e gate completo no `pre-push`.
 - `CHANGELOG.md` (Keep a Changelog 1.1.0 + SemVer 2.0.0) com gerador e validador determinístico em `scripts/changelog.mjs` (`--check`, `--draft`, `--release`).
 - Scripts portáveis Windows/Linux em `scripts/run-gate.mjs` (invocação direta via `process.execPath`, sem `shell: true`) e `scripts/check-secrets.mjs`.
 - Padronização de encoding e fim de linha (`LF`/UTF-8) com `.editorconfig` e `.gitattributes` (preservando os logs determinísticos em `tests/fixtures/outputs/*.log`).
 - Ergonomia padrão de CLI (`src/cli/commands/help.ts`): `--help`/`-h`/`help` (incluindo sem argumentos e `--json`), `--version`/`-v`/`-V`/`version`, ajuda por subcomando (`<cmd> --help`) e `aether contracts list [--json]`.
+
+### Changed
+
+- Versão da CLI elevada de `0.1.0` para `0.2.0` (`package.json`, `package-lock.json`, `manifest.yaml`), com `commands.active_r1` adicionado preservando `commands.active_r0` (`3` comandos).
+- `ContractValidator` passou a aceitar `eagerCompile` opcional (default `true`; `false` em `context-admit.ts` para manter cold start `< 500ms`).
+- `doctor.ts` delega o probe `node:sqlite`/FTS5 para `src/adapters/sqlite/probe.ts`, eliminando qualquer import de `node:sqlite` fora de `src/adapters/sqlite/`.
+- `README.md`, `design/ADR-001-r05-envelope-and-exit-codes.md` e `design/ROUND_CONTROL.md` atualizados com o fechamento do Round 1 e o escopo de hosts do Round 5 (`GitHub Copilot`, `Antigravity`, `Codex`, `Claude`; `OpenCode` diferido).
+
+### Security
+
+- Contenção estrita de dados externos não confiáveis (`untrusted_data: true` forçado em `FixtureCandidatesProvider`, bloqueio de promoção a `L0` e rejeição de `validity: "revoked"`).
+- Isolamento de escopo em duas camadas (`workspace_id` / `project_id`) em `discover` e `SqliteStorePort`.
+- Proteção cross-drive Windows (`isAbsolute(rel)`) em `assertPathWithinRoot()`, cap `10 MiB` em `stdin` e leitura de fixtures/candidatos e `redactMessage()` aplicado em folhas `string` dentro de `redactValue()` preservando métricas `*tokens`.
+- `.gitignore` atualizado com `*.db*` e `.aether/` para impedir versionamento acidental de bancos locais SQLite WAL.
 
 ## [0.1.0-r0] - 2026-12-22
 

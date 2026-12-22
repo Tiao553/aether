@@ -3,6 +3,7 @@ import {
   loadManifest,
   loadSchemaRegistry,
   resolvePackageRoot,
+  validateManifestForDescribe,
   type ManifestCommandEntry,
 } from '../../contracts/registry.js';
 
@@ -20,6 +21,7 @@ export interface DescribeReport {
   };
   readonly commands: {
     readonly active_r0: readonly ManifestCommandEntry[];
+    readonly active_r1?: readonly ManifestCommandEntry[];
     readonly planned: readonly ManifestCommandEntry[];
   };
   readonly contracts: readonly {
@@ -33,6 +35,7 @@ export interface DescribeReport {
 
 export function runDescribe(rootDir: string = resolvePackageRoot()): DescribeReport {
   const manifest = loadManifest(rootDir);
+  validateManifestForDescribe(manifest);
   const registry = loadSchemaRegistry(rootDir, manifest);
 
   return {

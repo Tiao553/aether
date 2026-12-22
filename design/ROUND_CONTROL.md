@@ -14,8 +14,8 @@
 | **Determinismo do MVP** | **100% D3** (sem resumo semântico LLM D2 no MVP; `COMPACTION` via `checkpoint + renew` determinístico) |
 | **Fontes Canônicas (Notion)** | `Projects / Olimpo` (`v0.2`, ID `4396da43-5be4-8175-9459-cc51f8e55782`, atualizado em `2026-12-17`)<br>`Projects / Olimpo / Aether / Arquitetura — Intenção e Design de Solução` (`v0.4`, ID `4386da43-5be4-81fd-86d7-e8d585a2a03f`, atualizado em `2026-12-17`) |
 | **Documento de Origem** | [.agents/sdd/features/BRAINSTORM_AETHER_CLI.md](../.agents/sdd/features/BRAINSTORM_AETHER_CLI.md) |
-| **Status Atual** | `Round 0 — Fase 4 (/ship) CONCLUÍDA (96.91/100 PASS; tags r0-contracts-cli-foundation / v0.1.0-r0) — Round 1 liberado para /define` |
-| **Próximo Passo** | `Round 1 — /define R1-CONTROL-PLANE-CORE (AE-01, AE-04, AE-06)` |
+| **Status Atual** | `Round 1 — SHIPPED (v0.2.0-r1 / 96.00/100 PASS) — Round 2 liberado para /define` |
+| **Próximo Passo** | `Round 2 — /define R2-TCP-AIMD-OUTPUT-PLANE (AE-02, AE-05)` |
 | **Última Atualização** | `2026-12-22` |
 
 > [!WARNING]
@@ -43,13 +43,13 @@ flowchart LR
 
 ### Matriz Mestre de Rastreamento
 
-Legenda de status: `PENDING` | `READY_FOR_DEFINE` | `IN_PROGRESS` | `OPEN` | `LOCKED` | `PASS` | `SHIPPED` | `BLOCKED` | `DEFERRED`.
+Legenda de status: `PENDING` | `READY_FOR_DEFINE` | `READY_FOR_DESIGN` | `READY_FOR_BUILD` | `READY_FOR_VALIDATE` | `READY_FOR_SHIP` | `IN_PROGRESS` | `OPEN` | `LOCKED` | `PASS` | `SHIPPED` | `BLOCKED` | `DEFERRED`.
 
 | Round | Feature SDD | Onda | Requisitos (AE / Olimpo) | Dependências | Define | Design | Build | Validate (`Spec/Code/Deliv/Council`) | Ship | Gate | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **R0** | `R0-CONTRACTS-CLI-FOUNDATION` | Onda 1 (MVP) | Olimpo `F0` / `R05` (local), CLI base | Brainstorm `DONE` | `PASS (15/15)` | `PASS` | `PASS` | `98.2 / 96.4 / 96.2 / 96.9 (PASS)` | `PASS` | `SHIPPED` | `r0-contracts-cli-foundation` / `v0.1.0-r0` (`master`) |
-| **R1** | `R1-CONTROL-PLANE-CORE` | Onda 1 (MVP) | `AE-01`, `AE-04`, `AE-06` | `R0` `PASS` | `READY_FOR_DEFINE` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `OPEN` | `-` |
-| **R2** | `R2-TCP-AIMD-OUTPUT-PLANE` | Onda 1 (MVP) | `AE-02`, `AE-05` | `R1` `PASS` | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `LOCKED` | `-` |
+| **R1** | `R1-CONTROL-PLANE-CORE` | Onda 1 (MVP) | `AE-01`, `AE-04`, `AE-06` | `R0` `PASS` | `PASS (15/15)` | `PASS` | `PASS` | `96.0 / 95.3 / 97.2 / 96.0 (PASS)` | `PASS` | `SHIPPED` | `r1-control-plane-core` / `v0.2.0-r1` (`master`) |
+| **R2** | `R2-TCP-AIMD-OUTPUT-PLANE` | Onda 1 (MVP) | `AE-02`, `AE-05` | `R1` `PASS` | `READY_FOR_DEFINE` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `OPEN` | `-` |
 | **R4** | `R4-CONTINUITY-TELEMETRY` | Onda 1 (MVP) | `AE-07`, `AE-08` | `R2` `PASS` | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `LOCKED` | `-` |
 | **R3** | `R3-CTX-DATA-PLANE` | Onda 2 | `AE-03` | `R1` `PASS` | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `DEFERRED` | `-` |
 | **R5** | `R5-HARNESS-ADAPTERS` | Onda 2 | Olimpo `F2` / `F4`, Seção 8 v0.4 | `R4` `PASS` (+ `R3` p/ E2E completo) | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `DEFERRED` | `-` |
@@ -167,10 +167,10 @@ Legenda de status: `PENDING` | `READY_FOR_DEFINE` | `IN_PROGRESS` | `OPEN` | `LO
 ### Round 5 — `R5-HARNESS-ADAPTERS` (Onda 2 — Integração com Hosts Reais)
 
 - **Objetivo e Seams:**
-  - Implementar o port `LifecycleBridge` e o **1º adapter piloto** (alinhado ao Olimpo `F2`: escolha entre OpenCode, Antigravity ou GitHub Copilot definida no `ADR-006`).
+  - Implementar o port `LifecycleBridge` e o **1º adapter piloto** (alinhado ao Olimpo `F2`: escopo inicial para **GitHub Copilot**, **Antigravity**, **Codex** e **Claude**, com **OpenCode** fora/adiado no momento; seleção do 1º piloto definida no `ADR-006`).
   - Mapear os eventos lógicos (`session.start`, `pre.prompt`, `pre.tool`, `post.tool`, `pre.model`, `compaction`) com instalação, diff de configuração e rollback idempotentes, preservando configurações alheias do host.
   - Validar capacidade real do host por versão/modalidade (um hook ausente ou não confiável não pode ser apresentado como controle de segurança).
-  - Módulos/pastas: `src/ports/` (`host_bridge`), `src/adapters/` (`opencode` | `antigravity` | `copilot`), `tests/e2e/`.
+  - Módulos/pastas: `src/ports/` (`host_bridge`), `src/adapters/` (`copilot` | `antigravity` | `codex` | `claude`), `tests/e2e/`.
 - **Comandos CLI & Contratos:**
   - Contratos: `HookEnvelope`, `ContextProjection/v1`, manifesto de integração do host.
 - **Definition of Ready (DoR):**
@@ -179,7 +179,7 @@ Legenda de status: `PENDING` | `READY_FOR_DEFINE` | `IN_PROGRESS` | `OPEN` | `LO
 - **Definition of Done (DoD) & Provas Obrigatórias:**
   - Instalação, atualização e rollback idempotentes sem sobrescrever configurações preexistentes do host.
   - Teste E2E comprovando writer único (sem interferência de plugins legados) e compatibilidade com Windows 11 + Git Bash 5.3.
-  - Expansão para demais hosts apenas após aceite formal do piloto.
+  - Expansão para os demais hosts do conjunto inicial (`GitHub Copilot`, `Antigravity`, `Codex`, `Claude`) apenas após aceite formal do piloto (`OpenCode` permanece diferido).
   - `/validate` `>= 90` (`PASS`).
 
 ---
@@ -219,10 +219,10 @@ Ao concluir qualquer fase ou round:
 | :--- | :--- | :--- | :--- | :--- |
 | **ADR-001** | Envelope comum `R05` local e tabela de exit codes | `R0` | Estrutura JSON Schema 2020-12 de identidade/escopo/referência/versão/erro vs. decisão de domínio e códigos `0/2/3/4/5/6` ([ADR-001-r05-envelope-and-exit-codes.md](ADR-001-r05-envelope-and-exit-codes.md)) | `ACCEPTED` |
 | **ADR-002** | Driver SQLite WAL + FTS5 em Windows 11 + Node LTS | `R0` / `R1` | `node:sqlite` (`DatabaseSync`) escolhido: SQLite `3.53.3`, FTS5 ativo, zero `ExperimentalWarning` em Node `v24.19.0` ([ADR-002-sqlite-driver-windows-node-lts.md](ADR-002-sqlite-driver-windows-node-lts.md)) | `ACCEPTED` |
-| **ADR-003** | `TokenCounter` determinístico por perfil de modelo | `R1` | Escolha de tokenizer local determinístico (ex.: estimador calibrado vs. pacote BPE local) mantendo D3 e baixa latência | `PLANNED` |
+| **ADR-003** | `TokenCounter` determinístico por perfil de modelo | `R1` | `CalibratedLexicalTokenCounter` D3 atrás de `TokenCounter` (validado via Context7 MCP vs `gpt-tokenizer`/`js-tiktoken`, zero deps nativas/rede, `< 1ms`) ([ADR-003-deterministic-token-counter.md](ADR-003-deterministic-token-counter.md)) | `ACCEPTED` |
 | **ADR-004** | `OutputFilter` (`Snip` XOR `RTK`) e escrita atômica NTFS/POSIX | `R2` | Estratégia de escrita `temp + fsync + rename` segura em Windows 11/NTFS e contrato único preservando `cwd`, exit code e traceback | `PLANNED` |
 | **ADR-005** | `COMPACTION` D3 puro no MVP vs. extensão D2 futura | `R2` / `R4` | Definir seam para futura extensão opcional D2 sem acoplar LLM no MVP F1-A (`checkpoint + renew` determinístico) | `PLANNED` |
-| **ADR-006** | Seleção do 1º host piloto e estratégia de hooks | `R5` | Avaliar OpenCode, Antigravity e GitHub Copilot pela capacidade real comprovada de hooks/imposição e reversibilidade | `PLANNED` |
+| **ADR-006** | Seleção do 1º host piloto e estratégia de hooks | `R5` | Avaliar GitHub Copilot, Antigravity, Codex e Claude pela capacidade real comprovada de hooks/imposição e reversibilidade (`OpenCode` fora do escopo inicial) | `PLANNED` |
 
 ---
 
@@ -232,7 +232,7 @@ Ao concluir qualquer fase ou round:
 | :--- | :--- | :--- | :--- |
 | Resumo semântico LLM (**D2**) em `COMPACTION` | Pós-MVP | No MVP, `checkpoint + renew` determinístico D3 preserva `L0`, elimina custo/latência/variância de LLM e permite medir baseline puro | Sim (atrás do seam definido no `ADR-005`) |
 | **R3 — `CTX` (`ripgrep` + `Tree-sitter` + MCP read-only)** | Onda 2 | O núcleo de controle de janela (`TCP/AIMD + Lacuna + CAS + OutputFilter`) é verificável sem parsing AST nem dependências nativas adicionais | Sim (Round 3, paralelo após R1) |
-| **R5 — Adapters reais de harness** (`OpenCode`, `Antigravity`, `Copilot`) | Onda 2 | Gate V9 do Olimpo exige que o MVP F1-A prove seu valor com fixtures/providers simulados antes de acoplar hosts reais | Sim (Round 5, piloto único primeiro) |
+| **R5 — Adapters reais de harness** (`GitHub Copilot`, `Antigravity`, `Codex`, `Claude`; `OpenCode` diferido) | Onda 2 | Gate V9 do Olimpo exige que o MVP F1-A prove seu valor com fixtures/providers simulados antes de acoplar hosts reais | Sim (Round 5, piloto único primeiro) |
 | **`graph.db` compartilhado** | Fora de escopo | Olimpo `R02.1` define modelo *file-first*; projeção em grafo é opcional e reconstruível apenas quando consultas justificarem | Sim (projeto/decisão futura) |
 | **Daemon central / broker / servidor residente** | Fora de escopo | Arquitetura v0.4 exige CLI local-first sem daemon obrigatório | Não sem ADR explícito |
 | **Plugin de distribuição do Olimpo** | Fora de escopo (repo Olimpo) | Olimpo `R04` separa instalação/configuração de hosts da lógica de domínio da CLI Aether | Sim (repositório `olympo-distribution`) |
@@ -252,3 +252,10 @@ Ao concluir qualquer fase ou round:
 | `2026-12-22` | `R0_VALIDATE_PASS` | `council-crew` | Remediação cirúrgica `P2-1..P2-7` concluída (`GAP-01..GAP-07` fechados; `verify:r0` exit `0`, `src/`+`tests/` typechecked, `21/21` testes, `doctor` `327ms`, `describe` `355ms`). Delta `/validate` unânime: `Spec 98.2`, `Code 96.0` (`Arch 97.0`), `Delivery 95.0` (`Sec 97.0`), Composite **`96.91/100`** (3-crew **`97.09`**), `0` Critical/High/Medium. Veredito **`PASS`** incondicional; gerados `VALIDATION_REPORT` v2 e `RUNBOOK_R0_CONTRACTS_CLI_FOUNDATION.md`. `R0` avançou para `READY_FOR_SHIP`. |
 | `2026-12-22` | `R0_SHIPPED` | `ship-agent` | Criado `README.md` raiz (`GAP-09`), arquivados os 6 artefatos do Round 0 + `SHIPPED_2026-12-22.md` em `.agents/sdd/archive/R0-CONTRACTS-CLI-FOUNDATION/`, limpos `features/` (mantido `BRAINSTORM_AETHER_CLI.md`) e `reports/`, realizados commit inicial e tags anotadas `r0-contracts-cli-foundation` e `v0.1.0-r0` na branch `master` (`GAP-08`). `R0` marcado `SHIPPED`; `R1-CONTROL-PLANE-CORE` liberado (`READY_FOR_DEFINE` / `OPEN`). |
 | `2026-12-22` | `FRAMEWORK_SETUP` | `Orchestrator (Direct)` | Configurado framework de qualidade do repositório: `pre-commit.com` (`.pre-commit-config.yaml`, hooks `pre-commit`/`commit-msg`/`pre-push` instalados via `uv`), `CHANGELOG.md` (Keep a Changelog 1.1.0 + SemVer 2.0.0) com `scripts/changelog.mjs`, scripts portáveis `scripts/run-gate.mjs` e `scripts/check-secrets.mjs`, `.editorconfig`, `.gitattributes` e atualização de `package.json`/`README.md`. |
+| `2026-12-22` | `R1_DEFINE_COMPLETE` | `define-agent` | Criado `.agents/sdd/features/DEFINE_R1_CONTROL_PLANE_CORE.md` (Clarity Score `15/15`, `14` testes de aceite `AT-101..AT-114`, escopo `AE-01`/`AE-04`/`AE-06` 100% D3, `SqliteStorePort` WAL/CAS/mutex, `ContextProvider` com contenção de dados não confiáveis e isolamento de escopo, `aether context admit --json`, planejamento do `ADR-003` e incorporação do backlog de higiene `LOW` do R0). `R1` avançou para `READY_FOR_DESIGN`. |
+| `2026-12-22` | `R5_SCOPE_UPDATE` | `define-agent` + usuário | Escopo de hosts alvo do Round 5 (`R5-HARNESS-ADAPTERS`) e do `ADR-006` atualizado para **GitHub Copilot**, **Antigravity**, **Codex** e **Claude** (começando pelo piloto único), com **OpenCode** explicitamente diferido no momento. |
+| `2026-12-22` | `R1_DESIGN_COMPLETE` | `design-agent` | Criados `.agents/sdd/features/DESIGN_R1_CONTROL_PLANE_CORE.md` (27 entradas em 4 chunks, arquitetura hexagonal, Context7 MCP validado, probe Node `v24.19.0` registrando ausência de `StatementSync.close()`, isolamento em 2 camadas e backlog `LOW` do R0 com compatibilidade reversa) e `design/ADR-003-deterministic-token-counter.md` (`ACCEPTED`). `R1` avançou para `READY_FOR_BUILD`. |
+| `2026-12-22` | `R1_BUILD_COMPLETE` | `build-agent` | 4/4 chunks e 27/27 entradas implementados (`src/domain/`, `src/ports/`, `src/adapters/{token-counter,sqlite,fixture-providers}/`, `src/application/`, `aether context admit --json`, higiene `LOW` R0 e `verify:r1`). `npm run verify:r1` exit `0` (`9/9` suítes, `38/38` testes, `0` TODOs); cold starts `doctor` `321ms`, `describe` `287ms`, `context admit` `402ms`. Criado `BUILD_REPORT_R1_CONTROL_PLANE_CORE.md`. `R1` avançou para `READY_FOR_VALIDATE`. |
+| `2026-12-22` | `R1_VALIDATE_BLOCKED` | `council-crew` | Auditoria independente 4-crew (Pass 1): `SpecCrew` `86.2`, `CodeCrew` `84.0` (`Arch 93.0`), `DeliveryCrew` `94.0` Sec / `92.0` Ops, Composite **`88.76/100`** (3-crew **`88.58`**). `0` Critical, **`2` High** (`GAP-01` `item_id`/`prefix_digest` entre turnos; `GAP-02` `existingByLayer.L1` sem teto `available_b`), **`7` Medium** (`GAP-03..GAP-09`), **`4` Low** (`GAP-10..GAP-13`) + `1` Lifecycle (`GAP-14` `RUNBOOK_R1`). Gate V9 `PASS`, `7/7` backlog R0 `LOW` fechados. Veredito **`BLOCKED`**; gerados `VALIDATION_REPORT` v1 e `ROADMAP_R1_CONTROL_PLANE_CORE.md` (`P1-1..P1-10`). |
+| `2026-12-22` | `R1_VALIDATE_PASS` | `council-crew` | Remediação cirúrgica `P1-1..P1-10` concluída (`GAP-01..GAP-13` fechados; `verify:r1` e `verify` exit `0`, `9/9` suítes, `40/40` testes, `TODO_COUNT=0`, `doctor --strict-compile OK`, `context admit` `396ms < 500ms` em `run-gate.mjs`). Delta `/validate` (Pass 2) unânime: `Spec 96.0` (`+9.8`), `Code 94.0` (`+10.0`) / `Arch 97.0` (`+4.0`), `Sec 98.0` (`+4.0`) / `Ops 96.0` (`+4.0`), Composite **`96.00/100`** (`+7.24`; 3-crew **`96.07`**), `0` Critical/High/Medium. Veredito **`PASS`** incondicional; gerados `VALIDATION_REPORT` v2 e `RUNBOOK_R1_CONTROL_PLANE_CORE.md` (`GAP-14` fechado). `R1` avançou para `READY_FOR_SHIP`. |
+| `2026-12-22` | `R1_SHIPPED` | `ship-agent` | Atualizados `README.md`, `CHANGELOG.md` (`[0.2.0-r1]`), versão `0.2.0` (`package.json`, `package-lock.json`, `manifest.yaml`) e `DEFINE_R1` (`BL-R1-02` PK composta sincronizada). Arquivados os 6 artefatos do Round 1 + `SHIPPED_2026-12-22.md` em `.agents/sdd/archive/R1-CONTROL-PLANE-CORE/`, limpos `features/` (mantido `BRAINSTORM_AETHER_CLI.md`) e `reports/`, realizados commit e tags anotadas `r1-control-plane-core` e `v0.2.0-r1` na branch `master`. `R1` marcado `SHIPPED`; `R2-TCP-AIMD-OUTPUT-PLANE` liberado (`READY_FOR_DEFINE` / `OPEN`). |

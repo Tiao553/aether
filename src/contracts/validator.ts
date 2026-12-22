@@ -41,11 +41,15 @@ function installFormats(ajv: Ajv2020): void {
   );
 }
 
+export interface ContractValidatorOptions {
+  readonly eagerCompile?: boolean;
+}
+
 export class ContractValidator {
   private readonly ajv: Ajv2020;
   private readonly registry: SchemaRegistry;
 
-  constructor(registry: SchemaRegistry) {
+  constructor(registry: SchemaRegistry, options: ContractValidatorOptions = {}) {
     this.registry = registry;
     this.ajv = new Ajv2020({
       strict: true,
@@ -58,15 +62,17 @@ export class ContractValidator {
       this.ajv.addSchema(entry.schema, entry.$id);
     }
 
-    // Compila todos os schemas antecipadamente para garantir strict mode com 0 erros/warnings.
-    for (const entry of registry.list()) {
-      const fn = this.ajv.getSchema(entry.$id);
-      if (!fn) {
-        throw new ProcessError(
-          EXIT_CODES.OPERATIONAL_FAILURE,
-          'OPERATIONAL_FAILURE',
-          `Falha ao compilar schema strict: ${entry.id}`,
-        );
+    if (options.eagerCompile !== false) {
+      // Compila todos os schemas antecipadamente para garantir strict mode com 0 erros/warnings.
+      for (const entry of registry.list()) {
+        const fn = this.ajv.getSchema(entry.$id);
+        if (!fn) {
+          throw new ProcessError(
+            EXIT_CODES.OPERATIONAL_FAILURE,
+            'OPERATIONAL_FAILURE',
+            `Falha ao compilar schema strict: ${entry.id}`,
+          );
+        }
       }
     }
   }

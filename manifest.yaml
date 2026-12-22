@@ -1,5 +1,5 @@
 name: aether
-cli_version: 0.1.0
+cli_version: 0.2.0
 ecosystem: olimpo
 contract_standard: r05.local.v1
 json_schema_draft: "https://json-schema.org/draft/2020-12/schema"
@@ -10,14 +10,15 @@ runtime:
 commands:
   active_r0:
     - id: doctor
-      description: "Verifica ambiente Node LTS, node:sqlite/FTS5 e schemas carregados"
+      description: "Verifica ambiente Node LTS, node:sqlite/FTS5 e schemas carregados (flag opcional --strict-compile)"
     - id: describe
       description: "Publica comandos, versões de schema e tabela canônica de exit codes"
     - id: "contracts validate"
       description: "Valida arquivo JSON local contra schema registrado em contracts/"
-  planned:
+  active_r1:
     - id: "context admit"
-      round: R1
+      description: "Admite e projeta contexto L0–L3 em SQLite WAL com CAS e estabilidade de prefixo L0+L1"
+  planned:
     - id: "output filter|offload|restore"
       round: R2
     - id: "window inspect|maintain"

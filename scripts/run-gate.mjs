@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -61,12 +63,59 @@ function runDoctorStrict() {
   );
 }
 
+function runContextAdmitSmoke() {
+  assertExists(AETHER_BIN, 'Execute tsc antes do smoke check.');
+  const reqPath = path.join(ROOT_DIR, 'tests', 'fixtures', 'r1', 'request-valid.json');
+  assertExists(reqPath, 'Fixture tests/fixtures/r1/request-valid.json ausente.');
+  const tempDir = mkdtempSync(path.join(tmpdir(), 'aether-gate-admit-'));
+  const dbPath = path.join(tempDir, 'aether.db');
+  try {
+    const start = performance.now();
+    const raw = execFileSync(
+      process.execPath,
+      [AETHER_BIN, 'context', 'admit', reqPath, '--db', dbPath, '--json'],
+      {
+        cwd: ROOT_DIR,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    const elapsedMs = performance.now() - start;
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      throw new Error(`Saída de context admit --json não é JSON válido: ${String(err)}`);
+    }
+    if (
+      parsed?.schema !== 'aether.ContextProjection/v1' ||
+      parsed?.status !== 'ok' ||
+      parsed?.revision !== 1
+    ) {
+      throw new Error(
+        `Smoke de context admit --json falhou: schema=${String(parsed?.schema)}, status=${String(parsed?.status)}, revision=${String(parsed?.revision)}`,
+      );
+    }
+    if (elapsedMs >= 500) {
+      throw new Error(
+        `SLA de cold start excedido em context admit --json: ${Math.round(elapsedMs)}ms >= 500ms`,
+      );
+    }
+    process.stdout.write(
+      `[run-gate] context admit --json OK (revision=1, elapsed=${Math.round(elapsedMs)}ms < 500ms)\n`,
+    );
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
 function runVerify() {
   runTypecheck();
   runNode([TSC_BIN]);
   assertExists(VITEST_BIN, 'Execute npm ci antes de rodar o gate.');
   runNode([VITEST_BIN, 'run']);
   runDoctorStrict();
+  runContextAdmitSmoke();
 }
 
 const mode = process.argv[2] ?? '';

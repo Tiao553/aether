@@ -116,6 +116,31 @@ aether/
 
 ---
 
+## Framework de Qualidade (`pre-commit` & `CHANGELOG.md`)
+
+O repositório utiliza [`pre-commit`](https://pre-commit.com/) (configurado em `.pre-commit-config.yaml`), [`CHANGELOG.md`](CHANGELOG.md) no padrão **Keep a Changelog 1.1.0 + SemVer 2.0.0** e normalização `LF`/UTF-8 (`.editorconfig` + `.gitattributes`).
+
+```bash
+# Instalar pre-commit isolado via uv (recomendado — sem pip global)
+uv tool install pre-commit
+
+# Ativar hooks pre-commit, commit-msg e pre-push no repositório local
+npm run hooks:install
+
+# Rodar todos os hooks em todos os arquivos
+npm run hooks:run
+
+# Validar formato do CHANGELOG.md e gerar rascunho desde a última tag
+npm run changelog:check
+npm run changelog:draft
+```
+
+- **`pre-commit`:** higiene de arquivos (exceto logs em `tests/fixtures/outputs/*.log`), `check-yaml`, `check-json`, `check-merge-conflict`, `check-added-large-files` (`<= 500 KB`), `detect-private-key`, `aether-secret-scan`, `aether-changelog-check`, `aether-typecheck` (`src/` + `tests/`) e `aether-conformance` (Ajv `2020-12`).
+- **`commit-msg`:** valida **Conventional Commits** (`feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`).
+- **`pre-push`:** executa o gate completo `node scripts/run-gate.mjs verify` (`typecheck`, `build`, `vitest run` e `doctor --json --strict-compile`).
+
+---
+
 ## Scripts `npm`
 
 | Script | Finalidade |
@@ -128,11 +153,18 @@ aether/
 | `npm run test:property` | Executa apenas `tests/property` |
 | `npm run fixtures:generate` | Regenera os logs determinísticos em `tests/fixtures/outputs/` |
 | `npm run verify:r0` | Gate completo do Round 0 (`typecheck && build && test`) |
+| `npm run verify` | Gate portável completo (`typecheck`, `build`, `vitest` e `doctor --json --strict-compile`) |
+| `npm run changelog:check` | Valida `CHANGELOG.md` (Keep a Changelog 1.1.0 + SemVer 2.0.0) |
+| `npm run changelog:draft` | Gera rascunho de changelog a partir dos commits desde a última tag |
+| `npm run hooks:install` | Instala os hooks `pre-commit`, `commit-msg` e `pre-push` |
+| `npm run hooks:run` | Executa todos os hooks do `pre-commit` sobre todos os arquivos |
 
 ---
 
 ## Documentação e Governança
 
+- [Changelog (`CHANGELOG.md`)](CHANGELOG.md)
+- [Configuração `pre-commit` (`.pre-commit-config.yaml`)](.pre-commit-config.yaml)
 - [Round Control (R0–R5)](design/ROUND_CONTROL.md)
 - [ADR-001 — Envelope `R05` local e tabela de exit codes](design/ADR-001-r05-envelope-and-exit-codes.md)
 - [ADR-002 — Driver SQLite WAL + FTS5 em Windows 11 / Node LTS](design/ADR-002-sqlite-driver-windows-node-lts.md)

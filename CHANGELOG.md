@@ -12,6 +12,7 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 - `CHANGELOG.md` (Keep a Changelog 1.1.0 + SemVer 2.0.0) com gerador e validador determinístico em `scripts/changelog.mjs` (`--check`, `--draft`, `--release`).
 - Scripts portáveis Windows/Linux em `scripts/run-gate.mjs` (invocação direta via `process.execPath`, sem `shell: true`) e `scripts/check-secrets.mjs`.
 - Padronização de encoding e fim de linha (`LF`/UTF-8) com `.editorconfig` e `.gitattributes` (preservando os logs determinísticos em `tests/fixtures/outputs/*.log`).
+- Ergonomia padrão de CLI (`src/cli/commands/help.ts`): `--help`/`-h`/`help` (incluindo sem argumentos e `--json`), `--version`/`-v`/`-V`/`version`, ajuda por subcomando (`<cmd> --help`) e `aether contracts list [--json]`.
 
 ## [0.1.0-r0] - 2026-12-22
 

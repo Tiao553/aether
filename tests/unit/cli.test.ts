@@ -228,4 +228,90 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
       stdout: '',
     });
   });
+
+  it('supports --help/-h/help, --version/-v/-V/version, subcommand help, and contracts list', async () => {
+    // Root help invocations
+    for (const argv of [[], ['--help'], ['-h'], ['help']] as const) {
+      const cap = captureIo();
+      const code = await runCli(argv, cap.io, ROOT);
+      expect(code).toBe(EXIT_CODES.OK);
+      expect(cap.stderr()).toBe('');
+      expect(cap.stdout()).toContain('aether 0.1.0');
+      expect(cap.stdout()).toContain('Comandos:');
+      expect(cap.stdout()).toContain('contracts list');
+    }
+
+    const helpJsonCap = captureIo();
+    expect(await runCli(['--help', '--json'], helpJsonCap.io, ROOT)).toBe(EXIT_CODES.OK);
+    expect(helpJsonCap.stderr()).toBe('');
+    const helpJson = JSON.parse(helpJsonCap.stdout()) as { schema: string; topic: string; cli_version: string };
+    expect(helpJson.schema).toBe('aether.HelpReport/v1');
+    expect(helpJson.topic).toBe('root');
+    expect(helpJson.cli_version).toBe('0.1.0');
+
+    // Version invocations
+    for (const argv of [['--version'], ['-v'], ['-V'], ['version']] as const) {
+      const cap = captureIo();
+      const code = await runCli(argv, cap.io, ROOT);
+      expect(code).toBe(EXIT_CODES.OK);
+      expect(cap.stderr()).toBe('');
+      expect(cap.stdout()).toContain('aether 0.1.0');
+    }
+
+    const verJsonCap = captureIo();
+    expect(await runCli(['--version', '--json'], verJsonCap.io, ROOT)).toBe(EXIT_CODES.OK);
+    expect(verJsonCap.stderr()).toBe('');
+    const verJson = JSON.parse(verJsonCap.stdout()) as { schema: string; cli_version: string };
+    expect(verJson.schema).toBe('aether.VersionReport/v1');
+    expect(verJson.cli_version).toBe('0.1.0');
+
+    // Per-subcommand help (including before required positional in contracts validate)
+    const subHelpCases: readonly (readonly string[])[] = [
+      ['doctor', '--help'],
+      ['describe', '-h'],
+      ['contracts'],
+      ['contracts', '--help'],
+      ['contracts', 'validate', '--help'],
+      ['contracts', 'list', '--help'],
+      ['help', 'contracts', 'validate'],
+      ['version', '--help'],
+    ];
+    for (const argv of subHelpCases) {
+      const cap = captureIo();
+      const code = await runCli(argv, cap.io, ROOT);
+      expect(code).toBe(EXIT_CODES.OK);
+      expect(cap.stderr()).toBe('');
+      expect(cap.stdout()).toContain('Uso:');
+    }
+
+    // contracts list text + JSON
+    const listTextCap = captureIo();
+    expect(await runCli(['contracts', 'list'], listTextCap.io, ROOT)).toBe(EXIT_CODES.OK);
+    expect(listTextCap.stderr()).toBe('');
+    expect(listTextCap.stdout()).toContain('r05.Envelope/v1');
+    expect(listTextCap.stdout()).toContain('themis.TaskHandoff/v3');
+
+    const listJsonCap = captureIo();
+    expect(await runCli(['contracts', 'list', '--json'], listJsonCap.io, ROOT)).toBe(EXIT_CODES.OK);
+    expect(listJsonCap.stderr()).toBe('');
+    const listJson = JSON.parse(listJsonCap.stdout()) as { schema: string; count: number; contracts: unknown[] };
+    expect(listJson.schema).toBe('aether.ContractsListReport/v1');
+    expect(listJson.count).toBe(9);
+    expect(listJson.contracts.length).toBe(9);
+
+    // Unknown help topic -> exit 2
+    const badHelpCap = captureIo();
+    expect(await runCli(['help', 'unknown-topic'], badHelpCap.io, ROOT)).toBe(EXIT_CODES.INVALID_SCHEMA_OR_ARGS);
+    expect(badHelpCap.stdout()).toBe('');
+    expect((JSON.parse(badHelpCap.stderr()) as { exit_code: number }).exit_code).toBe(2);
+
+    // Real subprocess smoke checks
+    const helpSub = await execFileAsync(process.execPath, [BIN_PATH, '--help']);
+    expect(helpSub.stderr).toBe('');
+    expect(helpSub.stdout).toContain('Uso:');
+
+    const verSub = await execFileAsync(process.execPath, [BIN_PATH, '--version']);
+    expect(verSub.stderr).toBe('');
+    expect(verSub.stdout).toContain('aether 0.1.0');
+  });
 });

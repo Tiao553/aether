@@ -66,16 +66,111 @@ export async function runCli(
   return executeCliAction(async () => {
     const command = argv[0];
 
+    if (argv.length === 0 || command === '--help' || command === '-h') {
+      const { values } = parseArgs({
+        args: argv,
+        options: {
+          help: { type: 'boolean', short: 'h', default: false },
+          json: { type: 'boolean', default: false },
+        },
+        strict: true,
+        allowPositionals: false,
+      });
+
+      const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+      if (values.json) {
+        io.writeStdout(`${JSON.stringify(buildHelpReport('root', rootDir))}\n`);
+      } else {
+        io.writeStdout(formatHelpText('root', rootDir));
+      }
+      return EXIT_CODES.OK;
+    }
+
+    if (command === '--version' || command === '-v' || command === '-V' || command === 'version') {
+      const { values } = parseArgs({
+        args: command === 'version' ? argv.slice(1) : argv,
+        options: {
+          version: { type: 'boolean', short: 'v', default: false },
+          V: { type: 'boolean', short: 'V', default: false },
+          help: { type: 'boolean', short: 'h', default: false },
+          json: { type: 'boolean', default: false },
+        },
+        strict: true,
+        allowPositionals: false,
+      });
+
+      const { buildHelpReport, buildVersionReport, formatHelpText, formatVersionText } =
+        await import('./commands/help.js');
+      if (values.help) {
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('version', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('version', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      const report = buildVersionReport(rootDir);
+      if (values.json) {
+        io.writeStdout(`${JSON.stringify(report)}\n`);
+      } else {
+        io.writeStdout(formatVersionText(report));
+      }
+      return EXIT_CODES.OK;
+    }
+
+    if (command === 'help') {
+      const { values, positionals } = parseArgs({
+        args: argv.slice(1),
+        options: {
+          help: { type: 'boolean', short: 'h', default: false },
+          json: { type: 'boolean', default: false },
+        },
+        strict: true,
+        allowPositionals: true,
+      });
+
+      const { buildHelpReport, formatHelpText, resolveHelpTopic } =
+        await import('./commands/help.js');
+      const topic = values.help ? 'help' : resolveHelpTopic(positionals);
+      if (!topic) {
+        throw new ProcessError(
+          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+          'INVALID_SCHEMA_OR_ARGS',
+          `Tópico de ajuda desconhecido: ${positionals.join(' ')}`,
+          [{ supported: ['doctor', 'describe', 'contracts', 'contracts list', 'contracts validate', 'version', 'help'] }],
+        );
+      }
+
+      if (values.json) {
+        io.writeStdout(`${JSON.stringify(buildHelpReport(topic, rootDir))}\n`);
+      } else {
+        io.writeStdout(formatHelpText(topic, rootDir));
+      }
+      return EXIT_CODES.OK;
+    }
+
     if (command === 'doctor') {
       const { values } = parseArgs({
         args: argv.slice(1),
         options: {
+          help: { type: 'boolean', short: 'h', default: false },
           json: { type: 'boolean', default: false },
           'strict-compile': { type: 'boolean', default: false },
         },
         strict: true,
         allowPositionals: false,
       });
+
+      if (values.help) {
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('doctor', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('doctor', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
 
       const { runDoctor } = await import('./commands/doctor.js');
       const report = await runDoctor(rootDir, {
@@ -93,11 +188,22 @@ export async function runCli(
       const { values } = parseArgs({
         args: argv.slice(1),
         options: {
+          help: { type: 'boolean', short: 'h', default: false },
           json: { type: 'boolean', default: false },
         },
         strict: true,
         allowPositionals: false,
       });
+
+      if (values.help) {
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('describe', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('describe', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
 
       const { runDescribe } = await import('./commands/describe.js');
       const report = runDescribe(rootDir);
@@ -110,24 +216,92 @@ export async function runCli(
     }
 
     if (command === 'contracts') {
-      if (argv[1] !== 'validate') {
+      const subcommand = argv[1];
+
+      if (argv.length === 1 || subcommand === '--help' || subcommand === '-h') {
+        const { values } = parseArgs({
+          args: argv.slice(1),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('contracts', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('contracts', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand === 'list') {
+        const { values } = parseArgs({
+          args: argv.slice(2),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+
+        const {
+          buildContractsListReport,
+          buildHelpReport,
+          formatContractsListText,
+          formatHelpText,
+        } = await import('./commands/help.js');
+        if (values.help) {
+          if (values.json) {
+            io.writeStdout(`${JSON.stringify(buildHelpReport('contracts list', rootDir))}\n`);
+          } else {
+            io.writeStdout(formatHelpText('contracts list', rootDir));
+          }
+          return EXIT_CODES.OK;
+        }
+
+        const report = buildContractsListReport(rootDir);
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(report)}\n`);
+        } else {
+          io.writeStdout(formatContractsListText(report));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand !== 'validate') {
         throw new ProcessError(
           EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
           'INVALID_SCHEMA_OR_ARGS',
-          `Subcomando de "contracts" inválido ou ausente: ${argv[1] ?? '(nenhum)'}`,
-          [{ supported: ['contracts validate'] }],
+          `Subcomando de "contracts" inválido ou ausente: ${subcommand ?? '(nenhum)'}`,
+          [{ supported: ['contracts list', 'contracts validate'] }],
         );
       }
 
       const { values, positionals } = parseArgs({
         args: argv.slice(2),
         options: {
+          help: { type: 'boolean', short: 'h', default: false },
           schema: { type: 'string' },
           json: { type: 'boolean', default: false },
         },
         strict: true,
         allowPositionals: true,
       });
+
+      if (values.help) {
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('contracts validate', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('contracts validate', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
 
       const filePath = positionals[0];
       if (!filePath || positionals.length > 1) {
@@ -159,7 +333,7 @@ export async function runCli(
       EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
       'INVALID_SCHEMA_OR_ARGS',
       `Comando desconhecido ou ausente: ${command ?? '(nenhum)'}`,
-      [{ supported: ['doctor', 'describe', 'contracts validate'] }],
+      [{ supported: ['doctor', 'describe', 'contracts list', 'contracts validate', 'version', 'help'] }],
     );
   }, io);
 }

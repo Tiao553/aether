@@ -32,6 +32,12 @@ O script `npm run verify:r0` executa em sequência:
 Todos os comandos em modo `--json` utilizam `argv` explícito (zero interpolação de shell) e garantem pureza de canal (`stdout` vs. `stderr`):
 
 ```bash
+# Ajuda geral, versão e ajuda por subcomando
+aether --help
+aether --version
+aether help contracts validate
+aether doctor --help
+
 # Health check do ambiente (Node >= 24.0.0, node:sqlite/FTS5, Draft 2020-12 e $id dos schemas)
 node dist/cli/bin.js doctor --json
 
@@ -40,6 +46,10 @@ node dist/cli/bin.js doctor --json --strict-compile
 
 # Autodescrição da CLI (comandos, versões de schema e tabela canônica de exit codes)
 node dist/cli/bin.js describe --json
+
+# Listagem dos 9 contratos registrados (tabela legível ou JSON)
+aether contracts list
+aether contracts list --json
 
 # Validação standalone de um payload JSON contra um schema registrado (limite <= 10 MiB)
 node dist/cli/bin.js contracts validate tests/fixtures/contracts/valid/r05.envelope.v1.valid.json --schema r05.Envelope/v1 --json

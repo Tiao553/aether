@@ -22,6 +22,11 @@ export type HelpTopic =
   | 'window'
   | 'window inspect'
   | 'window maintain'
+  | 'session'
+  | 'session checkpoint'
+  | 'session restore'
+  | 'benchmark'
+  | 'benchmark run'
   | 'version'
   | 'help';
 
@@ -116,6 +121,14 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       {
         usage: 'window <inspect|maintain>',
         description: 'Inspeciona e mantém a janela TCP/AIMD + Lacuna com histerese (D3)',
+      },
+      {
+        usage: 'session <checkpoint|restore>',
+        description: 'Cria snapshots determinísticos e restaura sessão com revalidação TaskAuthorization/v3',
+      },
+      {
+        usage: 'benchmark run',
+        description: 'Executa workload reproduzível do MVP F1-A e reporta métricas líquidas D3',
       },
       {
         usage: 'version',
@@ -371,6 +384,75 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       'aether window maintain --session sess-1 --expected-revision 1 --workspace ws-01 --project proj-a --json',
     ],
   },
+  session: {
+    summary: 'Gerencia continuidade determinística (D3) de sessão com revalidação de autorização.',
+    usage: 'aether session <subcomando> [opções]',
+    commands: [
+      { usage: 'checkpoint <payload-file|->', description: 'Captura snapshot imutável da sessão com CAS e digest SHA-256' },
+      { usage: 'restore <payload-file|->', description: 'Revalida TaskAuthorization/v3, escopo, revisão e digest sem repetir side effects' },
+    ],
+    options: [
+      { flags: '--json', description: 'Emite saída estruturada em JSON puro em stdout' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do grupo session' },
+    ],
+    examples: [
+      'aether session checkpoint cp-req.json --db .aether/aether.db --json',
+      'aether session restore rs-req.json --db .aether/aether.db --json',
+    ],
+  },
+  'session checkpoint': {
+    summary: 'Persiste snapshot imutável de continuidade em SQLite STRICT (100% D3).',
+    usage: 'aether session checkpoint <payload-file|-> [opções]',
+    options: [
+      { flags: '--db <path>', description: 'Caminho do banco SQLite WAL (default: .aether/aether.db)' },
+      { flags: '--now <iso>', description: 'Relógio determinístico ISO-8601 UTC para validação temporal' },
+      { flags: '--telemetry-path <path>', description: 'Log NDJSON append-only para emitir aether.MetricEvent/v1' },
+      { flags: '--json', description: 'Emite aether.CheckpointResult/v1 compacto em JSON puro' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando session checkpoint' },
+    ],
+    examples: [
+      'aether session checkpoint cp-req.json --db .aether/aether.db --now 2026-12-23T12:00:00.000Z --json',
+    ],
+  },
+  'session restore': {
+    summary: 'Restaura sessão revalidando TaskAuthorization/v3, escopo, revisão e integridade (zero replay).',
+    usage: 'aether session restore <payload-file|-> [opções]',
+    options: [
+      { flags: '--db <path>', description: 'Caminho do banco SQLite WAL (default: .aether/aether.db)' },
+      { flags: '--now <iso>', description: 'Relógio determinístico ISO-8601 UTC para expiração' },
+      { flags: '--telemetry-path <path>', description: 'Log NDJSON append-only para emitir aether.MetricEvent/v1' },
+      { flags: '--json', description: 'Emite aether.RestoreResult/v1 compacto em JSON puro' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando session restore' },
+    ],
+    examples: [
+      'aether session restore rs-req.json --db .aether/aether.db --now 2026-12-23T12:00:00.000Z --json',
+    ],
+  },
+  benchmark: {
+    summary: 'Executa benchmarks reproduzíveis (D3) sobre o workload de fixtures do MVP F1-A.',
+    usage: 'aether benchmark <subcomando> [opções]',
+    commands: [
+      { usage: 'run', description: 'Executa admit, Snip/RTK, checkpoint, restore e cenário de revogação em tempdir isolado' },
+    ],
+    options: [
+      { flags: '--json', description: 'Emite saída estruturada em JSON puro em stdout' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do grupo benchmark' },
+    ],
+    examples: ['aether benchmark run --json'],
+  },
+  'benchmark run': {
+    summary: 'Executa o workload canônico F1-A e emite aether.BenchmarkReport/v1 com UNKNOWN explícito.',
+    usage: 'aether benchmark run [opções]',
+    options: [
+      { flags: '--fixtures-dir <path>', description: 'Diretório raiz das fixtures (default: tests/fixtures)' },
+      { flags: '--now <iso>', description: 'Relógio determinístico ISO-8601 UTC para reprodutibilidade' },
+      { flags: '--telemetry-path <path>', description: 'Log NDJSON append-only para emitir eventos MetricEvent/v1' },
+      { flags: '--output <path>', description: 'Caminho opcional para gravar o relatório JSON em disco' },
+      { flags: '--json', description: 'Emite aether.BenchmarkReport/v1 compacto em JSON puro' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando benchmark run' },
+    ],
+    examples: ['aether benchmark run --now 2026-12-23T12:00:00.000Z --json'],
+  },
   version: {
     summary: 'Exibe a versão da CLI e informações do ambiente Node.js.',
     usage: 'aether version [--json] | aether --version [--json]',
@@ -431,6 +513,16 @@ export function resolveHelpTopic(tokens: readonly string[]): HelpTopic | undefin
       return 'window inspect';
     case 'window maintain':
       return 'window maintain';
+    case 'session':
+      return 'session';
+    case 'session checkpoint':
+      return 'session checkpoint';
+    case 'session restore':
+      return 'session restore';
+    case 'benchmark':
+      return 'benchmark';
+    case 'benchmark run':
+      return 'benchmark run';
     case 'version':
       return 'version';
     case 'help':

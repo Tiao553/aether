@@ -8,6 +8,7 @@ export type CompactionReason =
 export interface WindowStateEvaluationInput {
   readonly previousState: WindowState;
   readonly previousStableTurnsUnderExit: number;
+  readonly previousCompactionReason?: CompactionReason | null | undefined;
   readonly minStableTurns: number;
   readonly l0Tokens: number;
   readonly l1Tokens: number;
@@ -31,6 +32,7 @@ export function evaluateWindowState(
   const {
     previousState,
     previousStableTurnsUnderExit,
+    previousCompactionReason,
     minStableTurns,
     l0Tokens,
     l1Tokens,
@@ -61,7 +63,11 @@ export function evaluateWindowState(
       stableTurnsUnderExit: 0,
       checkpointRenewRequired: true,
       compactionMode: 'D3',
-      compactionReason: 'l0_l1_prefix_saturated',
+      compactionReason:
+        previousCompactionReason ??
+        (l3Exhausted && usedTokens > thresholds.soft_ceiling
+          ? 'l3_exhausted_at_safe_boundary'
+          : 'l0_l1_prefix_saturated'),
     };
   }
 
@@ -134,7 +140,11 @@ export function evaluateWindowState(
       stableTurnsUnderExit: 0,
       checkpointRenewRequired: true,
       compactionMode: 'D3',
-      compactionReason: 'l0_l1_prefix_saturated',
+      compactionReason:
+        previousCompactionReason ??
+        (l3Exhausted && usedTokens > thresholds.soft_ceiling
+          ? 'l3_exhausted_at_safe_boundary'
+          : 'l0_l1_prefix_saturated'),
     };
   }
 

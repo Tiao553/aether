@@ -13,7 +13,11 @@ import {
   extractPrefixItems,
   verifyPrefixStability,
 } from '../domain/prefix-stability.js';
-import { evaluateWindowState } from '../domain/state-machine.js';
+import {
+  evaluateWindowState,
+  type CompactionReason,
+  type WindowStateEvaluationResult,
+} from '../domain/state-machine.js';
 import {
   computeBudgetLimits,
   computeLacunaFreeTokens,
@@ -27,6 +31,7 @@ export interface ComposeProjectionInput {
   readonly currentRevision: number;
   readonly currentWindowState?: WindowState;
   readonly previousStableTurnsUnderExit?: number;
+  readonly previousCompactionReason?: CompactionReason | null | undefined;
   readonly modelProfile: ModelProfile;
   readonly requiredRefs: readonly string[];
   readonly existingItems: readonly AdmittedContextItem[];
@@ -41,6 +46,7 @@ export type ComposeProjectionResult =
       readonly admittedItems: readonly AdmittedContextItem[];
       readonly newItems: readonly AdmittedContextItem[];
       readonly prefixDigest: string;
+      readonly stateEval: WindowStateEvaluationResult;
       readonly projection: ContextProjectionPayload;
     }
   | {
@@ -314,6 +320,7 @@ export function composeProjection(input: ComposeProjectionInput): ComposeProject
   const stateEval = evaluateWindowState({
     previousState: input.currentWindowState ?? 'FLOW_NORMAL',
     previousStableTurnsUnderExit: input.previousStableTurnsUnderExit ?? 0,
+    previousCompactionReason: input.previousCompactionReason ?? null,
     minStableTurns: 1,
     l0Tokens,
     l1Tokens: admittedL1Tokens,
@@ -344,6 +351,7 @@ export function composeProjection(input: ComposeProjectionInput): ComposeProject
     admittedItems,
     newItems,
     prefixDigest,
+    stateEval,
     projection,
   };
 }

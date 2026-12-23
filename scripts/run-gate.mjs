@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -310,6 +310,115 @@ function runR2Smokes() {
   }
 }
 
+function runR4Smokes() {
+  assertExists(AETHER_BIN, 'Execute tsc antes do smoke check.');
+  const reqPath = path.join(ROOT_DIR, 'tests', 'fixtures', 'r1', 'request-valid.json');
+  const authPath = path.join(
+    ROOT_DIR,
+    'tests',
+    'fixtures',
+    'contracts',
+    'valid',
+    'themis.task-authorization.v3.valid.json',
+  );
+  assertExists(reqPath, 'Fixture tests/fixtures/r1/request-valid.json ausente.');
+  assertExists(authPath, 'Fixture themis.task-authorization.v3.valid.json ausente.');
+  const tempDir = mkdtempSync(path.join(tmpdir(), 'aether-gate-r4-'));
+
+  try {
+    const dbPath = path.join(tempDir, 'r4.db');
+    const nowIso = '2026-12-23T12:00:00.000Z';
+    const seed = spawnSync(
+      process.execPath,
+      [AETHER_BIN, 'context', 'admit', reqPath, '--db', dbPath, '--json'],
+      { cwd: ROOT_DIR, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    if (seed.status !== 0 || seed.stderr !== '') {
+      throw new Error(`Seed de sessão para R4 falhou: status=${String(seed.status)}, stderr=${String(seed.stderr)}`);
+    }
+
+    const baseAuth = JSON.parse(readFileSync(authPath, 'utf8'));
+    const cpPayloadPath = path.join(tempDir, 'cp.json');
+    writeFileSync(
+      cpPayloadPath,
+      JSON.stringify({
+        session_id: 'sess-r1-01',
+        scope: { workspace_id: 'ws-01', project_id: 'proj-a', role: 'builder' },
+        expected_revision: 1,
+        authorization: baseAuth,
+        completed_side_effect_ids: ['fx-gate-01'],
+      }) + '\n',
+      'utf8',
+    );
+
+    const cp = runSmokeWithSla(
+      'session checkpoint --json',
+      () => ['session', 'checkpoint', cpPayloadPath, '--db', dbPath, '--now', nowIso, '--json'],
+      (parsed) => {
+        if (parsed?.schema !== 'aether.CheckpointResult/v1' || parsed?.compaction_mode !== 'D3') {
+          throw new Error(`Smoke de session checkpoint --json falhou: ${JSON.stringify(parsed)}`);
+        }
+      },
+    );
+
+    const rsPayloadPath = path.join(tempDir, 'rs.json');
+    writeFileSync(
+      rsPayloadPath,
+      JSON.stringify({
+        checkpoint_id: cp.checkpoint_id,
+        scope: { workspace_id: 'ws-01', project_id: 'proj-a', role: 'builder' },
+        expected_revision: 1,
+        authorization: baseAuth,
+        allow_side_effects: false,
+      }) + '\n',
+      'utf8',
+    );
+
+    runSmokeWithSla(
+      'session restore --json',
+      () => ['session', 'restore', rsPayloadPath, '--db', dbPath, '--now', nowIso, '--json'],
+      (parsed) => {
+        if (
+          parsed?.schema !== 'aether.RestoreResult/v1' ||
+          parsed?.status !== 'restored' ||
+          parsed?.side_effects_replayed !== 0
+        ) {
+          throw new Error(`Smoke de session restore --json falhou: ${JSON.stringify(parsed)}`);
+        }
+      },
+    );
+
+    const benchStart = performance.now();
+    const benchRes = spawnSync(
+      process.execPath,
+      [AETHER_BIN, 'benchmark', 'run', '--now', nowIso, '--json'],
+      { cwd: ROOT_DIR, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    const benchMs = performance.now() - benchStart;
+    if (benchRes.error) throw benchRes.error;
+    if (benchRes.status !== 0 || benchRes.stderr !== '') {
+      throw new Error(
+        `Smoke de benchmark run --json falhou: status=${String(benchRes.status)}, stderr=${String(benchRes.stderr)}`,
+      );
+    }
+    const benchParsed = JSON.parse(benchRes.stdout);
+    if (
+      benchParsed?.schema !== 'aether.BenchmarkReport/v1' ||
+      benchParsed?.metrics?.cache_read !== 'UNKNOWN' ||
+      benchParsed?.metrics?.cache_write !== 'UNKNOWN' ||
+      benchParsed?.metrics?.revocation_blocked !== true ||
+      benchParsed?.metrics?.side_effects_replayed !== 0
+    ) {
+      throw new Error(`Smoke de benchmark run --json inválido: ${JSON.stringify(benchParsed)}`);
+    }
+    process.stdout.write(
+      `[run-gate] benchmark run --json OK (stderr='', elapsed=${Math.round(benchMs)}ms, revocation_blocked=true)\n`,
+    );
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
 function runVerify() {
   runTypecheck();
   runNode([TSC_BIN]);
@@ -318,6 +427,7 @@ function runVerify() {
   runDoctorStrict();
   runContextAdmitSmoke();
   runR2Smokes();
+  runR4Smokes();
 }
 
 const mode = process.argv[2] ?? '';

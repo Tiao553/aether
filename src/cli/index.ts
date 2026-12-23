@@ -156,6 +156,11 @@ export async function runCli(
                 'window',
                 'window inspect',
                 'window maintain',
+                'session',
+                'session checkpoint',
+                'session restore',
+                'benchmark',
+                'benchmark run',
                 'version',
                 'help',
               ],
@@ -763,6 +768,166 @@ export async function runCli(
       );
     }
 
+    if (command === 'session') {
+      const subcommand = argv[1];
+
+      if (argv.length === 1 || subcommand === '--help' || subcommand === '-h') {
+        const { values } = parseArgs({
+          args: argv.slice(1),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('session', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('session', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand === 'checkpoint' || subcommand === 'restore') {
+        const { values, positionals } = parseArgs({
+          args: argv.slice(2),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            db: { type: 'string' },
+            now: { type: 'string' },
+            'telemetry-path': { type: 'string' },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: true,
+        });
+        if (values.help) {
+          const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+          const topic = subcommand === 'checkpoint' ? 'session checkpoint' : 'session restore';
+          if (values.json) {
+            io.writeStdout(`${JSON.stringify(buildHelpReport(topic, rootDir))}\n`);
+          } else {
+            io.writeStdout(formatHelpText(topic, rootDir));
+          }
+          return EXIT_CODES.OK;
+        }
+        const payloadPath = positionals[0];
+        if (!payloadPath || positionals.length > 1) {
+          throw new ProcessError(
+            EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+            'INVALID_SCHEMA_OR_ARGS',
+            `Uso esperado: aether session ${subcommand} <payload-file|-> [--db <path>] [--now <iso>] [--telemetry-path <path>] [--json]`,
+          );
+        }
+        const { runSessionCheckpoint, runSessionRestore } = await import('./commands/session.js');
+        const report =
+          subcommand === 'checkpoint'
+            ? await runSessionCheckpoint(
+                {
+                  payloadPath,
+                  dbPath: values.db,
+                  now: values.now,
+                  telemetryPath: values['telemetry-path'],
+                  readStdin: io.readStdin,
+                },
+                rootDir,
+              )
+            : await runSessionRestore(
+                {
+                  payloadPath,
+                  dbPath: values.db,
+                  now: values.now,
+                  telemetryPath: values['telemetry-path'],
+                  readStdin: io.readStdin,
+                },
+                rootDir,
+              );
+        io.writeStdout(
+          values.json ? `${JSON.stringify(report)}\n` : `${JSON.stringify(report, null, 2)}\n`,
+        );
+        return EXIT_CODES.OK;
+      }
+
+      throw new ProcessError(
+        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+        'INVALID_SCHEMA_OR_ARGS',
+        `Subcomando de "session" inválido ou ausente: ${subcommand ?? '(nenhum)'}`,
+        [{ supported: ['session checkpoint', 'session restore'] }],
+      );
+    }
+
+    if (command === 'benchmark') {
+      const subcommand = argv[1];
+
+      if (argv.length === 1 || subcommand === '--help' || subcommand === '-h') {
+        const { values } = parseArgs({
+          args: argv.slice(1),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('benchmark', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('benchmark', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand !== 'run') {
+        throw new ProcessError(
+          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+          'INVALID_SCHEMA_OR_ARGS',
+          `Subcomando de "benchmark" inválido ou ausente: ${subcommand ?? '(nenhum)'}`,
+          [{ supported: ['benchmark run'] }],
+        );
+      }
+
+      const { values } = parseArgs({
+        args: argv.slice(2),
+        options: {
+          help: { type: 'boolean', short: 'h', default: false },
+          'fixtures-dir': { type: 'string' },
+          now: { type: 'string' },
+          'telemetry-path': { type: 'string' },
+          output: { type: 'string' },
+          json: { type: 'boolean', default: false },
+        },
+        strict: true,
+        allowPositionals: false,
+      });
+      if (values.help) {
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('benchmark run', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('benchmark run', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      const { runBenchmarkCli } = await import('./commands/benchmark.js');
+      const report = await runBenchmarkCli(
+        {
+          fixturesDir: values['fixtures-dir'],
+          now: values.now,
+          telemetryPath: values['telemetry-path'],
+          outputPath: values.output,
+        },
+        rootDir,
+      );
+      io.writeStdout(
+        values.json ? `${JSON.stringify(report)}\n` : `${JSON.stringify(report, null, 2)}\n`,
+      );
+      return EXIT_CODES.OK;
+    }
+
     throw new ProcessError(
       EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
       'INVALID_SCHEMA_OR_ARGS',
@@ -780,6 +945,9 @@ export async function runCli(
             'output restore',
             'window inspect',
             'window maintain',
+            'session checkpoint',
+            'session restore',
+            'benchmark run',
             'version',
             'help',
           ],

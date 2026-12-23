@@ -162,4 +162,44 @@ CREATE TRIGGER IF NOT EXISTS artifacts_au AFTER UPDATE ON artifacts BEGIN
     new.command, new.cwd, new.paths_text, new.diagnostics_text, new.summary_text
   );
 END;
+
+-- Round 4: snapshots determinísticos de continuidade de sessão (AE-07)
+CREATE TABLE IF NOT EXISTS checkpoints (
+  checkpoint_id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  workspace_id TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision >= 0),
+  window_state TEXT NOT NULL CHECK (window_state IN ('FLOW_NORMAL', 'MICRO_PRESSURE', 'COMPACTION', 'CRITICAL')),
+  prefix_digest TEXT NOT NULL CHECK (length(prefix_digest) = 71),
+  cwnd_l3 INTEGER NOT NULL CHECK (cwnd_l3 >= 0),
+  ssthresh_l3 INTEGER NOT NULL CHECK (ssthresh_l3 >= 0),
+  lacuna_ratio REAL NOT NULL CHECK (lacuna_ratio >= 0.05 AND lacuna_ratio <= 0.8),
+  authorization_id TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  task_revision_digest TEXT NOT NULL CHECK (length(task_revision_digest) = 71),
+  context_items_digest TEXT NOT NULL CHECK (length(context_items_digest) = 71),
+  completed_side_effects_json TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL,
+  checkpoint_digest TEXT NOT NULL CHECK (length(checkpoint_digest) = 71),
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (session_id) REFERENCES sessions (session_id)
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS idx_checkpoints_scope_session_rev
+  ON checkpoints (workspace_id, project_id, session_id, revision DESC);
+
+-- Round 4: deduplicação idempotente durável de eventos aether.MetricEvent/v1 (AE-08)
+CREATE TABLE IF NOT EXISTS telemetry_events_seen (
+  event_id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  event_digest TEXT NOT NULL CHECK (length(event_digest) = 71),
+  recorded_at TEXT NOT NULL
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS idx_telemetry_seen_scope_session
+  ON telemetry_events_seen (workspace_id, project_id, session_id);
 `;

@@ -160,6 +160,35 @@ export interface ContextProjectionPayload {
   readonly omissions: readonly OmissionRecord[];
 }
 
+export interface StoredCheckpoint {
+  readonly checkpoint_id: string;
+  readonly session_id: string;
+  readonly scope: ScopeRef;
+  readonly revision: number;
+  readonly window_state: WindowState;
+  readonly prefix_digest: string;
+  readonly cwnd_l3: number;
+  readonly ssthresh_l3: number;
+  readonly lacuna_ratio: number;
+  readonly authorization_id: string;
+  readonly task_id: string;
+  readonly task_revision_digest: string;
+  readonly context_items_digest: string;
+  readonly completed_side_effects_json: string;
+  readonly snapshot_json: string;
+  readonly checkpoint_digest: string;
+  readonly created_at: string;
+}
+
+export interface StoredTelemetryEventSeen {
+  readonly event_id: string;
+  readonly workspace_id: string;
+  readonly project_id: string;
+  readonly session_id: string;
+  readonly event_digest: string;
+  readonly recorded_at: string;
+}
+
 export interface CommitAdmissionInput {
   readonly session_id: string;
   readonly request_id: string;
@@ -168,6 +197,7 @@ export interface CommitAdmissionInput {
   readonly newItems: readonly AdmittedContextItem[];
   readonly prefixDigest: string;
   readonly projection: ContextProjectionPayload;
+  readonly storedWindowState?: Omit<StoredWindowState, 'updated_at'> | undefined;
   readonly nowIso: string;
 }
 
@@ -205,6 +235,11 @@ export interface SqliteStorePort {
     filterEngine?: StoredFilterEngine,
   ): StoredArtifact | undefined;
   searchArtifactsFts?(input: SearchArtifactsInput): readonly ArtifactSearchMatch[];
+  saveCheckpoint?(checkpoint: StoredCheckpoint): void;
+  getCheckpoint?(checkpointId: string): StoredCheckpoint | undefined;
+  getLatestCheckpointForSession?(sessionId: string): StoredCheckpoint | undefined;
+  hasTelemetryEvent?(eventId: string): boolean;
+  recordTelemetryEvent?(entry: StoredTelemetryEventSeen): boolean;
   inspectPragmas(): SqlitePragmaSnapshot;
   close(): void;
 }

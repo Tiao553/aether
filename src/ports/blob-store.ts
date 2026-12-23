@@ -18,10 +18,18 @@ export interface BlobGetResult {
   readonly content: Buffer;
 }
 
+export interface BlobStoreStats {
+  readonly put_total: number;
+  readonly put_dedup_hits: number;
+  readonly ntfs_retry_count: number;
+  readonly dedup_hit_rate: number | 'UNKNOWN';
+}
+
 export interface BlobStorePort {
   put(raw: Buffer): BlobPutResult;
   get(artifactUri: string): BlobGetResult;
   cleanupOrphanTemps(maxAgeMs?: number): number;
+  getStats?(): BlobStoreStats;
 }
 
 export function formatArtifactUri(sha256: string): string {

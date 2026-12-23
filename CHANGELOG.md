@@ -16,6 +16,38 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 - `README.md` reformulado como página principal pública com hero banner, badges de CI/Docs/versão/testes, diagramas embutidos, índice de documentação e correção do exemplo de `stdin` em `aether context admit` (argumento posicional `-` no lugar de `--stdin`).
 
+## [0.4.0-r4] - 2026-12-23
+
+### Added
+
+- **Round 4 (`R4-CONTINUITY-TELEMETRY`) — Fechamento Formal da Onda 1 (MVP F1-A):** continuidade determinística de sessão (`AE-07`), telemetria append-only deduplicada com `"UNKNOWN"` explícito e runner reproduzível de benchmark (`AE-08`, 100% `D3`), tags `r4-continuity-telemetry` / `v0.4.0-r4`, veredito `/validate PASS 96.93/100` (5-dim) / `96.98/100` (3-crew).
+- **Domínio puro e validação aditiva R4 (`src/domain/authorization.ts`, `src/application/r4-schemas.ts`):** revalidação determinística de `themis.TaskAuthorization/v3` (`revoked`/`expired`/`scope` exato `(workspace_id, project_id, role)`/`task_revision_digest`), SSOT `DEFAULT_FALLBACK_AVAILABLE_B` + `resolveSessionLacunaTokens()` e validadores Ajv 2020-12 strict aditivos mantendo intactos os `9` schemas R0 congelados em `contracts/`.
+- **Ports e SQLite `STRICT` aditivo (`src/ports/telemetry-sink.ts`, `src/adapters/sqlite/`):** tabelas `checkpoints` (CAS `expected_revision`, digests SHA-256 `checkpoint_digest`/`context_items_digest`/`prefix_digest`, estado `TCP/AIMD`, `completed_side_effect_ids`) e `telemetry_events_seen` (`PRIMARY KEY (event_id)`), além de `BlobStoreStats` (`ntfs_retry_count`, `dedup_hit_rate`).
+- **Telemetria NDJSON append-only e redaction SSOT (`src/adapters/telemetry/{redactor,telemetry-ndjson}.ts`):** validação strict `aether.MetricEvent/v1`, *redaction* automática antes da persistência reutilizando `src/contracts/exit-codes.ts`, `"UNKNOWN"` literal para métricas não observáveis, mapeamento semântico OpenTelemetry e rollback de append via `ftruncateSync` (com fallback seguro `truncateSync` no Windows).
+- **Casos de uso e CLI lazy (`src/application/{checkpoint,restore,benchmark}.ts`, `src/cli/shared.ts`, `src/cli/commands/{session,benchmark}.ts`):** comandos `aether session checkpoint|restore --json` e `aether benchmark run --json`, com `allow_side_effects: false` (`side_effects_replayed: 0`) e pré-semeadura cross-run `seedSeenTelemetryEvents`.
+- **Testes, negativos obrigatórios e documentação SDD:** `6` novas suítes (`authorization-domain`, `telemetry-ndjson`, `continuity-telemetry.property`, `session-continuity`, `benchmark-run`, `r4-mandatory-negatives`), totalizando `89/89` testes em `22/22` suítes (`fast-check` `numRuns: 100`), script `npm run verify:r4`, `RUNBOOK_R4_CONTINUITY_TELEMETRY.md` e `SHIPPED_2026-12-23.md` em `.agents/sdd/archive/R4-CONTINUITY-TELEMETRY/`.
+
+### Changed
+
+- Versão da CLI elevada de `0.3.0` para `0.4.0` (`package.json`, `package-lock.json`, `manifest.yaml`, `tests/unit/cli.test.ts`), com `commands.active_r4` ativando `session checkpoint|restore` e `benchmark run` (preservando `active_r0`, `active_r1` e `active_r2`).
+- Fechados os `6` itens selecionados do backlog `LOW` do Round 2 (`BL-R2-01`, `BL-R2-04`, `BL-R2-05`, `BL-R2-07`, `BL-R2-09`, `BL-R2-10`): propagação de `previous_compaction_reason`, extração de `src/cli/shared.ts`, persistência de `window_states` em `commitAdmission`, padronização `lstatSync` em R0/R1, lookup cross-scope unificado em exit `6` não-vazador e métricas `BlobStoreStats`.
+- `scripts/run-gate.mjs` e `.github/workflows/ci.yml` atualizados com smokes R4 (`session checkpoint`, `session restore`, `benchmark run`) e `npm run verify:r4` garantindo `stderr === ''` e `< 500ms` nos comandos interativos.
+- `README.md` e `design/ROUND_CONTROL.md` atualizados refletindo a conclusão formal da **Onda 1 (MVP F1-A)** e o backlog `LOW` residual (`BL-R4-01..15`) direcionado à Onda 2 (`R3`/`R5`).
+
+### Fixed
+
+- Centralização de `DEFAULT_FALLBACK_AVAILABLE_B` e `resolveSessionLacunaTokens()` em `src/domain/authorization.ts` com propagação explícita de `availableB` validado (`exit 2` se inválido) em `checkpoint.ts`, `restore.ts` e `benchmark.ts` (`GAP-01` / `P4-1`).
+- Deduplicação cross-run real em `benchmark run --telemetry-path`: sufixo determinístico `-${runTimestamp}` em `event_id` e pré-semeadura `seedSeenTelemetryEvents` validada com `lstatSync` (`GAP-02` / `P4-2`).
+- Substituição dos literais de `restore_count`/`restore_rate` pelos contadores reais `restoreAttempts`/`successfulRestores` em `src/application/benchmark.ts` (`GAP-03` / `P4-3`).
+- Garantia de cleanup `store?.close()` + `rmSync(tempDir)` dentro de `try/finally` em `src/cli/commands/benchmark.ts` (`GAP-04` / `P4-4`).
+- Contorno do `EPERM` de `ftruncateSync` sobre descritor `O_APPEND` no Windows via fallback controlado `closeSync` + `truncateSync(safeTarget, prevSize)` em `telemetry-ndjson.ts`.
+
+### Security
+
+- Bloqueio obrigatório (`exit 3`, `side_effects_replayed: 0`) em `restore` para `themis.TaskAuthorization/v3` revogada ou expirada (mesmo com cache quente), mudança material de revisão, `prefix_digest_mismatch` ou `checkpoint_digest_corrupted`.
+- Validação strict Ajv `2020-12` (`additionalProperties: false`) em `aether.MetricEvent/v1` executada antes **e** após a *redaction* SSOT, impedindo vazamento de segredos sintéticos ou descarte silencioso de campos extras.
+- Padronização `lstatSync` + rejeição de symlinks/UNC em `context-admit`, `contracts-validate`, `session`, `benchmark` (incluindo pré-semeadura NDJSON) e resposta genérica exit `6` não-vazadora em consultas cross-scope (`BL-R2-07`, `BL-R2-09`).
+
 ## [0.3.0-r2] - 2026-12-23
 
 ### Added

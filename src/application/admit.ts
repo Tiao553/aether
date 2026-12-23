@@ -1,6 +1,7 @@
 import { DomainDecisionError, EXIT_CODES, ProcessError } from '../contracts/exit-codes.js';
 import type { ContractValidator } from '../contracts/validator.js';
 import { isScopeEqual, type ScopeRef, type WindowState } from '../domain/layers.js';
+import { createInitialTcpWindowState } from '../domain/tcp-aimd-window.js';
 import {
   InvalidBudgetError,
   computeBudgetLimits,
@@ -198,6 +199,7 @@ export async function admitContext(input: AdmitContextInput): Promise<ContextPro
       currentRevision,
       currentWindowState,
       previousStableTurnsUnderExit: storedWindow?.stable_turns_under_exit ?? 0,
+      previousCompactionReason: storedWindow?.compaction_reason ?? null,
       modelProfile: req.model_profile,
       requiredRefs: req.required_refs,
       existingItems,
@@ -218,6 +220,19 @@ export async function admitContext(input: AdmitContextInput): Promise<ContextPro
 
     assertValidProjection(input.validator, composed.projection);
 
+    const initialTcp = createInitialTcpWindowState(req.model_profile);
+    const storedWindowState = {
+      session_id: req.session_id,
+      cwnd_l3: storedWindow?.cwnd_l3 ?? initialTcp.cwnd_l3,
+      ssthresh_l3: storedWindow?.ssthresh_l3 ?? initialTcp.ssthresh_l3,
+      stable_turns_under_exit: composed.stateEval.stableTurnsUnderExit,
+      last_used_tokens: composed.projection.budget.used_tokens,
+      lacuna_ratio: req.model_profile.lacuna_ratio,
+      checkpoint_renew_required: composed.stateEval.checkpointRenewRequired,
+      compaction_mode: 'D3' as const,
+      compaction_reason: composed.stateEval.compactionReason,
+    };
+
     let commitResult;
     try {
       commitResult = input.store.commitAdmission({
@@ -228,6 +243,7 @@ export async function admitContext(input: AdmitContextInput): Promise<ContextPro
         newItems: composed.newItems,
         prefixDigest: composed.prefixDigest,
         projection: composed.projection,
+        storedWindowState,
         nowIso,
       });
     } catch (err: unknown) {

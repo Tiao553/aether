@@ -23,8 +23,10 @@ import {
   type SqlitePragmaSnapshot,
   type SqliteStorePort,
   type StoredArtifact,
+  type StoredCheckpoint,
   type StoredFilterEngine,
   type StoredSession,
+  type StoredTelemetryEventSeen,
   type StoredWindowState,
 } from '../../ports/sqlite-store.js';
 import { INIT_SCHEMA_SQL } from './schema.js';
@@ -373,6 +375,83 @@ const SEARCH_ARTIFACTS_FTS_SESSION_SQL = `
   LIMIT $limit
 `;
 
+const INSERT_CHECKPOINT_SQL = `
+  INSERT INTO checkpoints (
+    checkpoint_id, session_id, workspace_id, project_id, role, revision, window_state,
+    prefix_digest, cwnd_l3, ssthresh_l3, lacuna_ratio, authorization_id, task_id,
+    task_revision_digest, context_items_digest, completed_side_effects_json,
+    snapshot_json, checkpoint_digest, created_at
+  ) VALUES (
+    $checkpoint_id, $session_id, $workspace_id, $project_id, $role, $revision, $window_state,
+    $prefix_digest, $cwnd_l3, $ssthresh_l3, $lacuna_ratio, $authorization_id, $task_id,
+    $task_revision_digest, $context_items_digest, $completed_side_effects_json,
+    $snapshot_json, $checkpoint_digest, $created_at
+  )
+`;
+
+const SELECT_CHECKPOINT_BY_ID_SQL = `
+  SELECT checkpoint_id, session_id, workspace_id, project_id, role, revision, window_state,
+         prefix_digest, cwnd_l3, ssthresh_l3, lacuna_ratio, authorization_id, task_id,
+         task_revision_digest, context_items_digest, completed_side_effects_json,
+         snapshot_json, checkpoint_digest, created_at
+  FROM checkpoints
+  WHERE checkpoint_id = $checkpoint_id
+`;
+
+const SELECT_LATEST_CHECKPOINT_BY_SESSION_SQL = `
+  SELECT checkpoint_id, session_id, workspace_id, project_id, role, revision, window_state,
+         prefix_digest, cwnd_l3, ssthresh_l3, lacuna_ratio, authorization_id, task_id,
+         task_revision_digest, context_items_digest, completed_side_effects_json,
+         snapshot_json, checkpoint_digest, created_at
+  FROM checkpoints
+  WHERE session_id = $session_id
+  ORDER BY revision DESC, created_at DESC, checkpoint_id DESC
+  LIMIT 1
+`;
+
+const SELECT_TELEMETRY_SEEN_SQL = `
+  SELECT 1 AS seen
+  FROM telemetry_events_seen
+  WHERE event_id = $event_id
+`;
+
+const INSERT_TELEMETRY_SEEN_SQL = `
+  INSERT OR IGNORE INTO telemetry_events_seen (
+    event_id, workspace_id, project_id, session_id, event_digest, recorded_at
+  ) VALUES (
+    $event_id, $workspace_id, $project_id, $session_id, $event_digest, $recorded_at
+  )
+`;
+
+function parseCheckpointRow(raw: unknown): StoredCheckpoint {
+  if (!isRecord(raw)) {
+    throw new Error('Linha de checkpoints inválida retornada pelo SQLite.');
+  }
+  return {
+    checkpoint_id: asString(raw, 'checkpoint_id'),
+    session_id: asString(raw, 'session_id'),
+    scope: {
+      workspace_id: asString(raw, 'workspace_id'),
+      project_id: asString(raw, 'project_id'),
+      role: asString(raw, 'role'),
+    },
+    revision: asNumber(raw, 'revision'),
+    window_state: asWindowState(asString(raw, 'window_state')),
+    prefix_digest: asString(raw, 'prefix_digest'),
+    cwnd_l3: asNumber(raw, 'cwnd_l3'),
+    ssthresh_l3: asNumber(raw, 'ssthresh_l3'),
+    lacuna_ratio: asNumber(raw, 'lacuna_ratio'),
+    authorization_id: asString(raw, 'authorization_id'),
+    task_id: asString(raw, 'task_id'),
+    task_revision_digest: asString(raw, 'task_revision_digest'),
+    context_items_digest: asString(raw, 'context_items_digest'),
+    completed_side_effects_json: asString(raw, 'completed_side_effects_json'),
+    snapshot_json: asString(raw, 'snapshot_json'),
+    checkpoint_digest: asString(raw, 'checkpoint_digest'),
+    created_at: asString(raw, 'created_at'),
+  };
+}
+
 export interface SqliteStoreOptions {
   readonly lazy?: boolean;
 }
@@ -570,6 +649,22 @@ export class SqliteStoreAdapter implements SqliteStorePort {
         $payload_json: JSON.stringify(input.projection),
         $created_at: input.nowIso,
       });
+
+      if (input.storedWindowState !== undefined) {
+        const upsertState = db.prepare(UPSERT_WINDOW_STATE_SQL);
+        upsertState.run({
+          $session_id: input.session_id,
+          $cwnd_l3: input.storedWindowState.cwnd_l3,
+          $ssthresh_l3: input.storedWindowState.ssthresh_l3,
+          $stable_turns_under_exit: input.storedWindowState.stable_turns_under_exit,
+          $last_used_tokens: input.storedWindowState.last_used_tokens,
+          $lacuna_ratio: input.storedWindowState.lacuna_ratio,
+          $checkpoint_renew_required: input.storedWindowState.checkpoint_renew_required ? 1 : 0,
+          $compaction_mode: input.storedWindowState.compaction_mode,
+          $compaction_reason: input.storedWindowState.compaction_reason,
+          $updated_at: input.nowIso,
+        });
+      }
 
       return { kind: 'committed', revision: newRevision };
     });
@@ -818,6 +913,75 @@ export class SqliteStoreAdapter implements SqliteStorePort {
         rank: asNumber(raw, 'rank'),
         summary_text: asString(raw, 'summary_text'),
       };
+    });
+  }
+
+  saveCheckpoint(checkpoint: StoredCheckpoint): void {
+    const db = this.ensureOpen(true);
+    if (db === undefined) {
+      throw new Error('Falha ao inicializar conexão SQLite para salvar checkpoint.');
+    }
+    this.runInImmediateTx(db, () => {
+      db.prepare(INSERT_CHECKPOINT_SQL).run({
+        $checkpoint_id: checkpoint.checkpoint_id,
+        $session_id: checkpoint.session_id,
+        $workspace_id: checkpoint.scope.workspace_id,
+        $project_id: checkpoint.scope.project_id,
+        $role: checkpoint.scope.role,
+        $revision: checkpoint.revision,
+        $window_state: checkpoint.window_state,
+        $prefix_digest: checkpoint.prefix_digest,
+        $cwnd_l3: checkpoint.cwnd_l3,
+        $ssthresh_l3: checkpoint.ssthresh_l3,
+        $lacuna_ratio: checkpoint.lacuna_ratio,
+        $authorization_id: checkpoint.authorization_id,
+        $task_id: checkpoint.task_id,
+        $task_revision_digest: checkpoint.task_revision_digest,
+        $context_items_digest: checkpoint.context_items_digest,
+        $completed_side_effects_json: checkpoint.completed_side_effects_json,
+        $snapshot_json: checkpoint.snapshot_json,
+        $checkpoint_digest: checkpoint.checkpoint_digest,
+        $created_at: checkpoint.created_at,
+      });
+    });
+  }
+
+  getCheckpoint(checkpointId: string): StoredCheckpoint | undefined {
+    const db = this.ensureOpen(false);
+    if (db === undefined) return undefined;
+    const row = db.prepare(SELECT_CHECKPOINT_BY_ID_SQL).get({ $checkpoint_id: checkpointId });
+    return row === undefined ? undefined : parseCheckpointRow(row);
+  }
+
+  getLatestCheckpointForSession(sessionId: string): StoredCheckpoint | undefined {
+    const db = this.ensureOpen(false);
+    if (db === undefined) return undefined;
+    const row = db.prepare(SELECT_LATEST_CHECKPOINT_BY_SESSION_SQL).get({ $session_id: sessionId });
+    return row === undefined ? undefined : parseCheckpointRow(row);
+  }
+
+  hasTelemetryEvent(eventId: string): boolean {
+    const db = this.ensureOpen(false);
+    if (db === undefined) return false;
+    const row = db.prepare(SELECT_TELEMETRY_SEEN_SQL).get({ $event_id: eventId });
+    return row !== undefined;
+  }
+
+  recordTelemetryEvent(entry: StoredTelemetryEventSeen): boolean {
+    const db = this.ensureOpen(true);
+    if (db === undefined) {
+      throw new Error('Falha ao inicializar conexão SQLite para deduplicação de telemetria.');
+    }
+    return this.runInImmediateTx(db, () => {
+      const result = db.prepare(INSERT_TELEMETRY_SEEN_SQL).run({
+        $event_id: entry.event_id,
+        $workspace_id: entry.workspace_id,
+        $project_id: entry.project_id,
+        $session_id: entry.session_id,
+        $event_digest: entry.event_digest,
+        $recorded_at: entry.recorded_at,
+      });
+      return Number(result.changes) === 1;
     });
   }
 

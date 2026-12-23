@@ -1,5 +1,3 @@
-import { lstatSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
 import { AtomicBlobStore } from '../../adapters/blob/atomic-blob-store.js';
 import { extractOutputMetadata } from '../../adapters/output-filter/metadata-extractor.js';
 import { createOutputFilter } from '../../adapters/output-filter/registry.js';
@@ -18,17 +16,25 @@ import {
   type OutputSearchFtsResult,
 } from '../../application/output-restore.js';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
-import type { ScopeRef } from '../../domain/layers.js';
 import type { ModelProfile } from '../../domain/token-budget.js';
 import { ARTIFACT_URI_RE } from '../../ports/blob-store.js';
 import {
   validateExclusiveEngine,
   type ExclusiveEngineSelection,
 } from '../../ports/output-filter.js';
+import {
+  DEFAULT_BLOB_DIR_RELATIVE_PATH,
+  DEFAULT_DB_RELATIVE_PATH,
+  MAX_CLI_INPUT_BYTES,
+  buildScope,
+  parseIntFlag,
+  readRegularFileOrStdin,
+  resolveBlobDir,
+  resolveDbPath,
+} from '../shared.js';
 
-export const MAX_OUTPUT_FILE_BYTES = 10 * 1024 * 1024;
-export const DEFAULT_DB_RELATIVE_PATH = join('.aether', 'aether.db');
-export const DEFAULT_BLOB_DIR_RELATIVE_PATH = join('.aether', 'blobs');
+export const MAX_OUTPUT_FILE_BYTES = MAX_CLI_INPUT_BYTES;
+export { DEFAULT_BLOB_DIR_RELATIVE_PATH, DEFAULT_DB_RELATIVE_PATH };
 
 export const DEFAULT_OUTPUT_MODEL_PROFILE: ModelProfile = {
   id: 'claude-sonnet-4',
@@ -37,107 +43,20 @@ export const DEFAULT_OUTPUT_MODEL_PROFILE: ModelProfile = {
   lacuna_ratio: 0.3,
 };
 
-function resolveDbPath(dbPath?: string): string {
-  if (dbPath === ':memory:') return ':memory:';
-  return resolve(dbPath ?? DEFAULT_DB_RELATIVE_PATH);
-}
-
-function resolveBlobDir(blobDir?: string): string {
-  return resolve(blobDir ?? DEFAULT_BLOB_DIR_RELATIVE_PATH);
-}
-
-function buildScope(workspace?: string, project?: string, role?: string): ScopeRef {
-  return {
-    workspace_id: workspace && workspace.trim().length > 0 ? workspace.trim() : 'default',
-    project_id: project && project.trim().length > 0 ? project.trim() : 'default',
-    role: role && role.trim().length > 0 ? role.trim() : 'builder',
-  };
-}
-
 function parseOptionalExitCode(raw?: string): number | undefined {
   if (raw === undefined) return undefined;
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isInteger(parsed) || String(parsed) !== raw.trim()) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Flag --exit-code inválida (esperado inteiro): "${raw}"`,
-    );
-  }
-  return parsed;
+  return parseIntFlag(raw, '--exit-code');
 }
 
 async function readRawPayload(
   source: string,
   readStdin?: () => Promise<string>,
 ): Promise<Buffer> {
-  if (source === '-') {
-    if (!readStdin) {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        'Leitura de stdin ("-") não está disponível neste contexto.',
-      );
-    }
-    const text = await readStdin();
-    const buf = Buffer.from(text, 'utf8');
-    if (buf.byteLength > MAX_OUTPUT_FILE_BYTES) {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        `Payload via stdin excede o limite de ${MAX_OUTPUT_FILE_BYTES} bytes.`,
-      );
-    }
-    return buf;
-  }
-
-  const fullPath = resolve(source);
-  let stats;
-  try {
-    stats = lstatSync(fullPath);
-  } catch (err: unknown) {
-    const code = (err as NodeJS.ErrnoException | undefined)?.code;
-    if (code === 'ENOENT' || code === 'ENOTDIR') {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        `Arquivo de output não encontrado: ${source}`,
-      );
-    }
-    const message = err instanceof Error ? err.message : String(err);
-    throw new ProcessError(
-      EXIT_CODES.OPERATIONAL_FAILURE,
-      'OPERATIONAL_FAILURE',
-      `Erro de I/O ao inspecionar ${source}: ${message}`,
-    );
-  }
-
-  if (stats.isSymbolicLink() || !stats.isFile()) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Caminho de output deve ser um arquivo regular (symlinks e diretórios proibidos): ${source}`,
-    );
-  }
-
-  if (stats.size > MAX_OUTPUT_FILE_BYTES) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Arquivo de output excede o limite (${stats.size} > ${MAX_OUTPUT_FILE_BYTES} bytes).`,
-    );
-  }
-
-  try {
-    return readFileSync(fullPath);
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    throw new ProcessError(
-      EXIT_CODES.OPERATIONAL_FAILURE,
-      'OPERATIONAL_FAILURE',
-      `Falha ao ler arquivo de output ${source}: ${message}`,
-    );
-  }
+  return readRegularFileOrStdin(source, {
+    readStdin,
+    maxBytes: MAX_OUTPUT_FILE_BYTES,
+    label: 'output',
+  });
 }
 
 export interface OutputOffloadCliOptions {

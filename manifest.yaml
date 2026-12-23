@@ -1,5 +1,5 @@
 name: aether
-cli_version: 0.3.0
+cli_version: 0.4.0
 ecosystem: olimpo
 contract_standard: r05.local.v1
 json_schema_draft: "https://json-schema.org/draft/2020-12/schema"
@@ -29,11 +29,12 @@ commands:
       description: "Inspeciona métricas de orçamento TCP/AIMD, Lacuna e razão de prefixo L0+L1"
     - id: "window maintain"
       description: "Executa step AIMD/micro_fold exclusivo em L3 com CAS e sinalização COMPACTION D3"
-  planned:
+  active_r4:
     - id: "session checkpoint|restore"
-      round: R4
+      description: "Persiste snapshots determinísticos D3 e restaura sessão com revalidação de TaskAuthorization/v3"
     - id: "benchmark run"
-      round: R4
+      description: "Executa benchmark reproduzível sobre fixtures F1-A com UNKNOWN explícito e mapeamento OTel"
+  planned:
     - id: "ctx read"
       round: R3
 contracts:

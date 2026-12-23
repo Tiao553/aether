@@ -211,18 +211,12 @@ export function inspectWindow(input: WindowInspectInput): WindowInspectReport {
   const config = input.config ?? DEFAULT_TCP_WINDOW_CONFIG;
 
   const session = input.store.getSession(input.sessionId);
-  if (!session) {
+  // BL-R2-09: lookup não-vazador (exit 6 idêntico para inexistente ou cross-scope).
+  if (!session || !isScopeEqual(session.scope, input.scope)) {
     throw new ProcessError(
       EXIT_CODES.OPERATIONAL_FAILURE,
       'OPERATIONAL_FAILURE',
-      `Sessão não encontrada: ${input.sessionId}`,
-    );
-  }
-  if (!isScopeEqual(session.scope, input.scope)) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      'Violação de isolamento de escopo para a sessão solicitada.',
+      'Sessão não encontrada no escopo autorizado.',
     );
   }
 
@@ -234,6 +228,7 @@ export function inspectWindow(input: WindowInspectInput): WindowInspectReport {
     session.window_state,
     input.modelProfile,
   );
+  const storedWindow = input.store.getWindowState?.(input.sessionId);
   const step = tcpWindowStep(
     input.modelProfile,
     prevState,
@@ -244,11 +239,11 @@ export function inspectWindow(input: WindowInspectInput): WindowInspectReport {
       l3_tokens: budget.l3_tokens,
       safe_boundary: input.safeBoundary ?? false,
       l3_exhausted: !items.some((item) => item.layer === 'L3'),
+      previous_compaction_reason: storedWindow?.compaction_reason ?? null,
     },
     config,
   );
 
-  const storedWindow = input.store.getWindowState?.(input.sessionId);
   const prefixDigest = computePrefixDigest(items);
 
   return {
@@ -278,18 +273,12 @@ export async function maintainWindow(input: WindowMaintainInput): Promise<Window
 
   return input.mutex.runExclusive(input.sessionId, async () => {
     const session = input.store.getSession(input.sessionId);
-    if (!session) {
+    // BL-R2-09: lookup não-vazador (exit 6 idêntico para inexistente ou cross-scope).
+    if (!session || !isScopeEqual(session.scope, input.scope)) {
       throw new ProcessError(
         EXIT_CODES.OPERATIONAL_FAILURE,
         'OPERATIONAL_FAILURE',
-        `Sessão não encontrada: ${input.sessionId}`,
-      );
-    }
-    if (!isScopeEqual(session.scope, input.scope)) {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        'Violação de isolamento de escopo para a sessão solicitada.',
+        'Sessão não encontrada no escopo autorizado.',
       );
     }
 
@@ -331,6 +320,7 @@ export async function maintainWindow(input: WindowMaintainInput): Promise<Window
       );
     }
 
+    const storedWindow = input.store.getWindowState?.(input.sessionId);
     const previousState = loadPreviousTcpState(
       input.store,
       input.sessionId,
@@ -343,6 +333,7 @@ export async function maintainWindow(input: WindowMaintainInput): Promise<Window
       items,
       modelProfile: input.modelProfile,
       previousWindowState: previousState,
+      previousCompactionReason: storedWindow?.compaction_reason ?? null,
       safeBoundary: input.safeBoundary,
       blobStore: input.blobStore,
       outputFilter: input.outputFilter,
@@ -464,9 +455,9 @@ export async function maintainWindow(input: WindowMaintainInput): Promise<Window
     } catch (err: unknown) {
       if (err instanceof ScopeViolationError) {
         throw new ProcessError(
-          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-          'INVALID_SCHEMA_OR_ARGS',
-          err.message,
+          EXIT_CODES.OPERATIONAL_FAILURE,
+          'OPERATIONAL_FAILURE',
+          'Sessão não encontrada no escopo autorizado.',
         );
       }
       const msg = err instanceof Error ? err.message : String(err);

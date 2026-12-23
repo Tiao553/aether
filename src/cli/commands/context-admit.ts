@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createFixtureProviders } from '../../adapters/fixture-providers/fixture-providers.js';
 import { SqliteStoreAdapter } from '../../adapters/sqlite/sqlite-store.js';
@@ -46,7 +46,7 @@ async function readRequestJson(options: ContextAdmitOptions): Promise<unknown> {
     const fullPath = resolve(options.requestPath);
     let stats;
     try {
-      stats = statSync(fullPath);
+      stats = lstatSync(fullPath);
     } catch (err: unknown) {
       const code = (err as NodeJS.ErrnoException | undefined)?.code;
       if (code === 'ENOENT' || code === 'ENOTDIR') {
@@ -64,11 +64,11 @@ async function readRequestJson(options: ContextAdmitOptions): Promise<unknown> {
       );
     }
 
-    if (!stats.isFile()) {
+    if (stats.isSymbolicLink() || !stats.isFile()) {
       throw new ProcessError(
         EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
         'INVALID_SCHEMA_OR_ARGS',
-        `Caminho de requisição não é um arquivo regular: ${options.requestPath}`,
+        `Caminho de requisição deve ser um arquivo regular (symlinks e diretórios proibidos): ${options.requestPath}`,
       );
     }
 

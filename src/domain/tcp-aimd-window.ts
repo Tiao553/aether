@@ -43,6 +43,7 @@ export interface TcpWindowMetrics {
   readonly l3_tokens: number;
   readonly safe_boundary: boolean;
   readonly l3_exhausted: boolean;
+  readonly previous_compaction_reason?: CompactionReason | null | undefined;
 }
 
 export interface TcpWindowStepResult {
@@ -92,6 +93,7 @@ export function tcpWindowStep(
   const evaluation = evaluateWindowState({
     previousState: prev.window_state,
     previousStableTurnsUnderExit: prev.stable_turns_under_exit,
+    previousCompactionReason: metrics.previous_compaction_reason ?? null,
     minStableTurns: config.min_stable_turns,
     l0Tokens: Math.max(0, metrics.l0_tokens),
     l1Tokens: Math.max(0, metrics.l1_tokens),

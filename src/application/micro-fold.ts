@@ -6,6 +6,7 @@ import {
   extractPrefixItems,
   verifyPrefixStability,
 } from '../domain/prefix-stability.js';
+import type { CompactionReason } from '../domain/state-machine.js';
 import {
   DEFAULT_TCP_WINDOW_CONFIG,
   tcpWindowStep,
@@ -28,6 +29,7 @@ export interface MicroFoldInput {
   readonly items: readonly AdmittedContextItem[];
   readonly modelProfile: ModelProfile;
   readonly previousWindowState: TcpWindowState;
+  readonly previousCompactionReason?: CompactionReason | null | undefined;
   readonly safeBoundary: boolean;
   readonly blobStore?: BlobStorePort | undefined;
   readonly outputFilter: OutputFilter;
@@ -103,6 +105,7 @@ export function runMicroFold(input: MicroFoldInput): MicroFoldResult {
       l3_tokens: initialTotals.l3,
       safe_boundary: input.safeBoundary,
       l3_exhausted: initialL3Items.length === 0,
+      previous_compaction_reason: input.previousCompactionReason ?? null,
     },
     config,
   );
@@ -286,6 +289,7 @@ export function runMicroFold(input: MicroFoldInput): MicroFoldResult {
       l3_tokens: finalTotals.l3,
       safe_boundary: input.safeBoundary,
       l3_exhausted: l3Exhausted,
+      previous_compaction_reason: input.previousCompactionReason ?? initialStep.compaction_reason,
     },
     config,
   );

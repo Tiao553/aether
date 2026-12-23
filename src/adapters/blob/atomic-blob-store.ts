@@ -146,6 +146,9 @@ export class AtomicBlobStore implements BlobStorePort {
   private readonly retryDelaysMs: readonly number[];
   private readonly renameFn: (oldPath: string, newPath: string) => void;
   private readonly sleepFn: (delayMs: number) => void;
+  private putTotal = 0;
+  private putDedupHits = 0;
+  private ntfsRetryCount = 0;
 
   constructor(options: AtomicBlobStoreOptions) {
     assertNotUnc(options.rootDir, 'Blob Store');
@@ -211,8 +214,10 @@ export class AtomicBlobStore implements BlobStorePort {
     }
 
     // Deduplicação idempotente antes de criar arquivo temporário.
+    this.putTotal += 1;
     if (existsSync(finalPath)) {
       const byteSize = this.verifyExistingBlob(objectsReal, finalPath, sha256);
+      this.putDedupHits += 1;
       return {
         artifact_uri: artifactUri,
         sha256,
@@ -267,6 +272,7 @@ export class AtomicBlobStore implements BlobStorePort {
         if (code === 'EEXIST') {
           tryUnlink(tmpPath);
           const byteSize = this.verifyExistingBlob(objectsReal, finalPath, sha256);
+          this.putDedupHits += 1;
           return {
             artifact_uri: artifactUri,
             sha256,
@@ -276,6 +282,7 @@ export class AtomicBlobStore implements BlobStorePort {
           };
         }
         if (code !== undefined && TRANSIENT_NTFS_CODES.has(code) && attempt < this.maxRetries) {
+          this.ntfsRetryCount += 1;
           const delay =
             this.retryDelaysMs[attempt] ??
             this.retryDelaysMs[this.retryDelaysMs.length - 1] ??
@@ -398,6 +405,23 @@ export class AtomicBlobStore implements BlobStorePort {
       sha256,
       byte_size: content.byteLength,
       content,
+    };
+  }
+
+  getStats(): {
+    readonly put_total: number;
+    readonly put_dedup_hits: number;
+    readonly ntfs_retry_count: number;
+    readonly dedup_hit_rate: number | 'UNKNOWN';
+  } {
+    return {
+      put_total: this.putTotal,
+      put_dedup_hits: this.putDedupHits,
+      ntfs_retry_count: this.ntfsRetryCount,
+      dedup_hit_rate:
+        this.putTotal === 0
+          ? 'UNKNOWN'
+          : Number((this.putDedupHits / this.putTotal).toFixed(6)),
     };
   }
 

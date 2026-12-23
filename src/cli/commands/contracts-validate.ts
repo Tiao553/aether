@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
 import { loadSchemaRegistry, resolvePackageRoot } from '../../contracts/registry.js';
@@ -42,7 +42,7 @@ export function runContractsValidate(
   const resolvedPath = resolve(options.filePath);
   let stats;
   try {
-    stats = statSync(resolvedPath);
+    stats = lstatSync(resolvedPath);
   } catch (err: unknown) {
     const code = (err as NodeJS.ErrnoException | undefined)?.code;
     if (code === 'ENOENT' || code === 'ENOTDIR') {
@@ -60,11 +60,11 @@ export function runContractsValidate(
     );
   }
 
-  if (!stats.isFile()) {
+  if (stats.isSymbolicLink() || !stats.isFile()) {
     throw new ProcessError(
       EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
       'INVALID_SCHEMA_OR_ARGS',
-      `Caminho informado não é um arquivo regular: ${options.filePath}`,
+      `Caminho informado deve ser um arquivo regular (symlinks e diretórios proibidos): ${options.filePath}`,
     );
   }
 

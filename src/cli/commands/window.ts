@@ -1,5 +1,5 @@
 import { lstatSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { AtomicBlobStore } from '../../adapters/blob/atomic-blob-store.js';
 import { createOutputFilter } from '../../adapters/output-filter/registry.js';
 import { SqliteStoreAdapter } from '../../adapters/sqlite/sqlite-store.js';
@@ -12,55 +12,21 @@ import {
   type WindowMaintainReport,
 } from '../../application/window-control.js';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
-import type { ScopeRef } from '../../domain/layers.js';
 import type { ModelProfile } from '../../domain/token-budget.js';
 import { validateExclusiveEngine } from '../../ports/output-filter.js';
+import {
+  DEFAULT_BLOB_DIR_RELATIVE_PATH,
+  DEFAULT_DB_RELATIVE_PATH,
+  buildScope,
+  parseFloatFlag,
+  parseIntFlag,
+  resolveBlobDir,
+  resolveDbPath,
+} from '../shared.js';
 
-export const DEFAULT_DB_RELATIVE_PATH = join('.aether', 'aether.db');
-export const DEFAULT_BLOB_DIR_RELATIVE_PATH = join('.aether', 'blobs');
+export { DEFAULT_BLOB_DIR_RELATIVE_PATH, DEFAULT_DB_RELATIVE_PATH };
 
 const sharedMutex = new SessionMutex();
-
-function resolveDbPath(dbPath?: string): string {
-  if (dbPath === ':memory:') return ':memory:';
-  return resolve(dbPath ?? DEFAULT_DB_RELATIVE_PATH);
-}
-
-function resolveBlobDir(blobDir?: string): string {
-  return resolve(blobDir ?? DEFAULT_BLOB_DIR_RELATIVE_PATH);
-}
-
-function buildScope(workspace?: string, project?: string, role?: string): ScopeRef {
-  return {
-    workspace_id: workspace && workspace.trim().length > 0 ? workspace.trim() : 'default',
-    project_id: project && project.trim().length > 0 ? project.trim() : 'default',
-    role: role && role.trim().length > 0 ? role.trim() : 'builder',
-  };
-}
-
-function parseIntFlag(raw: string, name: string): number {
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isInteger(parsed) || String(parsed) !== raw.trim()) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Flag ${name} inválida (esperado inteiro): "${raw}"`,
-    );
-  }
-  return parsed;
-}
-
-function parseFloatFlag(raw: string, name: string): number {
-  const parsed = Number(raw);
-  if (!Number.isFinite(parsed)) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Flag ${name} inválida (esperado número): "${raw}"`,
-    );
-  }
-  return parsed;
-}
 
 function resolveModelProfile(options: {
   readonly profilePath?: string | undefined;

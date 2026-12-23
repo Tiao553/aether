@@ -1,0 +1,21 @@
+diff --git a/src/adapters/sqlite/schema.ts b/src/adapters/sqlite/schema.ts
+index 1122334..5566778 100644
+--- a/src/adapters/sqlite/schema.ts
++++ b/src/adapters/sqlite/schema.ts
+@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS window_states (
+   session_id TEXT PRIMARY KEY,
+   revision INTEGER NOT NULL CHECK (revision >= 0),
++  available_b INTEGER CHECK (available_b IS NULL OR available_b >= 0),
+   cwnd_l3 INTEGER NOT NULL CHECK (cwnd_l3 >= 0),
+   ssthresh_l3 INTEGER NOT NULL CHECK (ssthresh_l3 >= 0),
+   window_state TEXT NOT NULL
+diff --git a/package.json b/package.json
+index aabbcce..ddeeff0 100644
+--- a/package.json
++++ b/package.json
+@@ -19,6 +19,7 @@
+     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+     "fixtures:generate": "node tests/fixtures/generate-fixtures.ts",
++    "calibrate:tokens": "node scripts/calibrate-token-counter.mjs",
+     "test": "vitest run",
+   },

@@ -1,0 +1,5 @@
+Protocolo de calibração empírica do contador léxico (R4.1):
+- Avaliação reproduzível sobre dezoito domínios distintos, incluindo código-fonte, documentação técnica, logs distribuídos, dados estruturados e sequências multilíngues com acentuação (ç, ã, õ, é, ê, á, à, ô, ú).
+- Comparação estatística offline contra o200k_base e cl100k_base sem incluir tabelas BPE no pacote de produção, preservando o início a frio inferior a 500 milissegundos no Windows 11.
+- Registro honesto da origem das medições: estimativa léxica, referência BPE offline e contagem observada em API remota (UNKNOWN).
+- Verificação da margem de segurança para impedir estouro silencioso dos requisitos selados (L0), mantendo a reserva de lacuna e o teto suave proporcionais à janela do modelo.

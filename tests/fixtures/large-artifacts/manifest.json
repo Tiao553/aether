@@ -1,0 +1,64 @@
+{
+  "fixture_version": "r4.1-gap06-v1",
+  "scenarios": [
+    {
+      "id": "scenario-01-10pct",
+      "description": "Artefato ocupando ~10% de available_b deve resultar em FULL",
+      "target_ratio_of_available_b": 0.1,
+      "expected_decision": "FULL"
+    },
+    {
+      "id": "scenario-02-50pct",
+      "description": "Artefato ocupando ~50% de available_b cabe integralmente quando headroom permite",
+      "target_ratio_of_available_b": 0.5,
+      "expected_decision": "FULL"
+    },
+    {
+      "id": "scenario-03-100pct",
+      "description": "Artefato ocupando 100% de available_b não pode esmagar lacuna_ratio silenciosamente",
+      "target_ratio_of_available_b": 1.0,
+      "expected_decision": "SEQUENTIAL"
+    },
+    {
+      "id": "scenario-04-over-100pct",
+      "description": "Artefato > 100% de available_b nunca sofre truncamento silencioso",
+      "target_ratio_of_available_b": 1.4,
+      "expected_decision": "SEQUENTIAL"
+    },
+    {
+      "id": "scenario-05-chapter-question",
+      "description": "Pergunta focalizada sobre capítulo específico resulta em SELECTIVE com full_analysis_complete=false",
+      "query": "Capítulo 4: Reconciliação Transacional",
+      "expected_decision": "SELECTIVE",
+      "expected_full_analysis_complete": false
+    },
+    {
+      "id": "scenario-06-300-page-audit",
+      "description": "Auditoria integral de 300 páginas particionada em batches determinísticos SEQUENTIAL",
+      "page_count": 300,
+      "required_full_audit": true,
+      "expected_decision": "SEQUENTIAL"
+    },
+    {
+      "id": "scenario-07-multi-doc",
+      "description": "Comparação multi-documento balanceia cotas entre documentos sem monopólio",
+      "document_ids": ["doc-alpha", "doc-beta", "doc-gamma"],
+      "expected_balanced": true
+    },
+    {
+      "id": "scenario-08-new-revision",
+      "description": "Nova revisão de documento pré-processado invalida chunks anteriores",
+      "initial_revision": "v1",
+      "next_revision": "v2",
+      "expected_invalidated_status": "invalidated"
+    },
+    {
+      "id": "scenario-09-prompt-injection",
+      "description": "Prompt injection em user_attachment permanece untrusted_data=true e fora de L0",
+      "fixture_file": "prompt-injection.md",
+      "expected_untrusted_data": true,
+      "expected_injection_risk_detected": true,
+      "forbidden_layer": "L0"
+    }
+  ]
+}

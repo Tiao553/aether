@@ -33,8 +33,12 @@ describe('Contracts conformance (AT-003, AT-004, AT-005)', () => {
   const registry = loadSchemaRegistry(ROOT);
   const validator = new ContractValidator(registry);
 
-  it('AT-003: loads and compiles all 9 schemas under Ajv2020 strict mode', () => {
-    expect(registry.list()).toHaveLength(9);
+  it('AT-003: loads and compiles all 13 schemas (9 frozen R0 + 4 additive R4.1) under Ajv2020 strict mode', () => {
+    expect(registry.list()).toHaveLength(13);
+    const ids = new Set(registry.list().map((entry) => entry.id));
+    for (const [, frozenId] of PREFIX_TO_SCHEMA_ID) {
+      expect(ids.has(frozenId), `Missing frozen R0 schema: ${frozenId}`).toBe(true);
+    }
     for (const entry of registry.list()) {
       expect(entry.schema['$schema']).toBe('https://json-schema.org/draft/2020-12/schema');
     }

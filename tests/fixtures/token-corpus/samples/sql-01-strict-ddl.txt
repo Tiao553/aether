@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS window_states (
+  session_id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL CHECK (revision >= 0),
+  available_b INTEGER CHECK (available_b IS NULL OR available_b >= 0),
+  cwnd_l3 INTEGER NOT NULL CHECK (cwnd_l3 >= 0),
+  ssthresh_l3 INTEGER NOT NULL CHECK (ssthresh_l3 >= 0),
+  window_state TEXT NOT NULL CHECK (window_state IN ('FLOW_NORMAL', 'MICRO_PRESSURE', 'COMPACTION')),
+  stable_turns_under_exit INTEGER NOT NULL DEFAULT 0 CHECK (stable_turns_under_exit >= 0),
+  prefix_digest TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+) STRICT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_context_items_session_ref
+  ON context_items (session_id, ref);
+
+ALTER TABLE context_items
+  ADD COLUMN depends_on_json TEXT NOT NULL DEFAULT '[]';

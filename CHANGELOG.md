@@ -16,6 +16,42 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 - `README.md` reformulado como página principal pública com hero banner, badges de CI/Docs/versão/testes, diagramas embutidos, índice de documentação e correção do exemplo de `stdin` em `aether context admit` (argumento posicional `-` no lugar de `--stdin`).
 
+## [0.4.1-r4.1] - 2026-12-23
+
+### Added
+
+- **Round 4.1 (`R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT`) — Onda 1.5 (Core Hardening & Adaptive Context Engine, `100% D3`):** tags `r4.1-core-hardening-adaptive-context` / `v0.4.1-r4.1`, veredito `/validate PASS 98.63/100` (5-dim) / `98.34/100` (3-crew), zero waivers, destravando `R3-CTX-DATA-PLANE` (`READY_FOR_DEFINE`).
+- **Reconciliação pura em 7 estados (`src/domain/reconciliation.ts` — `GAP-01`):** comparação determinística de revisão (`BigInt` int/`vN`, SemVer, ISO-8601 UTC, incomparável → conflito), proteção de `L0` contra downgrade silencioso e invalidação transitiva BFS de dependentes (`depends_on_json`).
+- **Calibração empírica offline do `TokenCounter` (`scripts/calibrate-token-counter.mjs`, `tests/fixtures/token-corpus/` — `GAP-03`):** corpus determinístico de `18` domínios (`36` amostras), `9` métricas medidas contra `js-tiktoken` e `gpt-tokenizer` (estritamente em `devDependencies`), script `npm run calibrate:tokens` e `ADR-003` revisado para `Accepted (Calibrated R4.1)`.
+- **Estabilidade de prefixo em 3 níveis e `Capability Matrix` (`src/application/context-materializer.ts`, `src/adapters/materializer/simulated-materializer.ts`, `tests/fixtures/cache-stability/`, `design/CAPABILITY_MATRIX_HOSTS.md` — `GAP-04` + Seção 8):** separação formal entre `Internal Prefix Stability`, `Materialized Prefix Stability` e `Provider Cache Effectiveness` (`"UNKNOWN"` literal), detector de 8 causas de drift + integridade `tool_use`/`tool_result` em 9 cenários, e matriz oficial de 11 capacidades × 5 hosts com fontes primárias.
+- **Empacotamento limpo `npm pack` (`assets/benchmarks/`, `scripts/verify-pack.mjs` — `GAP-05`):** bundle autossuficiente (`10` arquivos, `~64 KB < 500 KB`) incluído em `package.json#files` e gate `npm run verify:pack` (Linux e Windows no CI) validando `11/11` grupos CLI em instalação isolada com `0` `tests/fixtures/` e `0` imports BPE em `dist/`.
+- **Motor adaptativo `D3` e ports/contratos congelados para `R3` (`GAP-06`):** `src/domain/proportional-budget.ts` (`32k–1M`, `per_item` XOR `global_envelope`), `src/domain/relevance.ts` (`relevance-d3-v1` pré-filtrado por segurança/escopo/confiança/`L0`), `src/domain/large-artifact.ts` (`FULL`/`SELECTIVE`/`SEQUENTIAL`/`BLOCKED`, `user_attachment != L0`, contenção de prompt injection), `src/domain/structural-chunker.ts` (zero WASM), `src/ports/code-provider.ts` (congelado p/ `R3`), `src/ports/context-materializer.ts` e `4` schemas aditivos Draft `2020-12` (`aether.ChunkDescriptor/v1`, `aether.ArtifactAdmissionPlan/v1`, `aether.MaterializedContext/v1`, `aether.ComparativeBenchmarkReport/v1`, total `13` schemas com `0/9` schemas R0 alterados).
+- **Avaliação científica e benchmark comparativo 4×12 (`design/SCIENTIFIC_REFERENCES_ASSESSMENT.md`, `aether benchmark run --comparative --json` — Seções 9–10):** avaliação crítica de 5 papers, 7 docs oficiais e 4 implementações com higiene de licenças, replay real de 5 turnos de `session-pressure-01.json` (`BL-R4-01`) e comparação independente de `global_ceiling`, `aimd_enforced`, `proportional_budget` e `proportional_plus_relevance` sobre 12 dimensões com rótulos de origem explícitos (`estimated`/`simulated`/`observed`/`UNKNOWN`).
+- **ADRs, testes e artefatos SDD:** `design/ADR-007-reconciliation-invalidation-and-materialized-stability.md`, `design/ADR-008-proportional-budget-relevance-and-large-artifacts.md`, `8` novas suítes de testes (`123/123` testes em `30/30` suítes, `AT-4101..AT-4126`), `RUNBOOK_R4_1_CORE_HARDENING_ADAPTIVE_CONTEXT.md`, `SHIPPED_2026-12-23.md` e `CONSOLIDATED_REPORT_R4_1.md` em `.agents/sdd/archive/R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT/`.
+
+### Changed
+
+- Versão da CLI elevada de `0.4.0` para `0.4.1` (`package.json`, `package-lock.json`, `manifest.yaml`, `tests/unit/cli.test.ts`), registrando os `4` schemas aditivos em `manifest.yaml` (total `13`).
+- `aether context admit` passou a exigir explicitamente `--providers-dir` ou `--candidates` (mantendo `--fixtures-dir` como alias de compatibilidade/dev) e encerra com exit `2` sem criar `.db` quando omitido, removendo o fallback silencioso para `tests/fixtures/`.
+- `aether benchmark run` passou a usar `assets/benchmarks/` por padrão e suporta `--workload-dir` e `--comparative`; removido `existsSync` redundante antes de `lstatSync` (`BL-R4-15`).
+- `SqliteStoreAdapter` ganhou migração aditiva idempotente `STRICT=1` baseada em `PRAGMA table_info` (`available_b` em `window_states`/`checkpoints` — `BL-R4-12`; `depends_on_json` em `context_items`) e `commitAdmission` atômico (`DELETE`/`UPDATE`/`INSERT` + recompactação em duas fases sob `BEGIN IMMEDIATE`).
+- `CalibratedLexicalTokenCounter` atualizado para scanner UTF-16 single-pass (`calibrated-lexical-v2`), reduzindo subestimação máxima de `-33.33%` para `-12.39%` (`0/36` amostras `> 15%`) e latência `100 KB` para `0.654–0.656 ms`.
+- `README.md`, `design/ROUND_CONTROL.md` e `.github/workflows/ci.yml` atualizados com `R4.1 SHIPPED`, `R3 READY_FOR_DEFINE` e `npm run verify:pack` em Linux e Windows.
+
+### Fixed
+
+- `compose.ts` e `discover.ts` passaram a reconciliar revisões mais recentes válidas (`v1 → v2`), rejeitar obsoletas/conflitos e propagar revogações invalidando itens persistidos + dependentes transitivos no SQLite (`GAP-01`).
+- `restore.ts` unificou o mutex por `cp.session_id` via pré-lookup não-vazador antes do lock (`BL-R4-02`).
+- `compose.ts`/`admit.ts` passaram a impor `effectiveL3Budget = Math.min(cwnd_l3, Math.max(0, softCeiling - fixedTokens))` sobre L3 existentes + novos (`GAP-02`).
+- `micro-fold.ts` passou a preservar `cwnd_l3`/`ssthresh_l3` reduzidos pós-fold, suportar `scoreItem` (exposto via `maintainWindow`) e evitar double-eviction/accounting incorreto em pares `tool_use`/`tool_result` (`GAP-02` / `P41-3`).
+- `large-artifact.ts` passou a bloquear artefatos obrigatórios indivisíveis sempre que `totalTokens > availableHeadroom` (`P41-4`).
+
+### Security
+
+- Proteção `assertNotUncPath` e `resolveDbPath` aplicada integralmente em `src/cli/commands/context-admit.ts` (`requestPath`, `--providers-dir`/`--fixtures-dir`, `--candidates`, `--db`) com testes negativos UNC (`exit 2`, zero `.db` criado — `P41-5`).
+- Contenção estrita em `large-artifact.ts` e `relevance.ts`: `user_attachment` jamais é promovido a `L0`, padrões de prompt injection são marcados com `untrusted_data: true` e pré-filtrados antes do ranking.
+- Zero dependências BPE (`js-tiktoken`/`gpt-tokenizer`) no bundle de runtime `dist/` e `0/9` schemas congelados R0 modificados (comprovado via SHA-256).
+
 ## [0.4.0-r4] - 2026-12-23
 
 ### Added

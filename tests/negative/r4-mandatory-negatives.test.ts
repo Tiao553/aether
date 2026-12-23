@@ -11,6 +11,8 @@ import { ContractValidator } from '../../src/contracts/validator.js';
 
 const ROOT = resolvePackageRoot();
 
+const VALID_PROVIDERS_DIR = resolve(ROOT, 'tests/fixtures/contracts/valid');
+
 function captureIo() {
   let out = '';
   let err = '';
@@ -48,9 +50,13 @@ describe('R4 Mandatory Negative Tests (#1..#4)', () => {
 
     try {
       const admitCap = captureIo();
-      expect(await runCli(['context', 'admit', reqPath, '--db', dbPath, '--json'], admitCap.io, ROOT)).toBe(
-        EXIT_CODES.OK,
-      );
+      expect(
+        await runCli(
+          ['context', 'admit', reqPath, '--providers-dir', VALID_PROVIDERS_DIR, '--db', dbPath, '--json'],
+          admitCap.io,
+          ROOT,
+        ),
+      ).toBe(EXIT_CODES.OK);
 
       const cpPath = join(tempDir, 'cp.json');
       writeFileSync(
@@ -120,9 +126,13 @@ describe('R4 Mandatory Negative Tests (#1..#4)', () => {
 
     try {
       const admit1 = captureIo();
-      expect(await runCli(['context', 'admit', req1, '--db', dbPath, '--json'], admit1.io, ROOT)).toBe(
-        EXIT_CODES.OK,
-      );
+      expect(
+        await runCli(
+          ['context', 'admit', req1, '--providers-dir', VALID_PROVIDERS_DIR, '--db', dbPath, '--json'],
+          admit1.io,
+          ROOT,
+        ),
+      ).toBe(EXIT_CODES.OK);
 
       const cpPath = join(tempDir, 'cp.json');
       writeFileSync(
@@ -177,9 +187,13 @@ describe('R4 Mandatory Negative Tests (#1..#4)', () => {
 
       // (c) Live session advances to revision 2 -> restore of rev 1 checkpoint blocked (revision_mismatch)
       const admit2 = captureIo();
-      expect(await runCli(['context', 'admit', req2, '--db', dbPath, '--json'], admit2.io, ROOT)).toBe(
-        EXIT_CODES.OK,
-      );
+      expect(
+        await runCli(
+          ['context', 'admit', req2, '--providers-dir', VALID_PROVIDERS_DIR, '--db', dbPath, '--json'],
+          admit2.io,
+          ROOT,
+        ),
+      ).toBe(EXIT_CODES.OK);
       const rsStalePath = join(tempDir, 'rs-stale.json');
       writeFileSync(
         rsStalePath,
@@ -279,7 +293,11 @@ describe('R4 Mandatory Negative Tests (#1..#4)', () => {
     ) as Record<string, unknown>;
 
     try {
-      await runCli(['context', 'admit', reqPath, '--db', dbPath, '--json'], captureIo().io, ROOT);
+      await runCli(
+        ['context', 'admit', reqPath, '--providers-dir', VALID_PROVIDERS_DIR, '--db', dbPath, '--json'],
+        captureIo().io,
+        ROOT,
+      );
       const cpPath = join(tempDir, 'cp.json');
       writeFileSync(
         cpPath,

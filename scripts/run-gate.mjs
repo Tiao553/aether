@@ -133,14 +133,25 @@ function runSmokeWithSla(label, args, validateParsed) {
 function runContextAdmitSmoke() {
   assertExists(AETHER_BIN, 'Execute tsc antes do smoke check.');
   const reqPath = path.join(ROOT_DIR, 'tests', 'fixtures', 'r1', 'request-valid.json');
+  const providersDir = path.join(ROOT_DIR, 'tests', 'fixtures', 'contracts', 'valid');
   assertExists(reqPath, 'Fixture tests/fixtures/r1/request-valid.json ausente.');
+  assertExists(providersDir, 'Diretório tests/fixtures/contracts/valid ausente.');
   const tempDir = mkdtempSync(path.join(tmpdir(), 'aether-gate-admit-'));
 
   try {
     // BL-R1-11: spawnSync validando explicitamente status === 0 e stderr === ''
     runSmokeWithSla(
       'context admit --json',
-      (attempt) => ['context', 'admit', reqPath, '--db', path.join(tempDir, `aether-${attempt}.db`), '--json'],
+      (attempt) => [
+        'context',
+        'admit',
+        reqPath,
+        '--providers-dir',
+        providersDir,
+        '--db',
+        path.join(tempDir, `aether-${attempt}.db`),
+        '--json',
+      ],
       (parsed) => {
         if (
           parsed?.schema !== 'aether.ContextProjection/v1' ||
@@ -249,9 +260,10 @@ function runR2Smokes() {
     );
 
     // Seed sessão para window inspect/maintain
+    const providersDir = path.join(ROOT_DIR, 'tests', 'fixtures', 'contracts', 'valid');
     const seed = spawnSync(
       process.execPath,
-      [AETHER_BIN, 'context', 'admit', reqPath, '--db', dbPath, '--json'],
+      [AETHER_BIN, 'context', 'admit', reqPath, '--providers-dir', providersDir, '--db', dbPath, '--json'],
       { cwd: ROOT_DIR, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     );
     if (seed.status !== 0 || seed.stderr !== '') {
@@ -328,9 +340,10 @@ function runR4Smokes() {
   try {
     const dbPath = path.join(tempDir, 'r4.db');
     const nowIso = '2026-12-23T12:00:00.000Z';
+    const providersDir = path.join(ROOT_DIR, 'tests', 'fixtures', 'contracts', 'valid');
     const seed = spawnSync(
       process.execPath,
-      [AETHER_BIN, 'context', 'admit', reqPath, '--db', dbPath, '--json'],
+      [AETHER_BIN, 'context', 'admit', reqPath, '--providers-dir', providersDir, '--db', dbPath, '--json'],
       { cwd: ROOT_DIR, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
     );
     if (seed.status !== 0 || seed.stderr !== '') {

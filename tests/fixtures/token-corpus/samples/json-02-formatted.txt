@@ -1,0 +1,37 @@
+{
+  "schema": "aether.CalibrationConfig/v1",
+  "version": "1.0.0",
+  "deterministic": true,
+  "provider_observed": "UNKNOWN",
+  "encodings": [
+    "o200k_base",
+    "cl100k_base"
+  ],
+  "model_families": {
+    "claude": {
+      "sample_id": "claude-sonnet-4",
+      "multiplier": 1.12,
+      "preferred_reference": "o200k_base"
+    },
+    "openai_o200k": {
+      "sample_id": "gpt-4o",
+      "multiplier": 1.05,
+      "preferred_reference": "o200k_base"
+    },
+    "openai_cl100k": {
+      "sample_id": "gpt-4-turbo",
+      "multiplier": 1.08,
+      "preferred_reference": "cl100k_base"
+    },
+    "gemini": {
+      "sample_id": "gemini-2.5-pro",
+      "multiplier": 1.1,
+      "preferred_reference": "o200k_base"
+    },
+    "default": {
+      "sample_id": "custom-model-v1",
+      "multiplier": 1.15,
+      "preferred_reference": "o200k_base"
+    }
+  }
+}

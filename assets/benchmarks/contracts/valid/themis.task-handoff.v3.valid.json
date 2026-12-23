@@ -1,0 +1,18 @@
+{
+  "schema": "themis.TaskHandoff/v3",
+  "task_id": "T-20261222-r0",
+  "revision": "rev-003",
+  "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "scope": {
+    "workspace_id": "ws-01",
+    "project_id": "proj-a",
+    "role": "builder"
+  },
+  "write_scope": ["contracts/", "src/contracts/", "src/cli/"],
+  "objective": "Establish R0 contracts and deterministic CLI foundation.",
+  "acceptance_criteria": [
+    "All 9 schemas compile under Ajv2020 strict mode.",
+    "CLI emits pure JSON on stdout and diagnostics on stderr."
+  ],
+  "layer_hint": "L0"
+}

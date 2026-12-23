@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<aether:config xmlns:aether="https://olimpo.aether/ns/config/v1" version="4.1">
+  <aether:runtime deterministic="true" offline="true" platform="windows-11">
+    <aether:node minVersion="24.0.0" sqliteMode="STRICT"/>
+    <aether:coldStartBudgetMs max="500" target="350"/>
+  </aether:runtime>
+  <aether:layers>
+    <aether:layer id="L0" mutable="false" evictionAllowed="false" description="Sealed requirements"/>
+    <aether:layer id="L1" mutable="append-only" evictionAllowed="false" description="Stable spec"/>
+    <aether:layer id="L2" mutable="true" evictionAllowed="false" description="Working state"/>
+    <aether:layer id="L3" mutable="true" evictionAllowed="true" controlPolicy="TCP_AIMD"/>
+  </aether:layers>
+  <aether:telemetry cacheRead="UNKNOWN" cacheWrite="UNKNOWN"/>
+</aether:config>

@@ -22,6 +22,7 @@ export interface ContextItemDraft {
   readonly digest: string;
   readonly untrusted_data: boolean;
   readonly mode: AdmissionMode;
+  readonly depends_on_refs?: readonly string[];
   readonly content: unknown;
 }
 
@@ -37,6 +38,7 @@ export interface AdmittedContextItem {
   readonly untrusted_data: boolean;
   readonly tokens: number;
   readonly mode: AdmissionMode;
+  readonly depends_on_refs?: readonly string[];
   readonly content: unknown;
   readonly admitted_revision: number;
 }

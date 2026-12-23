@@ -1,0 +1,34 @@
+from __future__ import annotations
+from dataclasses import dataclass, field
+from typing import Iterable, Optional
+import hashlib
+
+
+@dataclass(frozen=True, slots=True)
+class ContextItem:
+    ref: str
+    layer: str
+    revision: int
+    payload: str
+    tags: tuple[str, ...] = field(default_factory=tuple)
+
+    @property
+    def digest(self) -> str:
+        return "sha256:" + hashlib.sha256(self.payload.encode("utf-8")).hexdigest()
+
+
+def reconcile_batch(existing: dict[str, ContextItem], incoming: Iterable[ContextItem]) -> list[ContextItem]:
+    result: list[ContextItem] = []
+    for candidate in incoming:
+        prev = existing.get(candidate.ref)
+        if prev is None or candidate.revision > prev.revision:
+            result.append(candidate)
+        elif candidate.revision == prev.revision and candidate.digest != prev.digest:
+            raise ValueError(f"Revision conflict for {candidate.ref}@{candidate.revision}")
+    return sorted(result, key=lambda item: (item.layer, item.ref, item.revision))
+
+
+def compute_budget_headroom(input_limit: int, output_reserve: int, used: int, safety_ratio: float = 0.15) -> Optional[int]:
+    available = max(0, input_limit - output_reserve)
+    soft_ceiling = int(available * (1.0 - safety_ratio))
+    return max(0, soft_ceiling - used) if available > 0 else None

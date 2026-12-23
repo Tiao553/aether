@@ -1,0 +1,21 @@
+{
+  "schema": "logos.OntologyProjection/v1",
+  "projection_id": "lp-001",
+  "producer": "fixture",
+  "revision": "rev-001",
+  "scope": {
+    "workspace_id": "ws-01",
+    "project_id": "proj-a",
+    "role": "builder"
+  },
+  "approved_contract_ref": "logos:contract/context-window/v1",
+  "observed_state_status": "aligned",
+  "entities": [
+    {
+      "name": "ContextProjection",
+      "kind": "contract",
+      "version": "v1"
+    }
+  ],
+  "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+}

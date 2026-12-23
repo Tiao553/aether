@@ -1,0 +1,20 @@
+# ADR-003: Deterministic Token Counter
+
+> [!NOTE]
+> Calibration metrics compare `CalibratedLexicalTokenCounter` against offline BPE references.
+
+| Model Family | Multiplier | Reference Encoding | Status |
+| :--- | :---: | :--- | :--- |
+| `claude-*` | `1.12` | `o200k_base` / `cl100k_base` | Measured |
+| `gpt-4o` | `1.05` | `o200k_base` | Measured |
+| `gpt-4` | `1.08` | `cl100k_base` | Measured |
+| `gemini-*` | `1.10` | `o200k_base` / `cl100k_base` | Measured |
+
+## Reproduction
+
+```powershell
+node scripts/calibrate-token-counter.mjs
+```
+
+- Zero runtime network dependencies.
+- Provider API observed token counts remain `"UNKNOWN"`.

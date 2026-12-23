@@ -1,0 +1,28 @@
+export type Layer = 'L0' | 'L1' | 'L2' | 'L3';
+
+export interface ScopeRef {
+  readonly workspace_id: string;
+  readonly project_id: string;
+  readonly role: string;
+}
+
+export type ReconciliationOutcome =
+  | { readonly kind: 'admitted'; readonly ref: string; readonly nextRevision: number }
+  | { readonly kind: 'deduplicated'; readonly ref: string; readonly digest: string }
+  | { readonly kind: 'rejected_obsolete'; readonly ref: string; readonly persistedRev: number; readonly incomingRev: number }
+  | { readonly kind: 'blocked_conflict'; readonly ref: string; readonly reason: string };
+
+export function compareCodeUnits(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+export function partitionByLayer<T extends { readonly layer: Layer }>(
+  items: readonly T[],
+): Readonly<Record<Layer, readonly T[]>> {
+  const buckets: Record<Layer, T[]> = { L0: [], L1: [], L2: [], L3: [] };
+  for (const item of items) {
+    buckets[item.layer].push(item);
+  }
+  return buckets;
+}

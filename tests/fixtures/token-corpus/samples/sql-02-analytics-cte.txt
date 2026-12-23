@@ -1,0 +1,30 @@
+WITH session_layer_totals AS (
+  SELECT
+    ci.session_id,
+    ci.layer,
+    COUNT(*) AS item_count,
+    SUM(ci.estimated_tokens) AS layer_tokens,
+    MAX(ci.admitted_revision) AS max_rev
+  FROM context_items ci
+  WHERE ci.admitted_revision <= :target_revision
+  GROUP BY ci.session_id, ci.layer
+),
+ranked_sessions AS (
+  SELECT
+    session_id,
+    layer,
+    layer_tokens,
+    SUM(layer_tokens) OVER (PARTITION BY session_id) AS total_tokens,
+    ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY layer_tokens DESC, layer ASC) AS rank_pos
+  FROM session_layer_totals
+)
+SELECT
+  session_id,
+  layer,
+  layer_tokens,
+  total_tokens,
+  ROUND(100.0 * layer_tokens / NULLIF(total_tokens, 0), 2) AS share_pct,
+  CASE WHEN total_tokens > :soft_ceiling THEN 'PRESSURE' ELSE 'NORMAL' END AS status
+FROM ranked_sessions
+WHERE rank_pos <= 4
+ORDER BY total_tokens DESC, session_id ASC, rank_pos ASC;

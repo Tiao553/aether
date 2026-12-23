@@ -1,0 +1,63 @@
+{
+  "materialization_id": "mat-base-01",
+  "session_id": "sess-cache-01",
+  "request_id": "req-cache-01",
+  "projection_revision": 1,
+  "model_id": "claude-sonnet-4",
+  "system_instructions": "You are a deterministic engineering assistant. Follow L0 constraints strictly.",
+  "tool_schemas": [
+    {
+      "name": "read_file",
+      "description": "Read a file within the authorized workspace.",
+      "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] }
+    }
+  ],
+  "internal_prefix_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "internal_prefix_intact": true,
+  "prefix_renewal_reason": null,
+  "host_compacted": false,
+  "messages": [
+    {
+      "role": "system",
+      "layer": "system",
+      "ref": "sys:core",
+      "source_revision": "v1",
+      "untrusted_data": false,
+      "content": "CORE_POLICY_V1"
+    },
+    {
+      "role": "user",
+      "layer": "L0",
+      "ref": "handoff:T-CACHE-01",
+      "source_revision": "v1",
+      "untrusted_data": false,
+      "content": { "task_id": "T-CACHE-01", "objective": "Preserve materialized prefix" }
+    },
+    {
+      "role": "user",
+      "layer": "L1",
+      "ref": "ontology:O-CACHE-01",
+      "source_revision": "rev-1",
+      "untrusted_data": true,
+      "content": { "entities": ["ContextMaterializer"] }
+    },
+    {
+      "role": "assistant",
+      "layer": "tail",
+      "ref": "turn:1-call",
+      "tool_use_id": "call_001",
+      "tool_kind": "tool_use",
+      "untrusted_data": false,
+      "content": { "name": "read_file", "arguments": { "path": "README.md" } }
+    },
+    {
+      "role": "tool",
+      "layer": "tail",
+      "ref": "turn:1-result",
+      "tool_use_id": "call_001",
+      "tool_kind": "tool_result",
+      "untrusted_data": true,
+      "content": { "ok": true, "snippet": "Aether CLI" }
+    }
+  ]
+}

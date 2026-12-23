@@ -1,0 +1,26 @@
+export class KeyedMutex {
+  private readonly queues = new Map<string, Promise<void>>();
+
+  async runExclusive<T>(key: string, task: () => Promise<T>): Promise<T> {
+    const previous = this.queues.get(key) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const chained = previous.then(() => gate, () => gate);
+    this.queues.set(key, chained);
+    await previous.catch(() => undefined);
+    try {
+      return await task();
+    } finally {
+      release();
+      if (this.queues.get(key) === chained) {
+        this.queues.delete(key);
+      }
+    }
+  }
+}
+
+export function stableUniqueSorted(values: readonly string[]): readonly string[] {
+  return [...new Set(values)].sort((a, b) => (a === b ? 0 : a < b ? -1 : 1));
+}

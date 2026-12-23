@@ -1,0 +1,29 @@
+import re
+from collections import Counter
+from typing import Iterator
+
+LOG_LINE_RE = re.compile(
+    r"^(?P<ts>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)\s+"
+    r"(?P<level>INFO|WARN|ERROR)\s+(?P<component>[a-z0-9_.-]+):\s+(?P<msg>.+)$"
+)
+
+
+def parse_events(lines: Iterator[str]) -> tuple[list[dict[str, str]], Counter[str]]:
+    parsed: list[dict[str, str]] = []
+    counts: Counter[str] = Counter()
+    for line_no, raw in enumerate(lines, start=1):
+        match = LOG_LINE_RE.match(raw.strip())
+        if not match:
+            counts["unparsed"] += 1
+            continue
+        record = match.groupdict()
+        record["line_no"] = str(line_no)
+        counts[record["level"]] += 1
+        parsed.append(record)
+    return parsed, counts
+
+
+def chunk_records(items: list[dict[str, str]], size: int = 25) -> list[list[dict[str, str]]]:
+    if size <= 0:
+        raise ValueError("size must be positive")
+    return [items[i : i + size] for i in range(0, len(items), size)]

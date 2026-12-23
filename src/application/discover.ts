@@ -6,6 +6,7 @@ import {
   type OmissionRecord,
   type ScopeRef,
 } from '../domain/layers.js';
+import type { ReconciliationCandidate } from '../domain/reconciliation.js';
 import {
   ProviderUnavailableError,
   type ContextProvider,
@@ -19,6 +20,8 @@ export interface DiscoverContextInput {
 
 export interface DiscoverContextOutput {
   readonly drafts: readonly ContextItemDraft[];
+  readonly candidates: readonly ReconciliationCandidate[];
+  readonly revokedRefs: readonly string[];
   readonly omissions: readonly OmissionRecord[];
 }
 
@@ -34,6 +37,8 @@ function isProviderRequiredForRefs(
 
 export async function discoverContext(input: DiscoverContextInput): Promise<DiscoverContextOutput> {
   const drafts: ContextItemDraft[] = [];
+  const candidates: ReconciliationCandidate[] = [];
+  const revokedRefs: string[] = [];
   const omissions: OmissionRecord[] = [];
   const requiredSet = new Set(input.requiredRefs);
 
@@ -80,15 +85,6 @@ export async function discoverContext(input: DiscoverContextInput): Promise<Disc
         continue;
       }
 
-      if (artifact.validity === 'revoked') {
-        omissions.push({
-          ref: artifact.ref,
-          reason: 'revoked_contribution',
-          restore_uri: `${artifact.ref}@${artifact.source_revision}`,
-        });
-        continue;
-      }
-
       const draft: ContextItemDraft = {
         item_id: artifact.item_id,
         layer: artifact.layer,
@@ -99,8 +95,17 @@ export async function discoverContext(input: DiscoverContextInput): Promise<Disc
         digest: artifact.digest,
         untrusted_data: artifact.untrusted_data,
         mode: 'full',
+        ...(artifact.depends_on_refs !== undefined && artifact.depends_on_refs.length > 0
+          ? { depends_on_refs: artifact.depends_on_refs }
+          : {}),
         content: artifact.content,
       };
+
+      if (artifact.validity === 'revoked') {
+        revokedRefs.push(artifact.ref);
+        candidates.push({ draft, validity: 'revoked' });
+        continue;
+      }
 
       const trustCheck = enforceLayerTrust(draft);
       if (!trustCheck.allowed) {
@@ -109,8 +114,9 @@ export async function discoverContext(input: DiscoverContextInput): Promise<Disc
       }
 
       drafts.push(draft);
+      candidates.push({ draft, validity: artifact.validity ?? 'current' });
     }
   }
 
-  return { drafts, omissions };
+  return { drafts, candidates, revokedRefs, omissions };
 }

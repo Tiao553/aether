@@ -1,0 +1,121 @@
+{
+  "description": "9 canonical cache stability and drift scenarios for AT-4116.",
+  "scenarios": [
+    {
+      "id": "unchanged_prefix_tail_change",
+      "description": "Prefix unchanged while tail appends a new turn message.",
+      "expected_internal_intact": true,
+      "expected_materialized_intact": true,
+      "expected_drift_causes": [],
+      "patch": {
+        "append_messages": [
+          {
+            "role": "user",
+            "layer": "tail",
+            "ref": "turn:2-user",
+            "untrusted_data": true,
+            "content": "Continue analyzing the test output."
+          }
+        ]
+      }
+    },
+    {
+      "id": "legitimate_l0_l1_update",
+      "description": "L0/L1 updates to a newer revision changing internal_prefix_digest.",
+      "expected_internal_intact": false,
+      "expected_materialized_intact": false,
+      "expected_drift_causes": ["l0_l1_revision_update"],
+      "patch": {
+        "internal_prefix_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "internal_prefix_intact": false,
+        "replace_l0_content": { "task_id": "T-CACHE-01", "objective": "Updated L0 objective v2" },
+        "replace_l0_revision": "v2"
+      }
+    },
+    {
+      "id": "dynamic_system_instructions",
+      "description": "Host injects dynamic timestamp into system instructions while L0+L1 stay identical.",
+      "expected_internal_intact": true,
+      "expected_materialized_intact": false,
+      "expected_drift_causes": ["dynamic_system_instructions"],
+      "patch": {
+        "system_instructions": "You are a deterministic engineering assistant. Current time: 2026-12-23T20:00:00Z."
+      }
+    },
+    {
+      "id": "tool_schema_change",
+      "description": "Tool schema changes while internal L0+L1 prefix remains unchanged.",
+      "expected_internal_intact": true,
+      "expected_materialized_intact": false,
+      "expected_drift_causes": ["tool_schema_changed"],
+      "patch": {
+        "tool_schemas": [
+          {
+            "name": "read_file",
+            "description": "Read a file within the authorized workspace (v2 with encoding).",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": { "type": "string" },
+                "encoding": { "type": "string" }
+              },
+              "required": ["path"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "message_reordering",
+      "description": "Prefix messages L0 and L1 are reordered by the host adapter.",
+      "expected_internal_intact": true,
+      "expected_materialized_intact": false,
+      "expected_drift_causes": ["message_reordered"],
+      "patch": {
+        "swap_l0_l1": true
+      }
+    },
+    {
+      "id": "model_switch",
+      "description": "Target model switches mid-session while L0+L1 stay intact.",
+      "expected_internal_intact": true,
+      "expected_materialized_intact": false,
+      "expected_drift_causes": ["model_switched"],
+      "patch": {
+        "model_id": "gpt-4o"
+      }
+    },
+    {
+      "id": "prefix_renewed_after_invalidation",
+      "description": "Explicit prefix renewal after L0 invalidation and revision bump.",
+      "expected_internal_intact": false,
+      "expected_materialized_intact": false,
+      "expected_drift_causes": ["l0_l1_revision_update", "prefix_renewed_material_change"],
+      "patch": {
+        "internal_prefix_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+        "internal_prefix_intact": false,
+        "prefix_renewal_reason": "prefix_renewed_material_change"
+      }
+    },
+    {
+      "id": "host_compaction_interaction",
+      "description": "External host triggers compaction even though internal logical prefix is unchanged.",
+      "expected_internal_intact": true,
+      "expected_materialized_intact": false,
+      "expected_drift_causes": ["host_compaction_drift"],
+      "patch": {
+        "host_compacted": true
+      }
+    },
+    {
+      "id": "tool_pair_chain_violation",
+      "description": "Host drops tool_use leaving an orphan tool_result in the materialized payload.",
+      "expected_internal_intact": true,
+      "expected_materialized_intact": false,
+      "expected_drift_causes": ["tool_pair_integrity_violation"],
+      "patch": {
+        "drop_tool_use_id": "call_001"
+      }
+    }
+  ]
+}

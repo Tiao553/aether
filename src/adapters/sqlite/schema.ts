@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS context_items (
   untrusted_data INTEGER NOT NULL CHECK (untrusted_data IN (0, 1)),
   tokens INTEGER NOT NULL CHECK (tokens >= 0),
   mode TEXT NOT NULL CHECK (mode IN ('full', 'micro_folded_handle', 'summary_ref')),
+  depends_on_json TEXT NOT NULL DEFAULT '[]',
   content_json TEXT NOT NULL,
   admitted_revision INTEGER NOT NULL CHECK (admitted_revision >= 1),
   created_at TEXT NOT NULL,
@@ -76,6 +77,7 @@ CREATE TABLE IF NOT EXISTS window_states (
   checkpoint_renew_required INTEGER NOT NULL CHECK (checkpoint_renew_required IN (0, 1)),
   compaction_mode TEXT NOT NULL CHECK (compaction_mode IN ('D3')),
   compaction_reason TEXT,
+  available_b INTEGER CHECK (available_b IS NULL OR available_b >= 0),
   updated_at TEXT NOT NULL,
   FOREIGN KEY (session_id) REFERENCES sessions (session_id)
 ) STRICT;
@@ -183,6 +185,7 @@ CREATE TABLE IF NOT EXISTS checkpoints (
   completed_side_effects_json TEXT NOT NULL,
   snapshot_json TEXT NOT NULL,
   checkpoint_digest TEXT NOT NULL CHECK (length(checkpoint_digest) = 71),
+  available_b INTEGER CHECK (available_b IS NULL OR available_b >= 0),
   created_at TEXT NOT NULL,
   FOREIGN KEY (session_id) REFERENCES sessions (session_id)
 ) STRICT;
@@ -203,3 +206,29 @@ CREATE TABLE IF NOT EXISTS telemetry_events_seen (
 CREATE INDEX IF NOT EXISTS idx_telemetry_seen_scope_session
   ON telemetry_events_seen (workspace_id, project_id, session_id);
 `;
+
+export interface AdditiveColumnMigration {
+  readonly table: 'window_states' | 'checkpoints' | 'context_items';
+  readonly column: string;
+  readonly alterSql: string;
+}
+
+export const ADDITIVE_COLUMN_MIGRATIONS: readonly AdditiveColumnMigration[] = [
+  {
+    table: 'window_states',
+    column: 'available_b',
+    alterSql:
+      'ALTER TABLE window_states ADD COLUMN available_b INTEGER CHECK (available_b IS NULL OR available_b >= 0);',
+  },
+  {
+    table: 'checkpoints',
+    column: 'available_b',
+    alterSql:
+      'ALTER TABLE checkpoints ADD COLUMN available_b INTEGER CHECK (available_b IS NULL OR available_b >= 0);',
+  },
+  {
+    table: 'context_items',
+    column: 'depends_on_json',
+    alterSql: "ALTER TABLE context_items ADD COLUMN depends_on_json TEXT NOT NULL DEFAULT '[]';",
+  },
+];

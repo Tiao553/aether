@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "/srv/pipelines/etl/ingest.py", line 148, in transform_partition
+    record = parse_envelope(raw_bytes)
+  File "/srv/pipelines/etl/schema.py", line 82, in parse_envelope
+    raise ValueError(f"Unsupported schema version: {payload.get('schema')}")
+ValueError: Unsupported schema version: aether.ContextProjection/v99
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/srv/pipelines/etl/runner.py", line 219, in main
+    asyncio.run(execute_batch(batch_id="batch-20261223-09"))
+  File "/usr/lib/python3.12/asyncio/runners.py", line 194, in run
+    return runner.run(main)
+  File "/srv/pipelines/etl/ingest.py", line 153, in transform_partition
+    raise RuntimeError("Batch aborted cleanly with zero partial commits") from exc
+RuntimeError: Batch aborted cleanly with zero partial commits

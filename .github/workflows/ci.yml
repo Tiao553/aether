@@ -39,6 +39,9 @@ jobs:
       - name: Run full verification gate (doctor strict + R1/R2/R4 smokes SLA)
         run: npm run verify
 
+      - name: Verify clean npm pack tarball install & 11 CLI groups
+        run: npm run verify:pack
+
   verify-windows:
     name: Verify (Windows / Node 24)
     runs-on: windows-latest
@@ -57,3 +60,6 @@ jobs:
 
       - name: Run full verification gate (typecheck + build + tests + R1/R2/R4 NTFS smokes SLA)
         run: npm run verify
+
+      - name: Verify clean npm pack tarball install & 11 CLI groups
+        run: npm run verify:pack

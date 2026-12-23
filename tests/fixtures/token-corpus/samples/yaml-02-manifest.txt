@@ -1,0 +1,22 @@
+defaults: &contract_meta
+  draft: "2020-12"
+  additional_properties: false
+  frozen: true
+
+contracts:
+  - <<: *contract_meta
+    id: aether.ContextRequest/v1
+    path: contracts/aether.context-request.v1.schema.json
+    description: >
+      Deterministic context admission request carrying session scope,
+      model profile, and candidate references.
+  - <<: *contract_meta
+    id: aether.ContextProjection/v1
+    path: contracts/aether.context-projection.v1.schema.json
+    description: >
+      Projected context layers, prefix digest, omissions, and window budget.
+  - id: aether.MaterializedContext/v1
+    draft: "2020-12"
+    additional_properties: false
+    frozen: false
+    path: contracts/aether.materialized-context.v1.schema.json

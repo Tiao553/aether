@@ -393,6 +393,7 @@ export async function runCli(
         options: {
           help: { type: 'boolean', short: 'h', default: false },
           db: { type: 'string' },
+          'providers-dir': { type: 'string' },
           'fixtures-dir': { type: 'string' },
           candidates: { type: 'string' },
           json: { type: 'boolean', default: false },
@@ -416,7 +417,7 @@ export async function runCli(
         throw new ProcessError(
           EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
           'INVALID_SCHEMA_OR_ARGS',
-          'Uso esperado: aether context admit <request-file|-> [--db <path>] [--fixtures-dir <path>] [--candidates <file>] [--json]',
+          'Uso esperado: aether context admit <request-file|-> [--providers-dir <path>] [--db <path>] [--fixtures-dir <path>] [--candidates <file>] [--json]',
         );
       }
 
@@ -425,6 +426,9 @@ export async function runCli(
         {
           requestPath,
           ...(values.db !== undefined ? { dbPath: values.db } : {}),
+          ...(values['providers-dir'] !== undefined
+            ? { providersDir: values['providers-dir'] }
+            : {}),
           ...(values['fixtures-dir'] !== undefined ? { fixturesDir: values['fixtures-dir'] } : {}),
           ...(values.candidates !== undefined ? { candidatesPath: values.candidates } : {}),
           ...(io.readStdin !== undefined ? { readStdin: io.readStdin } : {}),
@@ -894,9 +898,11 @@ export async function runCli(
         options: {
           help: { type: 'boolean', short: 'h', default: false },
           'fixtures-dir': { type: 'string' },
+          'workload-dir': { type: 'string' },
           now: { type: 'string' },
           'telemetry-path': { type: 'string' },
           output: { type: 'string' },
+          comparative: { type: 'boolean', default: false },
           json: { type: 'boolean', default: false },
         },
         strict: true,
@@ -916,9 +922,11 @@ export async function runCli(
       const report = await runBenchmarkCli(
         {
           fixturesDir: values['fixtures-dir'],
+          workloadDir: values['workload-dir'],
           now: values.now,
           telemetryPath: values['telemetry-path'],
           outputPath: values.output,
+          comparative: values.comparative,
         },
         rootDir,
       );

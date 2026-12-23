@@ -1,0 +1,29 @@
+use std::collections::BTreeMap;
+use std::fmt;
+
+#[derive(Debug, Clone)]
+pub enum StoreError {
+    RevisionConflict { expected: u64, actual: u64 },
+    NotFound(String),
+}
+
+impl fmt::Display for StoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::RevisionConflict { expected, actual } => {
+                write!(f, "CAS mismatch: expected {expected}, got {actual}")
+            }
+            Self::NotFound(id) => write!(f, "missing item: {id}"),
+        }
+    }
+}
+
+pub fn total_tokens_by_layer<'a>(
+    entries: impl Iterator<Item = (&'a str, usize)>,
+) -> BTreeMap<&'a str, usize> {
+    let mut totals = BTreeMap::new();
+    for (layer, tokens) in entries {
+        *totals.entry(layer).or_insert(0) += tokens;
+    }
+    totals
+}

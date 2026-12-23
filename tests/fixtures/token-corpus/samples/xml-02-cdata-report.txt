@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="aether-r41" tests="3" failures="1" time="1.482">
+  <testsuite name="r41-gap01-reconciliation" tests="2" failures="0" time="0.757">
+    <testcase classname="reconciliation" name="AT-4101 7 states deterministic" time="0.112"/>
+    <testcase classname="reconciliation" name="AT-4102 v1 to v2 update" time="0.184"/>
+  </testsuite>
+  <testsuite name="r41-gap02-aimd" tests="1" failures="1" time="0.398">
+    <testcase classname="aimd" name="AT-4109 enforce cwnd_l3" time="0.095">
+      <failure message="Expected 15000 but received 40000" type="AssertionError"><![CDATA[
+AssertionError: expected 40000 to be less than or equal to 15000
+    at composeProjection (src/application/compose.ts:242:11)
+      ]]></failure>
+    </testcase>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,15 @@
+> @olimpo/aether@0.4.0 typecheck
+> tsc --noEmit && tsc -p tsconfig.test.json --noEmit
+
+src/application/compose.ts(248,14): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number'.
+  Type 'undefined' is not assignable to type 'number'.
+src/adapters/sqlite/sqlite-store.ts(511,7): error TS2375: Type '{ available_b: number | undefined; }' is not assignable to type 'StoredWindowState' with 'exactOptionalPropertyTypes: true'.
+Found 2 errors in 2 files.
+
+ RUN  v3.1.1 C:/Users/dev/olimpo/aether
+ ✓ tests/unit/r41-gap01-reconciliation.test.ts (8 tests) 757ms
+ ✓ tests/unit/r41-gap02-aimd.test.ts (4 tests) 398ms
+ ✓ tests/property/r41-aimd-properties.test.ts (1 test) 311ms
+ Test Files  25 passed (25)
+      Tests  102 passed (102)
+   Duration  3.47s (transform 1.12s, setup 0ms, collect 2.84s, tests 15.47s)

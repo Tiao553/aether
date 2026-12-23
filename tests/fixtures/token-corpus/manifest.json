@@ -1,0 +1,389 @@
+{
+  "schema": "aether.TokenCalibrationCorpus/v1",
+  "version": "1.0.0",
+  "generated_by": "tests/fixtures/token-corpus/generate-corpus.mjs",
+  "domain_count": 18,
+  "domains": [
+    "build_log",
+    "english",
+    "git_diff",
+    "json",
+    "long_identifiers",
+    "markdown",
+    "numbers_special",
+    "portuguese",
+    "python",
+    "rust",
+    "spark_log",
+    "sql",
+    "stack_trace",
+    "structured_messages",
+    "typescript",
+    "unicode_cjk_emoji",
+    "xml",
+    "yaml"
+  ],
+  "sample_count": 36,
+  "samples": [
+    {
+      "id": "python-01-async-service",
+      "domain": "python",
+      "path": "samples/python-01-async-service.txt",
+      "description": "Python async context manager, dataclasses, typing, and list comprehension",
+      "structured": false,
+      "bytes_utf8": 1316,
+      "chars_utf16": 1316,
+      "sha256": "sha256:ef11c260146860554140c136af3e2499c87afb5ec9a8aa80d24107907d9bde21"
+    },
+    {
+      "id": "python-02-data-pipeline",
+      "domain": "python",
+      "path": "samples/python-02-data-pipeline.txt",
+      "description": "Python ETL transform with exception handling, regex parsing, and generators",
+      "structured": false,
+      "bytes_utf8": 976,
+      "chars_utf16": 976,
+      "sha256": "sha256:b74233f55b2bc80a8011756152680950ab6de54fda978fadc687e4376abf00c0"
+    },
+    {
+      "id": "typescript-01-domain-types",
+      "domain": "typescript",
+      "path": "samples/typescript-01-domain-types.txt",
+      "description": "TypeScript strict discriminated unions, generics, and readonly interfaces",
+      "structured": false,
+      "bytes_utf8": 1012,
+      "chars_utf16": 1012,
+      "sha256": "sha256:29be99ec74aa37405a123bfe43b15e0d5d5d95440e6baaf1f1ef8a083ff44688"
+    },
+    {
+      "id": "typescript-02-async-runner",
+      "domain": "typescript",
+      "path": "samples/typescript-02-async-runner.txt",
+      "description": "TypeScript ESM async mutex, AbortSignal handling, and canonical sorting",
+      "structured": false,
+      "bytes_utf8": 811,
+      "chars_utf16": 811,
+      "sha256": "sha256:3330e0e075ac6cdebb181a3027ba2cf20e0010202871415414bf0e74611fc382"
+    },
+    {
+      "id": "rust-01-aimd-controller",
+      "domain": "rust",
+      "path": "samples/rust-01-aimd-controller.txt",
+      "description": "Rust struct, trait implementation, match guards, and checked arithmetic",
+      "structured": false,
+      "bytes_utf8": 979,
+      "chars_utf16": 979,
+      "sha256": "sha256:5a620a4e943abcf6328f0d826c1d9fa517454b9b7af2df29a519e992f09a79c3"
+    },
+    {
+      "id": "rust-02-error-handling",
+      "domain": "rust",
+      "path": "samples/rust-02-error-handling.txt",
+      "description": "Rust lifetime annotations, Result propagation, and iterator pipelines",
+      "structured": false,
+      "bytes_utf8": 794,
+      "chars_utf16": 794,
+      "sha256": "sha256:4c2b09bc7d3b9cfd2ffa660820d43d5279f0511d94cb28dd412d16203c5ff54c"
+    },
+    {
+      "id": "sql-01-strict-ddl",
+      "domain": "sql",
+      "path": "samples/sql-01-strict-ddl.txt",
+      "description": "SQLite STRICT schema DDL with CHECK constraints and unique indexes",
+      "structured": false,
+      "bytes_utf8": 749,
+      "chars_utf16": 749,
+      "sha256": "sha256:075c8873d06e1fba94c3958283683f922abac94f12f8ed3f8dab0760a8c3bc33"
+    },
+    {
+      "id": "sql-02-analytics-cte",
+      "domain": "sql",
+      "path": "samples/sql-02-analytics-cte.txt",
+      "description": "SQL CTE with window functions, aggregations, and conditional CASE",
+      "structured": false,
+      "bytes_utf8": 891,
+      "chars_utf16": 891,
+      "sha256": "sha256:13745b8b55a797d925db3bd77de9d836339c5616412e1a4cd8604cac211a9a98"
+    },
+    {
+      "id": "portuguese-01-arquitetura",
+      "domain": "portuguese",
+      "path": "samples/portuguese-01-arquitetura.txt",
+      "description": "Technical Portuguese prose with UTF-8 diacritics about determinism and context",
+      "structured": false,
+      "bytes_utf8": 1036,
+      "chars_utf16": 1006,
+      "sha256": "sha256:92136260500247289a784dc9b45dd9a170fefecfed21bf36909be41239505af6"
+    },
+    {
+      "id": "portuguese-02-calibracao",
+      "domain": "portuguese",
+      "path": "samples/portuguese-02-calibracao.txt",
+      "description": "Portuguese specification text with diacritics, numbers, and bullet formatting",
+      "structured": false,
+      "bytes_utf8": 804,
+      "chars_utf16": 764,
+      "sha256": "sha256:40f8bf1eae8d01a0fba54ea36b342c9b7cb388fab42f3814c6fc4c416d0b8768"
+    },
+    {
+      "id": "english-01-control-plane",
+      "domain": "english",
+      "path": "samples/english-01-control-plane.txt",
+      "description": "Technical English specification prose on AIMD congestion control and caching",
+      "structured": false,
+      "bytes_utf8": 835,
+      "chars_utf16": 835,
+      "sha256": "sha256:634fd5c3d2fc11038d8d65d14b6e5d32a3c00c1084713e7b3db59b9c4250deb9"
+    },
+    {
+      "id": "english-02-verification",
+      "domain": "english",
+      "path": "samples/english-02-verification.txt",
+      "description": "English operational review notes describing verification gates and tradeoffs",
+      "structured": false,
+      "bytes_utf8": 545,
+      "chars_utf16": 545,
+      "sha256": "sha256:afbbd7e292840fb03ea36544f5eded8bbe460b1cd94a66b17b8f564037ab54b0"
+    },
+    {
+      "id": "markdown-01-adr-table",
+      "domain": "markdown",
+      "path": "samples/markdown-01-adr-table.txt",
+      "description": "Markdown ADR excerpt with headings, table, callout, and fenced code",
+      "structured": false,
+      "bytes_utf8": 636,
+      "chars_utf16": 636,
+      "sha256": "sha256:b500eda6dbb63a32c5b0e8f6a5e8f9ffc56bb192b5abe919bdeaa7815ca94494"
+    },
+    {
+      "id": "markdown-02-runbook",
+      "domain": "markdown",
+      "path": "samples/markdown-02-runbook.txt",
+      "description": "Markdown operational checklist with inline links and nested bullets",
+      "structured": false,
+      "bytes_utf8": 516,
+      "chars_utf16": 516,
+      "sha256": "sha256:1a6233a1d221c02d0c5f38361610bcc54db840af94ea1f683ac0d66e648693e4"
+    },
+    {
+      "id": "json-01-dense",
+      "domain": "json",
+      "path": "samples/json-01-dense.txt",
+      "description": "Minified dense JSON projection payload with hashes and nested arrays",
+      "structured": false,
+      "bytes_utf8": 974,
+      "chars_utf16": 974,
+      "sha256": "sha256:528900551a277c20d946042c74a4826cbf83194080eb10b075ad68037655e318"
+    },
+    {
+      "id": "json-02-formatted",
+      "domain": "json",
+      "path": "samples/json-02-formatted.txt",
+      "description": "Pretty-printed JSON configuration with deep nesting and booleans",
+      "structured": false,
+      "bytes_utf8": 856,
+      "chars_utf16": 856,
+      "sha256": "sha256:e9982a58d9f7942e2dd9a40599270f31ca568843f6e3a9046da503343baa9b41"
+    },
+    {
+      "id": "yaml-01-workflow",
+      "domain": "yaml",
+      "path": "samples/yaml-01-workflow.txt",
+      "description": "YAML CI workflow definition with matrix strategy and env vars",
+      "structured": false,
+      "bytes_utf8": 601,
+      "chars_utf16": 601,
+      "sha256": "sha256:82dc0406d9f702f546cb76e321be4c278226c4ac8d75e3671731274ec07075ee"
+    },
+    {
+      "id": "yaml-02-manifest",
+      "domain": "yaml",
+      "path": "samples/yaml-02-manifest.txt",
+      "description": "YAML contract manifest with anchors, descriptions, and paths",
+      "structured": false,
+      "bytes_utf8": 741,
+      "chars_utf16": 741,
+      "sha256": "sha256:66da3bcf2f804b03bdc688088d3714348d6d0fe4dc46968dba737ae563772ad1"
+    },
+    {
+      "id": "xml-01-config",
+      "domain": "xml",
+      "path": "samples/xml-01-config.txt",
+      "description": "XML configuration document with namespaces, attributes, and nested tags",
+      "structured": false,
+      "bytes_utf8": 835,
+      "chars_utf16": 835,
+      "sha256": "sha256:7f94c1290a68091d649522c5e46d1ff1f541d87727d194893fe324b6e2185dc0"
+    },
+    {
+      "id": "xml-02-cdata-report",
+      "domain": "xml",
+      "path": "samples/xml-02-cdata-report.txt",
+      "description": "XML JUnit-style test report with CDATA failure snippet",
+      "structured": false,
+      "bytes_utf8": 814,
+      "chars_utf16": 814,
+      "sha256": "sha256:4ae546dc7db07ac8303f5ef5f5f228802b90afe02b57992c9dae4c5f5df79581"
+    },
+    {
+      "id": "git-diff-01-code-patch",
+      "domain": "git_diff",
+      "path": "samples/git-diff-01-code-patch.txt",
+      "description": "Unified git diff modifying TypeScript admission logic",
+      "structured": false,
+      "bytes_utf8": 1139,
+      "chars_utf16": 1139,
+      "sha256": "sha256:c46d9f3878b8bcdb5438474af70c2f4b95bc1796c8d687a0546c771427f5465a"
+    },
+    {
+      "id": "git-diff-02-multi-file",
+      "domain": "git_diff",
+      "path": "samples/git-diff-02-multi-file.txt",
+      "description": "Unified git diff across SQL migration and package.json",
+      "structured": false,
+      "bytes_utf8": 903,
+      "chars_utf16": 903,
+      "sha256": "sha256:28c8746ea09f5a939adf5ae6da01a4bd84d4472e35b77bb84f488c036460af51"
+    },
+    {
+      "id": "stack-trace-01-node-esm",
+      "domain": "stack_trace",
+      "path": "samples/stack-trace-01-node-esm.txt",
+      "description": "Node.js 24 ESM error stack trace with Windows paths and SQLite error",
+      "structured": false,
+      "bytes_utf8": 618,
+      "chars_utf16": 618,
+      "sha256": "sha256:81e5206bd82f7a2bd02d6856a6de8fb00e98f31516c98f45c4a0b22469d9209d"
+    },
+    {
+      "id": "stack-trace-02-python",
+      "domain": "stack_trace",
+      "path": "samples/stack-trace-02-python.txt",
+      "description": "Python traceback with chained exception and async frames",
+      "structured": false,
+      "bytes_utf8": 892,
+      "chars_utf16": 892,
+      "sha256": "sha256:dbaea854b91188a2dd8c80028698172d178c4cfbc23a45d4f04e4143013a46ca"
+    },
+    {
+      "id": "build-log-01-tsc-vitest",
+      "domain": "build_log",
+      "path": "samples/build-log-01-tsc-vitest.txt",
+      "description": "TypeScript compiler error and Vitest execution summary log",
+      "structured": false,
+      "bytes_utf8": 854,
+      "chars_utf16": 848,
+      "sha256": "sha256:d32b8b078fd14e7dc4c259d45d6b2b8c889afe1d565c6ce781c924be75a9cd96"
+    },
+    {
+      "id": "build-log-02-cargo-npm",
+      "domain": "build_log",
+      "path": "samples/build-log-02-cargo-npm.txt",
+      "description": "Cargo/rustc compilation warnings and npm pack output log",
+      "structured": false,
+      "bytes_utf8": 690,
+      "chars_utf16": 690,
+      "sha256": "sha256:43945f9f961c1298c976277535b34a59127cb077ff369409197bc3875720619b"
+    },
+    {
+      "id": "spark-log-01-stages",
+      "domain": "spark_log",
+      "path": "samples/spark-log-01-stages.txt",
+      "description": "Apache Spark DAGScheduler and Executor shuffle stage logs",
+      "structured": false,
+      "bytes_utf8": 877,
+      "chars_utf16": 877,
+      "sha256": "sha256:2a1add85ceae9907a10170dd7e74097aca90484ccc33ee8c94052c8ded0e45c6"
+    },
+    {
+      "id": "spark-log-02-gc-executor",
+      "domain": "spark_log",
+      "path": "samples/spark-log-02-gc-executor.txt",
+      "description": "Spark executor JVM GC pause and skew warning diagnostics",
+      "structured": false,
+      "bytes_utf8": 662,
+      "chars_utf16": 662,
+      "sha256": "sha256:d3100cc363399feb64ee02b9239e99e55c927d585e4a8e1cef7c332b8551f09f"
+    },
+    {
+      "id": "long-identifiers-01-symbols",
+      "domain": "long_identifiers",
+      "path": "samples/long-identifiers-01-symbols.txt",
+      "description": "Long camelCase, snake_case, and SCREAMING_SNAKE_CASE identifiers",
+      "structured": false,
+      "bytes_utf8": 474,
+      "chars_utf16": 474,
+      "sha256": "sha256:3e7b236f44d1548657be29241b20f974ea9ae645ad6f72dc43330da23719a8fd"
+    },
+    {
+      "id": "long-identifiers-02-hashes-uris",
+      "domain": "long_identifiers",
+      "path": "samples/long-identifiers-02-hashes-uris.txt",
+      "description": "SHA-256 digests, UUIDv4, URIs, and deep filesystem paths",
+      "structured": false,
+      "bytes_utf8": 623,
+      "chars_utf16": 623,
+      "sha256": "sha256:10bac6c13d64029e80c03fd51c2c6d1d0f743b422abd85711c0d52a8086fd956"
+    },
+    {
+      "id": "numbers-special-01-numeric",
+      "domain": "numbers_special",
+      "path": "samples/numbers-special-01-numeric.txt",
+      "description": "Dense integers, decimals, scientific notation, hex, and IPv6 addresses",
+      "structured": false,
+      "bytes_utf8": 371,
+      "chars_utf16": 369,
+      "sha256": "sha256:b162bd2d7e6c2cd486b8fc3a811dc4a5968a4debe81c665f70ec5006170e1be4"
+    },
+    {
+      "id": "numbers-special-02-operators-regex",
+      "domain": "numbers_special",
+      "path": "samples/numbers-special-02-operators-regex.txt",
+      "description": "Dense punctuation, operators, brackets, and complex regular expressions",
+      "structured": false,
+      "bytes_utf8": 300,
+      "chars_utf16": 300,
+      "sha256": "sha256:35ef49a4fb51afea2610722811ef50c0234c7c311e4979a165a86394c8ff7e8a"
+    },
+    {
+      "id": "unicode-01-cjk-multilingual",
+      "domain": "unicode_cjk_emoji",
+      "path": "samples/unicode-01-cjk-multilingual.txt",
+      "description": "Chinese, Japanese, Korean, Cyrillic, Greek, and Arabic multilingual text",
+      "structured": false,
+      "bytes_utf8": 695,
+      "chars_utf16": 315,
+      "sha256": "sha256:3e8dd35085e0160f9466395cc615b5ed6602fe9173c93d43906e5b4529917e99"
+    },
+    {
+      "id": "unicode-02-emojis-combining",
+      "domain": "unicode_cjk_emoji",
+      "path": "samples/unicode-02-emojis-combining.txt",
+      "description": "Emojis, ZWJ sequences, flags, skin tones, and combining diacritics",
+      "structured": false,
+      "bytes_utf8": 392,
+      "chars_utf16": 275,
+      "sha256": "sha256:2ee6755958611592b5e5a919b7dc8f9ad195deb5031a8bfd5ffd26946cbcafc1"
+    },
+    {
+      "id": "structured-01-messages",
+      "domain": "structured_messages",
+      "path": "samples/structured-01-messages.txt",
+      "description": "Structured chat messages with system, user, assistant tool_use, and tool_result",
+      "structured": true,
+      "bytes_utf8": 1013,
+      "chars_utf16": 1013,
+      "sha256": "sha256:0d964fda5768f2d29673b24824b5a71c6d906928b2e507fe047ea598bf6febd9"
+    },
+    {
+      "id": "structured-02-tool-schemas",
+      "domain": "structured_messages",
+      "path": "samples/structured-02-tool-schemas.txt",
+      "description": "JSON Schema definitions for LLM function/tool declarations (tools[])",
+      "structured": true,
+      "bytes_utf8": 2335,
+      "chars_utf16": 2335,
+      "sha256": "sha256:af2c5165378f1b4ca5f320f244e58026206189e4172066f079464103f96440c0"
+    }
+  ]
+}

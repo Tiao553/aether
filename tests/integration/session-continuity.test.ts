@@ -15,6 +15,8 @@ import { ContractValidator } from '../../src/contracts/validator.js';
 
 const ROOT = resolvePackageRoot();
 
+const VALID_PROVIDERS_DIR = resolve(ROOT, 'tests/fixtures/contracts/valid');
+
 function captureIo() {
   let out = '';
   let err = '';
@@ -51,9 +53,13 @@ describe('R4 session continuity CLI E2E (AT-401..AT-406, AT-412, BL-R2-05, BL-R2
 
     try {
       const admitCap = captureIo();
-      expect(await runCli(['context', 'admit', reqPath, '--db', dbPath, '--json'], admitCap.io, ROOT)).toBe(
-        EXIT_CODES.OK,
-      );
+      expect(
+        await runCli(
+          ['context', 'admit', reqPath, '--providers-dir', VALID_PROVIDERS_DIR, '--db', dbPath, '--json'],
+          admitCap.io,
+          ROOT,
+        ),
+      ).toBe(EXIT_CODES.OK);
       expect(admitCap.stderr()).toBe('');
 
       // BL-R2-05: window_states persisted by commitAdmission
@@ -138,9 +144,13 @@ describe('R4 session continuity CLI E2E (AT-401..AT-406, AT-412, BL-R2-05, BL-R2
 
     try {
       const admitCap = captureIo();
-      expect(await runCli(['context', 'admit', reqPath, '--db', dbPath, '--json'], admitCap.io, ROOT)).toBe(
-        EXIT_CODES.OK,
-      );
+      expect(
+        await runCli(
+          ['context', 'admit', reqPath, '--providers-dir', VALID_PROVIDERS_DIR, '--db', dbPath, '--json'],
+          admitCap.io,
+          ROOT,
+        ),
+      ).toBe(EXIT_CODES.OK);
 
       const cpPayloadPath = join(tempDir, 'cp.json');
       writeFileSync(
@@ -324,9 +334,13 @@ describe('R4 session continuity CLI E2E (AT-401..AT-406, AT-412, BL-R2-05, BL-R2
 
     try {
       const admitCap = captureIo();
-      expect(await runCli(['context', 'admit', reqPath, '--db', dbPath, '--json'], admitCap.io, ROOT)).toBe(
-        EXIT_CODES.OK,
-      );
+      expect(
+        await runCli(
+          ['context', 'admit', reqPath, '--providers-dir', VALID_PROVIDERS_DIR, '--db', dbPath, '--json'],
+          admitCap.io,
+          ROOT,
+        ),
+      ).toBe(EXIT_CODES.OK);
 
       const registry = loadSchemaRegistry(ROOT);
       const validator = new ContractValidator(registry, { eagerCompile: false });

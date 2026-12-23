@@ -7,12 +7,12 @@ repos:
     hooks:
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md]
-        exclude: ^tests/fixtures/outputs/.*\.log$
+        exclude: ^(tests/fixtures/outputs/.*\.log|tests/fixtures/token-corpus/samples/.*\.txt|assets/benchmarks/outputs/.*\.log)$
       - id: end-of-file-fixer
-        exclude: ^tests/fixtures/outputs/.*\.log$
+        exclude: ^(tests/fixtures/outputs/.*\.log|tests/fixtures/token-corpus/samples/.*\.txt|assets/benchmarks/outputs/.*\.log)$
       - id: mixed-line-ending
         args: [--fix=lf]
-        exclude: ^tests/fixtures/outputs/.*\.log$
+        exclude: ^(tests/fixtures/outputs/.*\.log|tests/fixtures/token-corpus/samples/.*\.txt|assets/benchmarks/outputs/.*\.log)$
       - id: check-yaml
       - id: check-json
       - id: check-merge-conflict

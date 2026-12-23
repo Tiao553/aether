@@ -29,7 +29,7 @@ import {
   type StoredTelemetryEventSeen,
   type StoredWindowState,
 } from '../../ports/sqlite-store.js';
-import { INIT_SCHEMA_SQL } from './schema.js';
+import { ADDITIVE_COLUMN_MIGRATIONS, INIT_SCHEMA_SQL } from './schema.js';
 
 export { buildSafeFts5Query };
 
@@ -128,12 +128,45 @@ function parseSessionRow(raw: unknown): StoredSession {
   };
 }
 
+function asNullableNumber(row: Record<string, unknown>, key: string): number | null {
+  const val = row[key];
+  if (val === null || val === undefined) return null;
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'bigint') return Number(val);
+  throw new Error(`Coluna SQLite inválida (esperado number | null): ${key}`);
+}
+
+function parseDependsOnJson(raw: unknown): readonly string[] | undefined {
+  if (typeof raw !== 'string' || raw.length === 0 || raw === '[]') return undefined;
+  const parsed = JSON.parse(raw) as unknown;
+  if (!Array.isArray(parsed)) return undefined;
+  const refs = parsed.filter((item): item is string => typeof item === 'string');
+  return refs.length > 0 ? refs : undefined;
+}
+
+function ensureAdditiveColumns(db: DatabaseSync): void {
+  const tableCols = new Map<string, Set<string>>();
+  for (const mig of ADDITIVE_COLUMN_MIGRATIONS) {
+    let cols = tableCols.get(mig.table);
+    if (!cols) {
+      const rows = db.prepare(`PRAGMA table_info(${mig.table});`).all() as Array<{ name: string }>;
+      cols = new Set(rows.map((r) => r.name));
+      tableCols.set(mig.table, cols);
+    }
+    if (!cols.has(mig.column)) {
+      db.exec(mig.alterSql);
+      cols.add(mig.column);
+    }
+  }
+}
+
 function parseContextItemRow(raw: unknown): AdmittedContextItem {
   if (!isRecord(raw)) {
     throw new Error('Linha de context_item inválida retornada pelo SQLite.');
   }
   const contentJson = asString(raw, 'content_json');
   const content = JSON.parse(contentJson) as unknown;
+  const dependsOnRefs = parseDependsOnJson(raw['depends_on_json']);
   return {
     item_id: asString(raw, 'item_id'),
     layer: asLayer(asString(raw, 'layer')),
@@ -146,6 +179,7 @@ function parseContextItemRow(raw: unknown): AdmittedContextItem {
     untrusted_data: asNumber(raw, 'untrusted_data') === 1,
     tokens: asNumber(raw, 'tokens'),
     mode: asAdmissionMode(asString(raw, 'mode')),
+    ...(dependsOnRefs !== undefined ? { depends_on_refs: dependsOnRefs } : {}),
     content,
     admitted_revision: asNumber(raw, 'admitted_revision'),
   };
@@ -165,6 +199,7 @@ function parseWindowStateRow(raw: unknown): StoredWindowState {
     checkpoint_renew_required: asNumber(raw, 'checkpoint_renew_required') === 1,
     compaction_mode: 'D3',
     compaction_reason: asCompactionReason(asNullableString(raw, 'compaction_reason')),
+    available_b: asNullableNumber(raw, 'available_b'),
     updated_at: asString(raw, 'updated_at'),
   };
 }
@@ -204,7 +239,7 @@ const SELECT_SESSION_SQL = `
 
 const SELECT_ITEMS_SQL = `
   SELECT item_id, session_id, layer, position, ref, producer, origin, source_revision, digest,
-         untrusted_data, tokens, mode, content_json, admitted_revision, created_at
+         untrusted_data, tokens, mode, depends_on_json, content_json, admitted_revision, created_at
   FROM context_items
   WHERE session_id = $session_id
   ORDER BY
@@ -219,7 +254,7 @@ const SELECT_ITEMS_SQL = `
 
 const SELECT_WINDOW_STATE_SQL = `
   SELECT session_id, cwnd_l3, ssthresh_l3, stable_turns_under_exit, last_used_tokens,
-         lacuna_ratio, checkpoint_renew_required, compaction_mode, compaction_reason, updated_at
+         lacuna_ratio, checkpoint_renew_required, compaction_mode, compaction_reason, available_b, updated_at
   FROM window_states
   WHERE session_id = $session_id
 `;
@@ -227,10 +262,10 @@ const SELECT_WINDOW_STATE_SQL = `
 const UPSERT_WINDOW_STATE_SQL = `
   INSERT INTO window_states (
     session_id, cwnd_l3, ssthresh_l3, stable_turns_under_exit, last_used_tokens,
-    lacuna_ratio, checkpoint_renew_required, compaction_mode, compaction_reason, updated_at
+    lacuna_ratio, checkpoint_renew_required, compaction_mode, compaction_reason, available_b, updated_at
   ) VALUES (
     $session_id, $cwnd_l3, $ssthresh_l3, $stable_turns_under_exit, $last_used_tokens,
-    $lacuna_ratio, $checkpoint_renew_required, $compaction_mode, $compaction_reason, $updated_at
+    $lacuna_ratio, $checkpoint_renew_required, $compaction_mode, $compaction_reason, $available_b, $updated_at
   )
   ON CONFLICT (session_id) DO UPDATE SET
     cwnd_l3 = excluded.cwnd_l3,
@@ -241,6 +276,7 @@ const UPSERT_WINDOW_STATE_SQL = `
     checkpoint_renew_required = excluded.checkpoint_renew_required,
     compaction_mode = excluded.compaction_mode,
     compaction_reason = excluded.compaction_reason,
+    available_b = excluded.available_b,
     updated_at = excluded.updated_at
 `;
 
@@ -265,11 +301,68 @@ const UPDATE_SESSION_CAS_SQL = `
 const INSERT_ITEM_SQL = `
   INSERT INTO context_items (
     item_id, session_id, layer, position, ref, producer, origin, source_revision, digest,
-    untrusted_data, tokens, mode, content_json, admitted_revision, created_at
+    untrusted_data, tokens, mode, depends_on_json, content_json, admitted_revision, created_at
   ) VALUES (
     $item_id, $session_id, $layer, $position, $ref, $producer, $origin, $source_revision, $digest,
-    $untrusted_data, $tokens, $mode, $content_json, $admitted_revision, $created_at
+    $untrusted_data, $tokens, $mode, $depends_on_json, $content_json, $admitted_revision, $created_at
   )
+`;
+
+const DELETE_ITEM_BY_ID_SQL = `
+  DELETE FROM context_items
+  WHERE session_id = $session_id
+    AND item_id = $item_id
+`;
+
+const SELECT_ITEM_ID_BY_REF_SQL = `
+  SELECT item_id
+  FROM context_items
+  WHERE session_id = $session_id
+    AND ref = $ref
+`;
+
+const DELETE_ITEM_BY_REF_SQL = `
+  DELETE FROM context_items
+  WHERE session_id = $session_id
+    AND ref = $ref
+`;
+
+const UPDATE_ITEM_BY_REF_SQL = `
+  UPDATE context_items
+  SET layer = $layer,
+      position = $position,
+      producer = $producer,
+      origin = $origin,
+      source_revision = $source_revision,
+      digest = $digest,
+      untrusted_data = $untrusted_data,
+      tokens = $tokens,
+      mode = $mode,
+      depends_on_json = $depends_on_json,
+      content_json = $content_json,
+      admitted_revision = $admitted_revision
+  WHERE session_id = $session_id
+    AND ref = $ref
+`;
+
+const SELECT_MAX_POSITION_SQL = `
+  SELECT COALESCE(MAX(position), -1) AS max_pos
+  FROM context_items
+  WHERE session_id = $session_id
+`;
+
+const SHIFT_SESSION_POSITIONS_SQL = `
+  UPDATE context_items
+  SET position = position + $offset
+  WHERE session_id = $session_id
+`;
+
+const UPDATE_ITEM_POSITION_SQL = `
+  UPDATE context_items
+  SET layer = $layer,
+      position = $position
+  WHERE session_id = $session_id
+    AND item_id = $item_id
 `;
 
 const UPDATE_L3_ITEM_FOLD_SQL = `
@@ -380,12 +473,12 @@ const INSERT_CHECKPOINT_SQL = `
     checkpoint_id, session_id, workspace_id, project_id, role, revision, window_state,
     prefix_digest, cwnd_l3, ssthresh_l3, lacuna_ratio, authorization_id, task_id,
     task_revision_digest, context_items_digest, completed_side_effects_json,
-    snapshot_json, checkpoint_digest, created_at
+    snapshot_json, checkpoint_digest, available_b, created_at
   ) VALUES (
     $checkpoint_id, $session_id, $workspace_id, $project_id, $role, $revision, $window_state,
     $prefix_digest, $cwnd_l3, $ssthresh_l3, $lacuna_ratio, $authorization_id, $task_id,
     $task_revision_digest, $context_items_digest, $completed_side_effects_json,
-    $snapshot_json, $checkpoint_digest, $created_at
+    $snapshot_json, $checkpoint_digest, $available_b, $created_at
   )
 `;
 
@@ -393,7 +486,7 @@ const SELECT_CHECKPOINT_BY_ID_SQL = `
   SELECT checkpoint_id, session_id, workspace_id, project_id, role, revision, window_state,
          prefix_digest, cwnd_l3, ssthresh_l3, lacuna_ratio, authorization_id, task_id,
          task_revision_digest, context_items_digest, completed_side_effects_json,
-         snapshot_json, checkpoint_digest, created_at
+         snapshot_json, checkpoint_digest, available_b, created_at
   FROM checkpoints
   WHERE checkpoint_id = $checkpoint_id
 `;
@@ -402,7 +495,7 @@ const SELECT_LATEST_CHECKPOINT_BY_SESSION_SQL = `
   SELECT checkpoint_id, session_id, workspace_id, project_id, role, revision, window_state,
          prefix_digest, cwnd_l3, ssthresh_l3, lacuna_ratio, authorization_id, task_id,
          task_revision_digest, context_items_digest, completed_side_effects_json,
-         snapshot_json, checkpoint_digest, created_at
+         snapshot_json, checkpoint_digest, available_b, created_at
   FROM checkpoints
   WHERE session_id = $session_id
   ORDER BY revision DESC, created_at DESC, checkpoint_id DESC
@@ -448,6 +541,7 @@ function parseCheckpointRow(raw: unknown): StoredCheckpoint {
     completed_side_effects_json: asString(raw, 'completed_side_effects_json'),
     snapshot_json: asString(raw, 'snapshot_json'),
     checkpoint_digest: asString(raw, 'checkpoint_digest'),
+    available_b: asNullableNumber(raw, 'available_b'),
     created_at: asString(raw, 'created_at'),
   };
 }
@@ -489,6 +583,7 @@ export class SqliteStoreAdapter implements SqliteStorePort {
       db.exec('PRAGMA journal_mode = WAL;');
       db.exec('PRAGMA synchronous = NORMAL;');
       db.exec(INIT_SCHEMA_SQL);
+      ensureAdditiveColumns(db);
     } catch (err: unknown) {
       db.close();
       const msg = err instanceof Error ? err.message : String(err);
@@ -612,7 +707,99 @@ export class SqliteStoreAdapter implements SqliteStorePort {
         }
       }
 
+      const deletedIds = input.deletedItemIds ?? [];
+      const updatedItems = input.updatedItems ?? [];
+      const repackedPositions = input.repackedPositions ?? [];
+
+      if (deletedIds.length > 0) {
+        const deleteById = db.prepare(DELETE_ITEM_BY_ID_SQL);
+        for (const itemId of deletedIds) {
+          deleteById.run({
+            $session_id: input.session_id,
+            $item_id: itemId,
+          });
+        }
+      }
+
+      const requiresTwoPhase = updatedItems.length > 0 || repackedPositions.length > 0;
+      if (requiresTwoPhase) {
+        const maxPosRow = db.prepare(SELECT_MAX_POSITION_SQL).get({ $session_id: input.session_id });
+        let maxPos = isRecord(maxPosRow) ? asNumber(maxPosRow, 'max_pos') : -1;
+        for (const item of updatedItems) {
+          if (item.position > maxPos) maxPos = item.position;
+        }
+        for (const item of input.newItems) {
+          if (item.position > maxPos) maxPos = item.position;
+        }
+        for (const pos of repackedPositions) {
+          if (pos.position > maxPos) maxPos = pos.position;
+        }
+        // Offset positivo garante ausência de colisões transitórias com ux_context_items_session_layer_pos e CHECK (position >= 0).
+        const tempOffset = Math.max(0, maxPos) + 1_000_000;
+        db.prepare(SHIFT_SESSION_POSITIONS_SQL).run({
+          $session_id: input.session_id,
+          $offset: tempOffset,
+        });
+      }
+
       const insertItem = db.prepare(INSERT_ITEM_SQL);
+      if (updatedItems.length > 0) {
+        const selectIdByRef = db.prepare(SELECT_ITEM_ID_BY_REF_SQL);
+        const deleteByRef = db.prepare(DELETE_ITEM_BY_REF_SQL);
+        const updateByRef = db.prepare(UPDATE_ITEM_BY_REF_SQL);
+        for (const item of updatedItems) {
+          const dependsOnJson = JSON.stringify(item.depends_on_refs ?? []);
+          const existingRow = selectIdByRef.get({
+            $session_id: input.session_id,
+            $ref: item.ref,
+          });
+          const existingItemId = isRecord(existingRow) ? asString(existingRow, 'item_id') : undefined;
+          if (existingItemId !== undefined && existingItemId === item.item_id) {
+            updateByRef.run({
+              $session_id: input.session_id,
+              $ref: item.ref,
+              $layer: item.layer,
+              $position: item.position,
+              $producer: item.producer,
+              $origin: item.origin,
+              $source_revision: item.source_revision,
+              $digest: item.digest,
+              $untrusted_data: item.untrusted_data ? 1 : 0,
+              $tokens: item.tokens,
+              $mode: item.mode,
+              $depends_on_json: dependsOnJson,
+              $content_json: JSON.stringify(item.content),
+              $admitted_revision: newRevision,
+            });
+          } else {
+            if (existingItemId !== undefined) {
+              deleteByRef.run({
+                $session_id: input.session_id,
+                $ref: item.ref,
+              });
+            }
+            insertItem.run({
+              $item_id: item.item_id,
+              $session_id: input.session_id,
+              $layer: item.layer,
+              $position: item.position,
+              $ref: item.ref,
+              $producer: item.producer,
+              $origin: item.origin,
+              $source_revision: item.source_revision,
+              $digest: item.digest,
+              $untrusted_data: item.untrusted_data ? 1 : 0,
+              $tokens: item.tokens,
+              $mode: item.mode,
+              $depends_on_json: dependsOnJson,
+              $content_json: JSON.stringify(item.content),
+              $admitted_revision: newRevision,
+              $created_at: input.nowIso,
+            });
+          }
+        }
+      }
+
       for (const item of input.newItems) {
         insertItem.run({
           $item_id: item.item_id,
@@ -627,10 +814,23 @@ export class SqliteStoreAdapter implements SqliteStorePort {
           $untrusted_data: item.untrusted_data ? 1 : 0,
           $tokens: item.tokens,
           $mode: item.mode,
+          $depends_on_json: JSON.stringify(item.depends_on_refs ?? []),
           $content_json: JSON.stringify(item.content),
           $admitted_revision: newRevision,
           $created_at: input.nowIso,
         });
+      }
+
+      if (repackedPositions.length > 0) {
+        const updatePos = db.prepare(UPDATE_ITEM_POSITION_SQL);
+        for (const repacked of repackedPositions) {
+          updatePos.run({
+            $session_id: input.session_id,
+            $item_id: repacked.item_id,
+            $layer: repacked.layer,
+            $position: repacked.position,
+          });
+        }
       }
 
       const insertProjection = db.prepare(INSERT_PROJECTION_SQL);
@@ -662,6 +862,7 @@ export class SqliteStoreAdapter implements SqliteStorePort {
           $checkpoint_renew_required: input.storedWindowState.checkpoint_renew_required ? 1 : 0,
           $compaction_mode: input.storedWindowState.compaction_mode,
           $compaction_reason: input.storedWindowState.compaction_reason,
+          $available_b: input.storedWindowState.available_b ?? null,
           $updated_at: input.nowIso,
         });
       }
@@ -729,6 +930,7 @@ export class SqliteStoreAdapter implements SqliteStorePort {
         $checkpoint_renew_required: input.storedWindowState.checkpoint_renew_required ? 1 : 0,
         $compaction_mode: input.storedWindowState.compaction_mode,
         $compaction_reason: input.storedWindowState.compaction_reason,
+        $available_b: input.storedWindowState.available_b ?? null,
         $updated_at: input.nowIso,
       });
 
@@ -941,6 +1143,7 @@ export class SqliteStoreAdapter implements SqliteStorePort {
         $completed_side_effects_json: checkpoint.completed_side_effects_json,
         $snapshot_json: checkpoint.snapshot_json,
         $checkpoint_digest: checkpoint.checkpoint_digest,
+        $available_b: checkpoint.available_b ?? null,
         $created_at: checkpoint.created_at,
       });
     });

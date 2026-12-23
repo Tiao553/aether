@@ -159,7 +159,7 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
     summary: 'Executa verificação de saúde do runtime, SQLite/FTS5 e contratos carregados.',
     usage: 'aether doctor [opções]',
     options: [
-      { flags: '--strict-compile', description: 'Compila todos os 9 schemas com Ajv2020 em modo strict' },
+      { flags: '--strict-compile', description: 'Compila todos os 13 schemas com Ajv2020 em modo strict' },
       { flags: '--json', description: 'Emite saída compacta em JSON puro em stdout' },
       { flags: '-h, --help', description: 'Exibe a ajuda do comando doctor' },
     ],
@@ -182,7 +182,7 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
     summary: 'Inspeciona e valida contratos JSON Schema Draft 2020-12 registrados.',
     usage: 'aether contracts <subcomando> [opções]',
     commands: [
-      { usage: 'list', description: 'Lista os 9 contratos registrados (id, produtor -> consumidor, arquivo)' },
+      { usage: 'list', description: 'Lista os 13 contratos registrados (id, produtor -> consumidor, arquivo)' },
       {
         usage: 'validate <file> --schema <id>',
         description: 'Valida um payload JSON contra o schema especificado (limite <= 10 MiB)',
@@ -234,23 +234,24 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       { flags: '-h, --help', description: 'Exibe a ajuda do grupo context' },
     ],
     examples: [
-      'aether context admit request.json --json',
-      'aether context admit request.json --db .aether/aether.db --json',
+      'aether context admit request.json --providers-dir <dir> --json',
+      'aether context admit request.json --providers-dir <dir> --db .aether/aether.db --json',
     ],
   },
   'context admit': {
     summary: 'Admite e projeta contexto L0–L3 com estabilidade de prefixo L0+L1 e CAS em SQLite WAL.',
     usage: 'aether context admit <request-file|-> [opções]',
     options: [
+      { flags: '--providers-dir <path>', description: 'Diretório explícito dos providers (obrigatório salvo --fixtures-dir/--candidates)' },
       { flags: '--db <path>', description: 'Caminho do banco SQLite WAL (default: .aether/aether.db)' },
-      { flags: '--fixtures-dir <path>', description: 'Diretório base das fixtures dos providers simulados' },
+      { flags: '--fixtures-dir <path>', description: 'Alias de compatibilidade/dev para --providers-dir' },
       { flags: '--candidates <file>', description: 'Arquivo JSON opcional com itens candidatos L2/L3' },
       { flags: '--json', description: 'Emite ContextProjection/v1 compacto em JSON puro em stdout' },
       { flags: '-h, --help', description: 'Exibe a ajuda do comando context admit' },
     ],
     examples: [
-      'aether context admit request.json --json',
-      'aether context admit request.json --db .aether/aether.db --candidates candidates.json --json',
+      'aether context admit request.json --providers-dir <dir> --json',
+      'aether context admit request.json --providers-dir <dir> --db .aether/aether.db --candidates candidates.json --json',
     ],
   },
   output: {
@@ -266,8 +267,8 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       { flags: '-h, --help', description: 'Exibe a ajuda do grupo output' },
     ],
     examples: [
-      'aether output offload tests/fixtures/outputs/pytest-fail.log --workspace ws-01 --project proj-a --json',
-      'aether output filter tests/fixtures/outputs/tsc-fail.log --engine snip --json',
+      'aether output offload logs/pytest-fail.log --workspace ws-01 --project proj-a --json',
+      'aether output filter logs/tsc-fail.log --engine snip --json',
       'aether output restore --query PermissionError --workspace ws-01 --project proj-a --json',
     ],
   },
@@ -307,8 +308,8 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       { flags: '-h, --help', description: 'Exibe a ajuda do comando output filter' },
     ],
     examples: [
-      'aether output filter tests/fixtures/outputs/pytest-fail.log --snip --json',
-      'aether output filter tests/fixtures/outputs/git-diff.log --rtk --json',
+      'aether output filter logs/pytest-fail.log --snip --json',
+      'aether output filter logs/git-diff.log --rtk --json',
     ],
   },
   'output restore': {
@@ -441,17 +442,22 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
     examples: ['aether benchmark run --json'],
   },
   'benchmark run': {
-    summary: 'Executa o workload canônico F1-A e emite aether.BenchmarkReport/v1 com UNKNOWN explícito.',
+    summary: 'Executa o workload canônico F1-A e emite aether.BenchmarkReport/v1 (ou ComparativeBenchmarkReport/v1 com --comparative).',
     usage: 'aether benchmark run [opções]',
     options: [
-      { flags: '--fixtures-dir <path>', description: 'Diretório raiz das fixtures (default: tests/fixtures)' },
+      { flags: '--workload-dir <path>', description: 'Diretório raiz do workload (default: assets/benchmarks)' },
+      { flags: '--fixtures-dir <path>', description: 'Alias de compatibilidade para --workload-dir' },
+      { flags: '--comparative', description: 'Executa avaliação comparativa 4 estratégias × 12 dimensões (aether.ComparativeBenchmarkReport/v1)' },
       { flags: '--now <iso>', description: 'Relógio determinístico ISO-8601 UTC para reprodutibilidade' },
       { flags: '--telemetry-path <path>', description: 'Log NDJSON append-only para emitir eventos MetricEvent/v1' },
       { flags: '--output <path>', description: 'Caminho opcional para gravar o relatório JSON em disco' },
-      { flags: '--json', description: 'Emite aether.BenchmarkReport/v1 compacto em JSON puro' },
+      { flags: '--json', description: 'Emite relatório compacto em JSON puro' },
       { flags: '-h, --help', description: 'Exibe a ajuda do comando benchmark run' },
     ],
-    examples: ['aether benchmark run --now 2026-12-23T12:00:00.000Z --json'],
+    examples: [
+      'aether benchmark run --now 2026-12-23T12:00:00.000Z --json',
+      'aether benchmark run --comparative --now 2026-12-23T12:00:00.000Z --json',
+    ],
   },
   version: {
     summary: 'Exibe a versão da CLI e informações do ambiente Node.js.',

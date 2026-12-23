@@ -1,0 +1,5 @@
+26/12/23 19:41:02 INFO Executor: Running task 88.1 in stage 15.0 (TID 2049)
+26/12/23 19:41:04 WARN Executor: GC pause (young) 812ms, heap used 6.8 GiB / 8.0 GiB (85.0%), task attempts=2
+26/12/23 19:41:06 ERROR TransportRequestHandler: Error while invoking RpcHandler#receive() for one-way message FetchFailed(BlockManagerId(5, 10.24.8.22, 40911, None), shuffleId=3, mapId=41, reduceId=88)
+26/12/23 19:41:07 INFO TaskSetManager: Lost task 88.1 in stage 15.0 (TID 2049) on 10.24.8.22, executor 5: FetchFailed (retries remaining: 3)
+26/12/23 19:41:11 INFO AdaptiveSparkPlanExec: Optimizing skewed shuffle partition 88 (size=2.4 GiB, median=18.3 MiB, splitCount=16)

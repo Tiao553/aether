@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/aether.artifact-admission-plan.v1.schema.json",
+  "title": "aether.ArtifactAdmissionPlan/v1",
+  "description": "Plano determinístico (D3) de admissão de artefatos extensos (FULL, SELECTIVE, SEQUENTIAL ou BLOCKED) com cobertura auditável.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "plan_id",
+    "artifact_id",
+    "artifact_ref",
+    "source_revision",
+    "decision",
+    "reason",
+    "full_analysis_complete",
+    "coverage",
+    "batches",
+    "estimated_total_tokens",
+    "budget_snapshot",
+    "untrusted_data"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aether.ArtifactAdmissionPlan/v1"
+    },
+    "plan_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "artifact_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "artifact_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "decision": {
+      "type": "string",
+      "enum": ["FULL", "SELECTIVE", "SEQUENTIAL", "BLOCKED"]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "full_analysis_complete": {
+      "type": "boolean"
+    },
+    "coverage_scope": {
+      "type": "string",
+      "enum": ["full", "partial", "sequential", "none"]
+    },
+    "assigned_layer": {
+      "type": "string",
+      "enum": ["L2", "L3"]
+    },
+    "injection_risk_detected": {
+      "type": "boolean"
+    },
+    "selected_chunk_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_chunks",
+        "processed_count",
+        "pending_count",
+        "invalidated_count",
+        "processed_ids",
+        "pending_ids",
+        "invalidated_ids"
+      ],
+      "properties": {
+        "total_chunks": { "type": "integer", "minimum": 0 },
+        "processed_count": { "type": "integer", "minimum": 0 },
+        "pending_count": { "type": "integer", "minimum": 0 },
+        "invalidated_count": { "type": "integer", "minimum": 0 },
+        "processed_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "pending_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "invalidated_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "batches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["batch_index", "chunk_ids", "estimated_tokens", "status"],
+        "properties": {
+          "batch_index": { "type": "integer", "minimum": 0 },
+          "chunk_ids": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "estimated_tokens": { "type": "integer", "minimum": 0 },
+          "status": {
+            "type": "string",
+            "enum": ["processed", "pending", "invalidated"]
+          }
+        }
+      }
+    },
+    "estimated_total_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "budget_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available_b",
+        "soft_ceiling",
+        "effective_l3_budget",
+        "pressure_ratio",
+        "framing_mode"
+      ],
+      "properties": {
+        "available_b": { "type": "integer", "minimum": 1 },
+        "soft_ceiling": { "type": "integer", "minimum": 0 },
+        "effective_l3_budget": { "type": "integer", "minimum": 0 },
+        "pressure_ratio": { "type": "number", "minimum": 0 },
+        "framing_mode": {
+          "type": "string",
+          "enum": ["per_item", "global_envelope"]
+        }
+      }
+    },
+    "untrusted_data": {
+      "type": "boolean"
+    }
+  }
+}

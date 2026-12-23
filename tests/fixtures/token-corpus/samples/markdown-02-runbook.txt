@@ -1,0 +1,11 @@
+## Release Checklist
+
+1. **Contracts & Schemas**
+   - Keep all 9 frozen R0 `v1` schemas untouched.
+   - Validate additive Draft 2020-12 schemas with `additionalProperties: false`.
+2. **Packaging Verification**
+   - Run [verify-pack.mjs](file:///scripts/verify-pack.mjs) on Linux and Windows.
+   - Confirm `assets/benchmarks/` is included and `tests/fixtures/` is excluded.
+3. **Performance Budget**
+   - Median tokenization latency for 100 KB input: `< 1.0 ms`.
+   - CLI cold start budget on Windows 11: `< 500 ms`.

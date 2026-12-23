@@ -1,0 +1,18 @@
+   Compiling serde v1.0.217
+   Compiling tokio v1.43.0
+   Compiling aether-indexer v0.2.0 (/workspace/crates/indexer)
+warning: unused import: `std::collections::HashSet`
+ --> crates/indexer/src/chunker.rs:4:5
+  |
+4 | use std::collections::HashSet;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` on by default
+    Finished `release` profile [optimized] target(s) in 18.42s
+npm notice Tarball Contents
+npm notice 4.2kB dist/adapters/token-counter/calibrated-lexical.js
+npm notice 12.8kB dist/application/compose.js
+npm notice 18.1kB dist/adapters/sqlite/sqlite-store.js
+npm notice Total files: 68
+npm notice package size: 94.3 kB
+npm notice unpacked size: 412.6 kB

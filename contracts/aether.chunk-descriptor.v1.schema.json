@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/aether.chunk-descriptor.v1.schema.json",
+  "title": "aether.ChunkDescriptor/v1",
+  "description": "Descritor estrutural determinístico (D3) com proveniência exata de bytes, linhas, revisão e status de cobertura.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "chunk_id",
+    "artifact_id",
+    "artifact_ref",
+    "source_revision",
+    "content_digest",
+    "chunk_index",
+    "boundary_type",
+    "heading_path",
+    "byte_start",
+    "byte_end",
+    "line_start",
+    "line_end",
+    "estimated_tokens",
+    "untrusted_data",
+    "status",
+    "depends_on_chunks",
+    "restore_uri"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aether.ChunkDescriptor/v1"
+    },
+    "chunk_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "artifact_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "artifact_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "content_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "chunk_index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "boundary_type": {
+      "type": "string",
+      "enum": [
+        "heading",
+        "section",
+        "page",
+        "paragraph",
+        "table",
+        "function",
+        "class",
+        "ast_node",
+        "log_block",
+        "dependency"
+      ]
+    },
+    "heading_path": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "byte_start": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "byte_end": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "line_start": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "line_end": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "estimated_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "untrusted_data": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["processed", "pending", "invalidated"]
+    },
+    "depends_on_chunks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "restore_uri": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

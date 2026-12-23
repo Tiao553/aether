@@ -1,0 +1,7 @@
+26/12/23 19:40:12 INFO DAGScheduler: Submitting ShuffleMapStage 14 (MapPartitionsRDD[42] at parquet at ingest.py:77), which has 128 missing partitions
+26/12/23 19:40:12 INFO TaskSetManager: Starting task 0.0 in stage 14.0 (TID 1824) (10.24.8.15, executor 3, partition 0, NODE_LOCAL, 9482 bytes)
+26/12/23 19:40:14 INFO TaskSetManager: Finished task 0.0 in stage 14.0 (TID 1824) in 1842 ms on 10.24.8.15 (executor 3) (1/128)
+26/12/23 19:40:18 WARN BlockManager: Putting block rdd_42_19 failed due to memory pressure; spilling 142.6 MiB to disk
+26/12/23 19:40:23 INFO ShuffleBlockFetcherIterator: Getting 64 (1.8 GiB) non-empty blocks including 12 (312.4 MiB) local and 52 (1.5 GiB) remote blocks
+26/12/23 19:40:29 INFO DAGScheduler: ShuffleMapStage 14 finished in 17.314 s
+26/12/23 19:40:29 INFO DAGScheduler: Job 7 finished: collect at validate_metrics.py:112, took 28.904122 s

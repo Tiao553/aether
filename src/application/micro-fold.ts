@@ -34,6 +34,7 @@ export interface MicroFoldInput {
   readonly blobStore?: BlobStorePort | undefined;
   readonly outputFilter: OutputFilter;
   readonly tokenCounter: TokenCounter;
+  readonly scoreItem?: ((item: AdmittedContextItem) => number) | undefined;
   readonly config?: TcpWindowConfig | undefined;
   readonly nowIso?: string | undefined;
 }
@@ -69,6 +70,20 @@ function sumLayerTokens(items: readonly AdmittedContextItem[]) {
     else l3 += item.tokens;
   }
   return { l0, l1, l2, l3, total: l0 + l1 + l2 + l3 };
+}
+
+function extractToolPairId(item: AdmittedContextItem): string | null {
+  if (item.content === null || typeof item.content !== 'object' || Array.isArray(item.content)) {
+    return null;
+  }
+  const rec = item.content as Record<string, unknown>;
+  if (typeof rec['tool_use_id'] === 'string' && rec['tool_use_id'].length > 0) {
+    return rec['tool_use_id'];
+  }
+  if (rec['type'] === 'tool_use' && typeof rec['id'] === 'string' && rec['id'].length > 0) {
+    return rec['id'];
+  }
+  return null;
 }
 
 function isPureInMemoryUri(rawBuffer: Buffer): { sha256: string; uri: string; relPath: string } {
@@ -116,13 +131,28 @@ export function runMicroFold(input: MicroFoldInput): MicroFoldResult {
     initialStep.compaction_reason !== 'l0_l1_prefix_saturated' &&
     initialTotals.total > initialStep.thresholds.soft_ceiling
   ) {
-    // Atuação estritamente restrita à cauda L3 em ordem determinística.
+    // Atuação estritamente restrita à cauda L3 em ordem determinística (scoreItem opcional ascending).
     const l3Candidates = workingItems
       .filter((item) => item.layer === 'L3')
       .sort((a, b) => {
+        if (input.scoreItem) {
+          const sa = input.scoreItem(a);
+          const sb = input.scoreItem(b);
+          if (sa !== sb) return sa - sb;
+        }
         if (a.position !== b.position) return a.position - b.position;
         return compareCodeUnits(a.item_id, b.item_id);
       });
+
+    // Agrupa pares tool_use/tool_result para impedir órfãos durante eviction.
+    const l3ByPairId = new Map<string, AdmittedContextItem[]>();
+    for (const item of l3Candidates) {
+      const pairId = extractToolPairId(item);
+      if (!pairId) continue;
+      const list = l3ByPairId.get(pairId);
+      if (list) list.push(item);
+      else l3ByPairId.set(pairId, [item]);
+    }
 
     let currentTotal = initialTotals.total;
     const evictedSet = new Set<string>();
@@ -131,6 +161,7 @@ export function runMicroFold(input: MicroFoldInput): MicroFoldResult {
       if (currentTotal <= initialStep.thresholds.soft_ceiling) {
         break;
       }
+      if (evictedSet.has(candidate.item_id)) continue;
 
       const rawText = serializeItemPayload(candidate);
       const rawBuffer = Buffer.from(rawText, 'utf8');
@@ -221,6 +252,29 @@ export function runMicroFold(input: MicroFoldInput): MicroFoldResult {
           restore_uri: storedBlob.artifact_uri,
         });
         currentTotal -= candidate.tokens;
+        // Evicta parceiro tool_use/tool_result junto para não deixar órfãos.
+        const pairId = extractToolPairId(candidate);
+        if (pairId) {
+          for (const partner of l3ByPairId.get(pairId) ?? []) {
+            if (evictedSet.has(partner.item_id)) continue;
+            const pItem = workingItems.find((i) => i.item_id === partner.item_id);
+            if (!pItem) continue;
+            const pFold = foldedUpdates.find((f) => f.item_id === partner.item_id);
+            if (pFold) {
+              const pfi = foldedUpdates.indexOf(pFold);
+              if (pfi >= 0) foldedUpdates.splice(pfi, 1);
+            }
+            const pOmission = omissionsByRef.get(partner.ref);
+            evictedSet.add(partner.item_id);
+            evictedL3ItemIds.push(partner.item_id);
+            omissionsByRef.set(partner.ref, {
+              ref: partner.ref,
+              reason: 'l3_evicted_to_blob',
+              restore_uri: pOmission?.restore_uri ?? storedBlob.artifact_uri,
+            });
+            currentTotal -= pItem.tokens;
+          }
+        }
         appliedFold = true;
       }
     }
@@ -249,6 +303,28 @@ export function runMicroFold(input: MicroFoldInput): MicroFoldResult {
           restore_uri: restoreUri,
         });
         currentTotal -= item.tokens;
+        const pairId = extractToolPairId(candidate);
+        if (pairId) {
+          for (const partner of l3ByPairId.get(pairId) ?? []) {
+            if (evictedSet.has(partner.item_id)) continue;
+            const pItem = workingItems.find((i) => i.item_id === partner.item_id);
+            if (!pItem) continue;
+            const pFold = foldedUpdates.find((f) => f.item_id === partner.item_id);
+            const pOmission = omissionsByRef.get(partner.ref);
+            evictedSet.add(partner.item_id);
+            evictedL3ItemIds.push(partner.item_id);
+            if (pFold) {
+              const pfi = foldedUpdates.indexOf(pFold);
+              if (pfi >= 0) foldedUpdates.splice(pfi, 1);
+            }
+            omissionsByRef.set(partner.ref, {
+              ref: partner.ref,
+              reason: 'l3_evicted_to_blob',
+              restore_uri: pOmission?.restore_uri ?? restoreUri,
+            });
+            currentTotal -= pItem.tokens;
+          }
+        }
         appliedFold = true;
       }
     }
@@ -307,12 +383,32 @@ export function runMicroFold(input: MicroFoldInput): MicroFoldResult {
     ? 0
     : finalStep.next_state.stable_turns_under_exit;
 
+  // GAP-02: preserva redução AIMD (cwnd_l3 / ssthresh_l3) de initialStep após o fold
+  // em vez de descartá-la quando finalStep cai em 'hold'.
+  const postFoldMaxL3 = Math.max(
+    0,
+    finalStep.thresholds.soft_ceiling - (finalTotals.l0 + finalTotals.l1 + finalTotals.l2),
+  );
+  const preserveInitialAimd =
+    appliedFold &&
+    initialStep.action === 'multiplicative_decrease' &&
+    finalStep.next_state.window_state !== 'CRITICAL' &&
+    finalStep.next_state.window_state !== 'COMPACTION';
+  const preservedCwnd = preserveInitialAimd
+    ? Math.min(initialStep.next_state.cwnd_l3, postFoldMaxL3)
+    : finalStep.next_state.cwnd_l3;
+  const preservedSsthresh = preserveInitialAimd
+    ? initialStep.next_state.ssthresh_l3
+    : finalStep.next_state.ssthresh_l3;
+
   const effectiveStep: TcpWindowStepResult = {
     ...finalStep,
     previous_state: input.previousWindowState.window_state,
     next_state: {
       ...finalStep.next_state,
       window_state: effectiveWindowState,
+      cwnd_l3: preservedCwnd,
+      ssthresh_l3: preservedSsthresh,
       stable_turns_under_exit: effectiveStableTurns,
     },
     action:

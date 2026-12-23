@@ -179,6 +179,7 @@ export async function createCheckpoint(input: CreateCheckpointInput): Promise<Ch
     const cwndL3 = storedWindow?.cwnd_l3 ?? 0;
     const ssthreshL3 = storedWindow?.ssthresh_l3 ?? 0;
     const lacunaRatio = storedWindow?.lacuna_ratio ?? 0.3;
+    const effectiveAvailableB = input.availableB ?? storedWindow?.available_b ?? undefined;
     const prefixDigest = computePrefixDigest(items);
     const contextItemsDigest = computeContextItemsDigest(items);
     const completedSideEffectIds = normalizeSideEffectIds(input.completedSideEffectIds);
@@ -243,6 +244,7 @@ export async function createCheckpoint(input: CreateCheckpointInput): Promise<Ch
         completed_side_effects_json: JSON.stringify(completedSideEffectIds),
         snapshot_json: JSON.stringify(snapshotPayload),
         checkpoint_digest: checkpointDigest,
+        available_b: effectiveAvailableB ?? null,
         created_at: nowIso,
       });
     } catch (err: unknown) {
@@ -281,7 +283,7 @@ export async function createCheckpoint(input: CreateCheckpointInput): Promise<Ch
     if (input.telemetrySink) {
       const activeTokens = items.reduce((sum, item) => sum + item.tokens, 0);
       // Evolução para lacuna_tokens: ObservableInt / persistência de available_b em window_states: BL-R4-12.
-      const lacunaTokens = resolveSessionLacunaTokens(activeTokens, input.availableB);
+      const lacunaTokens = resolveSessionLacunaTokens(activeTokens, effectiveAvailableB);
       input.telemetrySink.emit({
         schema: 'aether.MetricEvent/v1',
         event_id: input.telemetryEventId ?? `met-cp-${checkpointId}`,

@@ -42,6 +42,7 @@ export interface AdmitContextInput {
   readonly tokenCounter: TokenCounter;
   readonly mutex: SessionMutex;
   readonly nowIso?: string;
+  readonly allowL3UpToAvailableB?: boolean | undefined;
 }
 
 function assertValidProjection(
@@ -200,10 +201,13 @@ export async function admitContext(input: AdmitContextInput): Promise<ContextPro
       currentWindowState,
       previousStableTurnsUnderExit: storedWindow?.stable_turns_under_exit ?? 0,
       previousCompactionReason: storedWindow?.compaction_reason ?? null,
+      cwndL3: storedWindow?.cwnd_l3,
+      allowL3UpToAvailableB: input.allowL3UpToAvailableB,
       modelProfile: req.model_profile,
       requiredRefs: req.required_refs,
       existingItems,
       candidateDrafts: discovered.drafts,
+      candidates: discovered.candidates,
       initialOmissions: discovered.omissions,
       tokenCounter: input.tokenCounter,
     });
@@ -231,6 +235,7 @@ export async function admitContext(input: AdmitContextInput): Promise<ContextPro
       checkpoint_renew_required: composed.stateEval.checkpointRenewRequired,
       compaction_mode: 'D3' as const,
       compaction_reason: composed.stateEval.compactionReason,
+      available_b: limits.available_b,
     };
 
     let commitResult;
@@ -241,6 +246,11 @@ export async function admitContext(input: AdmitContextInput): Promise<ContextPro
         scope: req.scope,
         expectedRevision: req.expected_revision,
         newItems: composed.newItems,
+        ...(composed.deletedItemIds.length > 0 ? { deletedItemIds: composed.deletedItemIds } : {}),
+        ...(composed.updatedItems.length > 0 ? { updatedItems: composed.updatedItems } : {}),
+        ...(composed.repackedPositions.length > 0
+          ? { repackedPositions: composed.repackedPositions }
+          : {}),
         prefixDigest: composed.prefixDigest,
         projection: composed.projection,
         storedWindowState,

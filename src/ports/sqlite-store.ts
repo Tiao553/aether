@@ -66,6 +66,7 @@ export interface StoredWindowState {
   readonly checkpoint_renew_required: boolean;
   readonly compaction_mode: 'D3';
   readonly compaction_reason: CompactionReason | null;
+  readonly available_b?: number | null;
   readonly updated_at: string;
 }
 
@@ -177,6 +178,7 @@ export interface StoredCheckpoint {
   readonly completed_side_effects_json: string;
   readonly snapshot_json: string;
   readonly checkpoint_digest: string;
+  readonly available_b?: number | null;
   readonly created_at: string;
 }
 
@@ -189,12 +191,21 @@ export interface StoredTelemetryEventSeen {
   readonly recorded_at: string;
 }
 
+export interface RepackedPosition {
+  readonly item_id: string;
+  readonly layer: ContextLayer;
+  readonly position: number;
+}
+
 export interface CommitAdmissionInput {
   readonly session_id: string;
   readonly request_id: string;
   readonly scope: ScopeRef;
   readonly expectedRevision: number;
   readonly newItems: readonly AdmittedContextItem[];
+  readonly deletedItemIds?: readonly string[];
+  readonly updatedItems?: readonly AdmittedContextItem[];
+  readonly repackedPositions?: readonly RepackedPosition[];
   readonly prefixDigest: string;
   readonly projection: ContextProjectionPayload;
   readonly storedWindowState?: Omit<StoredWindowState, 'updated_at'> | undefined;

@@ -21,6 +21,7 @@ export interface ProviderArtifact {
   readonly scope: ScopeRef;
   readonly untrusted_data: boolean;
   readonly validity?: ContributionValidity;
+  readonly depends_on_refs?: readonly string[];
   readonly content: unknown;
 }
 

@@ -1,0 +1,16 @@
+import { createHash } from 'node:crypto';
+import type { ScopeRef } from '../domain/layers.js';
+
+export class SampleAnalyzer {
+  readonly id: string;
+  constructor(id: string) {
+    this.id = id;
+  }
+}
+
+export function computeDigest(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+2026-12-23T10:00:00Z [ERROR] Build failed for target core
+2026-12-23T10:00:01Z [ERROR]   at compileTarget (src/build.ts:42:11)

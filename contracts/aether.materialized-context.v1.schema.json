@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/aether.materialized-context.v1.schema.json",
+  "title": "aether.MaterializedContext/v1",
+  "description": "Payload pós-materialização separando estabilidade interna (L0+L1), estabilidade materializada de prefixo e efetividade de cache do provedor (UNKNOWN em R4.1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "materialization_id",
+    "session_id",
+    "request_id",
+    "projection_revision",
+    "model_id",
+    "system_instructions_digest",
+    "tool_schemas_digest",
+    "message_order_digest",
+    "internal_prefix_digest",
+    "materialized_prefix_digest",
+    "full_payload_digest",
+    "internal_prefix_intact",
+    "materialized_prefix_intact",
+    "drift_causes",
+    "provider_cache_effectiveness",
+    "messages",
+    "simulated"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aether.MaterializedContext/v1"
+    },
+    "materialization_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "projection_revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "system_instructions_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "tool_schemas_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "message_order_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "internal_prefix_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "materialized_prefix_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "tail_messages_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "full_payload_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "internal_prefix_intact": {
+      "type": "boolean"
+    },
+    "materialized_prefix_intact": {
+      "type": "boolean"
+    },
+    "prefix_renewal_reason": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "null" }
+      ]
+    },
+    "drift_causes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "l0_l1_revision_update",
+          "dynamic_system_instructions",
+          "tool_schema_changed",
+          "message_reordered",
+          "model_switched",
+          "host_compaction_drift",
+          "prefix_renewed_material_change",
+          "tool_pair_integrity_violation"
+        ]
+      }
+    },
+    "provider_cache_effectiveness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cache_read", "cache_write"],
+      "properties": {
+        "cache_read": { "const": "UNKNOWN" },
+        "cache_write": { "const": "UNKNOWN" }
+      }
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "content_digest", "untrusted_data"],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": ["system", "user", "assistant", "tool"]
+          },
+          "content_digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "layer": {
+            "type": "string",
+            "enum": ["L0", "L1", "L2", "L3", "system", "tail"]
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_revision": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool_use_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool_kind": {
+            "type": "string",
+            "enum": ["tool_use", "tool_result"]
+          },
+          "untrusted_data": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "simulated": {
+      "type": "boolean"
+    }
+  }
+}

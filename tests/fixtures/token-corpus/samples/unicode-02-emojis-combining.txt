@@ -1,0 +1,5 @@
+Status: ✅ Passed | ⏳ Pending | 🔄 In Progress | ❌ Failed | ⚠️ Warning
+Symbols: 🚀🔥🧠🛡️⚡📦🔍🧪📊🎯🧩🔒
+ZWJ & Modifiers: 👨‍👩‍👧‍👦 👩‍💻 👍🏽 🏳️‍🌈 🇧🇷 🇺🇸 🇯🇵
+Combining marks: café résumé näive Å ö ñ
+Math Unicode: ∀x ∈ ℝ, ∃ε > 0 : |f(x) − L| < ε · ∑ᵢ₌₁ⁿ xᵢ ≤ Ω

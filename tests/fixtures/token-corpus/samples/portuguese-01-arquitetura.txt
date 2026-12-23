@@ -1,0 +1,5 @@
+A engenharia de contexto determinística no ecossistema Olimpo prioriza previsibilidade, rastreabilidade e segurança operacional. Em vez de depender de chamadas remotas para contar tokens ou decidir a admissão de itens, o plano de controle local executa uma reconciliação explícita baseada em revisões, digests SHA-256 e dependências declaradas entre artefatos.
+
+Quando uma contribuição do Themis, Metis ou Logos é revogada durante uma sessão quente, a invalidação transacional em SQLite remove o item persistido e todos os seus dependentes transitivos na mesma operação atômica. Dessa forma, a projeção devolvida ao agente nunca diverge do estado gravado em disco, evitando o aparecimento de informações obsoletas após checkpoints ou restaurações.
+
+Além disso, a separação entre estabilidade interna de prefixo, estabilidade materializada e efetividade real de cache do provedor impede conclusões enganosas: métricas que não podem ser observadas localmente permanecem explicitamente marcadas como UNKNOWN.

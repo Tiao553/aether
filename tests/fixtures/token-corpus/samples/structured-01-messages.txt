@@ -1,0 +1,39 @@
+[
+  {
+    "role": "system",
+    "content": "You are a deterministic engineering assistant. Follow L0 invariants strictly."
+  },
+  {
+    "role": "user",
+    "content": "Check why handoff:TASK-001 stayed on v1 after v2 arrived in session sess-01."
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_01A09q90qw90lq917835lq9",
+        "name": "inspect_context_item",
+        "input": {
+          "session_id": "sess-01",
+          "ref": "handoff:TASK-001",
+          "include_dependents": true
+        }
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "content": [
+      {
+        "type": "tool_result",
+        "tool_use_id": "toolu_01A09q90qw90lq917835lq9",
+        "content": "{\"ref\":\"handoff:TASK-001\",\"source_revision\":\"v1\",\"status\":\"stale\",\"dependents\":[\"spec:REQ-12\"]}"
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": "Found stale revision v1. Reconcile atomically via CAS and propagate invalidation to spec:REQ-12."
+  }
+]

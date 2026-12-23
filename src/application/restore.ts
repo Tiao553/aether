@@ -146,12 +146,24 @@ export async function restoreSession(input: RestoreSessionInput): Promise<Restor
     );
   }
 
-  const lockKey = hasCpId ? (input.checkpointId as string).trim() : (input.sessionId as string).trim();
+  const trimmedCpId = hasCpId ? (input.checkpointId as string).trim() : '';
+  const trimmedSessionId = hasSessId ? (input.sessionId as string).trim() : '';
 
-  return input.mutex.runExclusive(lockKey, async () => {
-    const cp = hasCpId
-      ? input.store.getCheckpoint?.((input.checkpointId as string).trim())
-      : input.store.getLatestCheckpointForSession?.((input.sessionId as string).trim());
+  // BL-R4-02: lookup read-only prévio não-vazador para unificar lockKey em session_id
+  // e eliminar corrida lógica com admit/checkpoint.
+  const lookupCp = hasCpId
+    ? input.store.getCheckpoint?.(trimmedCpId)
+    : input.store.getLatestCheckpointForSession?.(trimmedSessionId);
+  if (!lookupCp || !isExactScopeEqual(lookupCp.scope, input.scope)) {
+    throw new ProcessError(
+      EXIT_CODES.OPERATIONAL_FAILURE,
+      'OPERATIONAL_FAILURE',
+      'Checkpoint não encontrado no escopo autorizado.',
+    );
+  }
+
+  return input.mutex.runExclusive(lookupCp.session_id, async () => {
+    const cp = input.store.getCheckpoint?.(lookupCp.checkpoint_id);
 
     // BL-R2-09: lookup não-vazador (exit 6 idêntico para inexistente ou cross-scope).
     if (!cp || !isExactScopeEqual(cp.scope, input.scope)) {
@@ -300,7 +312,9 @@ export async function restoreSession(input: RestoreSessionInput): Promise<Restor
     if (input.telemetrySink) {
       const activeTokens = liveItems.reduce((sum, item) => sum + item.tokens, 0);
       // Evolução para lacuna_tokens: ObservableInt / persistência de available_b em window_states: BL-R4-12.
-      const lacunaTokens = resolveSessionLacunaTokens(activeTokens, input.availableB);
+      const effectiveAvailableB =
+        input.availableB ?? cp.available_b ?? input.store.getWindowState?.(cp.session_id)?.available_b ?? undefined;
+      const lacunaTokens = resolveSessionLacunaTokens(activeTokens, effectiveAvailableB);
       input.telemetrySink.emit({
         schema: 'aether.MetricEvent/v1',
         event_id: input.telemetryEventId ?? `met-rs-${cp.checkpoint_id}-${cp.revision}`,

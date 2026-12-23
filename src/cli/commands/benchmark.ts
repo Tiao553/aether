@@ -1,13 +1,20 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { AtomicBlobStore } from '../../adapters/blob/atomic-blob-store.js';
 import { createFixtureProviders } from '../../adapters/fixture-providers/fixture-providers.js';
+import { SimulatedContextMaterializer } from '../../adapters/materializer/simulated-materializer.js';
 import { createOutputFilter } from '../../adapters/output-filter/registry.js';
 import { SqliteStoreAdapter } from '../../adapters/sqlite/sqlite-store.js';
 import { TelemetryNdjsonSink } from '../../adapters/telemetry/telemetry-ndjson.js';
 import { CalibratedLexicalTokenCounter } from '../../adapters/token-counter/calibrated-lexical.js';
-import { runBenchmark, type BenchmarkReport } from '../../application/benchmark.js';
+import {
+  runBenchmark,
+  runComparativeBenchmark,
+  type BenchmarkReport,
+  type ComparativeBenchmarkReport,
+} from '../../application/benchmark.js';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
 import { loadSchemaRegistry, resolvePackageRoot } from '../../contracts/registry.js';
 import { ContractValidator } from '../../contracts/validator.js';
@@ -24,8 +31,22 @@ function seedSeenTelemetryEvents(
   store: SqliteStoreAdapter,
   fallbackTimestamp: string,
 ): void {
-  if (!existsSync(telemetryPath)) return;
-  const stat = lstatSync(telemetryPath);
+  // BL-R4-15: elimina existsSync redundante antes de lstatSync para evitar race TOCTOU.
+  let stat;
+  try {
+    stat = lstatSync(telemetryPath);
+  } catch (err: unknown) {
+    const code = (err as NodeJS.ErrnoException | undefined)?.code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') {
+      return;
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new ProcessError(
+      EXIT_CODES.OPERATIONAL_FAILURE,
+      'OPERATIONAL_FAILURE',
+      `Erro de I/O ao inspecionar telemetria NDJSON (${telemetryPath}): ${msg}`,
+    );
+  }
   if (stat.isSymbolicLink() || !stat.isFile()) {
     throw new ProcessError(
       EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
@@ -77,19 +98,26 @@ function seedSeenTelemetryEvents(
 
 export interface BenchmarkRunCliOptions {
   readonly fixturesDir?: string | undefined;
+  readonly workloadDir?: string | undefined;
   readonly now?: string | undefined;
   readonly telemetryPath?: string | undefined;
   readonly outputPath?: string | undefined;
+  readonly comparative?: boolean | undefined;
 }
 
 export async function runBenchmarkCli(
   options: BenchmarkRunCliOptions,
   rootDir: string = resolvePackageRoot(),
-): Promise<BenchmarkReport> {
-  if (options.fixturesDir !== undefined) {
-    assertNotUncPath(options.fixturesDir, '--fixtures-dir');
+): Promise<BenchmarkReport | ComparativeBenchmarkReport> {
+  const cliInitStart = performance.now();
+  const explicitDir = options.workloadDir ?? options.fixturesDir;
+  if (explicitDir !== undefined) {
+    assertNotUncPath(
+      explicitDir,
+      options.workloadDir !== undefined ? '--workload-dir' : '--fixtures-dir',
+    );
   }
-  const fixturesRootDir = resolve(options.fixturesDir ?? join(rootDir, 'tests', 'fixtures'));
+  const fixturesRootDir = resolve(explicitDir ?? join(rootDir, 'assets', 'benchmarks'));
   const nowIso = validateNowIso(options.now);
 
   const safeTelemetryPath =
@@ -125,17 +153,33 @@ export async function runBenchmarkCli(
           })
         : undefined;
 
-    const report = await runBenchmark({
-      fixturesRootDir,
-      nowIso,
-      validator,
-      store,
-      blobStore,
-      tokenCounter: new CalibratedLexicalTokenCounter(),
-      providers,
-      createOutputFilter,
-      telemetrySink,
-    });
+    const coldStartMs = Number((performance.now() - cliInitStart).toFixed(3));
+    const report =
+      options.comparative === true
+        ? await runComparativeBenchmark({
+            fixturesRootDir,
+            nowIso,
+            validator,
+            store,
+            blobStore,
+            tokenCounter: new CalibratedLexicalTokenCounter(),
+            providers,
+            createOutputFilter,
+            materializer: new SimulatedContextMaterializer(),
+            createStore: (tag) => new SqliteStoreAdapter(join(tempDir, `cmp-${tag}.db`), { lazy: false }),
+            coldStartMs,
+          })
+        : await runBenchmark({
+            fixturesRootDir,
+            nowIso,
+            validator,
+            store,
+            blobStore,
+            tokenCounter: new CalibratedLexicalTokenCounter(),
+            providers,
+            createOutputFilter,
+            telemetrySink,
+          });
 
     if (safeOutputPath !== undefined) {
       try {

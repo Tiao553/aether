@@ -1,6 +1,6 @@
 {
   "name": "@olimpo/aether",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "CLI determinística de Context Engineering do ecossistema Olimpo",
   "type": "module",
   "engines": {
@@ -12,12 +12,14 @@
   "files": [
     "dist",
     "contracts",
+    "assets/benchmarks",
     "manifest.yaml"
   ],
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
     "fixtures:generate": "node tests/fixtures/generate-fixtures.ts",
+    "calibrate:tokens": "node scripts/calibrate-token-counter.mjs",
     "test": "vitest run",
     "test:conformance": "vitest run tests/conformance",
     "test:unit": "vitest run tests/unit",
@@ -27,6 +29,7 @@
     "verify:r2": "npm run typecheck && npm run build && npm run test",
     "verify:r4": "npm run typecheck && npm run build && npm run test",
     "verify": "node scripts/run-gate.mjs verify",
+    "verify:pack": "node scripts/verify-pack.mjs",
     "changelog:check": "node scripts/changelog.mjs --check",
     "changelog:draft": "node scripts/changelog.mjs --draft",
     "hooks:install": "pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push",
@@ -40,6 +43,8 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "fast-check": "^3.23.2",
+    "gpt-tokenizer": "^4.1.2",
+    "js-tiktoken": "^1.0.21",
     "typescript": "^5.8.2",
     "vitest": "^3.1.1"
   }

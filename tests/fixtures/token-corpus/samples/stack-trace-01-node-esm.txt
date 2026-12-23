@@ -1,0 +1,10 @@
+Error: UNIQUE constraint failed: context_items.session_id, context_items.ref
+    at DatabaseSync.prepare (node:internal/sqlite:412:19)
+    at SqliteStoreAdapter.commitAdmission (file:///C:/Users/dev/olimpo/aether/dist/adapters/sqlite/sqlite-store.js:463:22)
+    at admitContext (file:///C:/Users/dev/olimpo/aether/dist/application/admit.js:241:18)
+    at async runContextAdmitCommand (file:///C:/Users/dev/olimpo/aether/dist/cli/commands/context-admit.js:158:20)
+    at async main (file:///C:/Users/dev/olimpo/aether/dist/cli/bin.js:74:5) {
+  code: 'ERR_SQLITE_ERROR',
+  errcode: 2067,
+  errstr: 'constraint failed'
+}

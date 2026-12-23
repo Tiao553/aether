@@ -1,0 +1,28 @@
+diff --git a/src/application/compose.ts b/src/application/compose.ts
+index 4f2a9c1..8b7d3e2 100644
+--- a/src/application/compose.ts
++++ b/src/application/compose.ts
+@@ -231,12 +231,20 @@ export function composeProjection(input: ComposeInput): ComposeResult {
+   const fixedNonL3Tokens = l0Tokens + admittedL1Tokens + admittedL2Tokens;
+-  const l3Budget = Math.max(0, limits.soft_ceiling - fixedNonL3Tokens);
++  const rawL3Headroom = Math.max(0, limits.soft_ceiling - fixedNonL3Tokens);
++  const effectiveL3Budget =
++    input.cwndL3 !== undefined
++      ? Math.min(Math.max(0, input.cwndL3), rawL3Headroom)
++      : rawL3Headroom;
+ 
+   let l3UsedTokens = 0;
+   for (const candidate of l3Candidates) {
+-    if (l3UsedTokens + candidate.estimated_tokens > l3Budget) {
++    if (l3UsedTokens + candidate.estimated_tokens > effectiveL3Budget) {
+       omissions.push({
+         ref: candidate.ref,
+-        reason: 'soft_ceiling_exceeded',
++        reason: 'cwnd_l3_exceeded',
+         restore_uri: candidate.restore_uri,
+       });
+       continue;
+     }
+     l3UsedTokens += candidate.estimated_tokens;
+     admittedL3.push(candidate);
+   }

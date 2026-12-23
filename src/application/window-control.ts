@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { DomainDecisionError, EXIT_CODES, ProcessError } from '../contracts/exit-codes.js';
 import {
   isScopeEqual,
+  type AdmittedContextItem,
   type OmissionRecord,
   type ScopeRef,
   type WindowState,
@@ -130,6 +131,7 @@ export interface WindowMaintainInput {
   readonly tokenCounter: TokenCounter;
   readonly mutex: SessionMutex;
   readonly compactionStrategy?: CompactionStrategy | undefined;
+  readonly scoreItem?: ((item: AdmittedContextItem) => number) | undefined;
   readonly config?: TcpWindowConfig | undefined;
   readonly nowIso?: string | undefined;
 }
@@ -338,6 +340,7 @@ export async function maintainWindow(input: WindowMaintainInput): Promise<Window
       blobStore: input.blobStore,
       outputFilter: input.outputFilter,
       tokenCounter: input.tokenCounter,
+      ...(input.scoreItem ? { scoreItem: input.scoreItem } : {}),
       config,
       nowIso,
     });
@@ -444,6 +447,7 @@ export async function maintainWindow(input: WindowMaintainInput): Promise<Window
           checkpoint_renew_required: checkpointRenewRequired,
           compaction_mode: 'D3',
           compaction_reason: compactionReason,
+          available_b: finalBudget.available_b,
         },
         foldedL3Items: folded.foldedUpdates,
         evictedL3ItemIds: folded.evictedL3ItemIds,

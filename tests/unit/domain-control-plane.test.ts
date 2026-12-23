@@ -291,7 +291,7 @@ describe('Domain control plane core (layers, token-budget, prefix-stability, Tok
           digest: `sha256:${'1'.repeat(64)}`,
           untrusted_data: true,
           mode: 'full',
-          content: { text: 'token '.repeat(200) },
+          content: { text: 'token '.repeat(300) },
         },
         {
           item_id: 'c-b',

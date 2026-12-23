@@ -1,0 +1,31 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowState {
+    FlowNormal,
+    MicroPressure,
+    Compaction,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AimdController {
+    pub cwnd_l3: usize,
+    pub ssthresh_l3: usize,
+    pub floor_l3: usize,
+    pub stable_turns: usize,
+}
+
+impl AimdController {
+    pub fn on_turn(&mut self, used: usize, soft_ceiling: usize, min_stable: usize) -> WindowState {
+        if used > soft_ceiling {
+            self.ssthresh_l3 = (self.cwnd_l3 / 2).max(self.floor_l3);
+            self.cwnd_l3 = self.ssthresh_l3;
+            self.stable_turns = 0;
+            return WindowState::MicroPressure;
+        }
+        self.stable_turns = self.stable_turns.saturating_add(1);
+        if self.stable_turns >= min_stable {
+            let step = if self.cwnd_l3 < self.ssthresh_l3 { 256 } else { 64 };
+            self.cwnd_l3 = self.cwnd_l3.saturating_add(step).min(soft_ceiling);
+        }
+        WindowState::FlowNormal
+    }
+}

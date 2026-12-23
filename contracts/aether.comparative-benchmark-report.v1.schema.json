@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/aether.comparative-benchmark-report.v1.schema.json",
+  "title": "aether.ComparativeBenchmarkReport/v1",
+  "description": "Relatório comparativo determinístico (D3) das 4 estratégias × 12 dimensões com rotulação explícita da origem de cada métrica.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "run_timestamp",
+    "determinism",
+    "workload_fixtures",
+    "strategies",
+    "pressure_replay",
+    "comparison_summary"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aether.ComparativeBenchmarkReport/v1"
+    },
+    "run_timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "determinism": {
+      "const": "D3"
+    },
+    "workload_fixtures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "strategies": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["strategy", "dimensions"],
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "global_ceiling",
+              "aimd_enforced",
+              "proportional_budget",
+              "proportional_plus_relevance"
+            ]
+          },
+          "dimensions": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "active_tokens",
+              "layer_tokens",
+              "lacuna_and_pressure",
+              "output_reduction",
+              "restore_activity",
+              "freshness_and_revocation",
+              "internal_prefix_stability",
+              "materialized_prefix_stability",
+              "provider_cache_effectiveness",
+              "selection_quality",
+              "large_artifact_coverage",
+              "local_operational_cost"
+            ],
+            "properties": {
+              "active_tokens": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["origin", "total_tokens"],
+                "properties": {
+                  "origin": { "const": "estimated" },
+                  "total_tokens": { "type": "integer", "minimum": 0 }
+                }
+              },
+              "layer_tokens": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["origin", "L0", "L1", "L2", "L3"],
+                "properties": {
+                  "origin": { "const": "estimated" },
+                  "L0": { "type": "integer", "minimum": 0 },
+                  "L1": { "type": "integer", "minimum": 0 },
+                  "L2": { "type": "integer", "minimum": 0 },
+                  "L3": { "type": "integer", "minimum": 0 }
+                }
+              },
+              "lacuna_and_pressure": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "origin",
+                  "available_b",
+                  "lacuna_free_tokens",
+                  "pressure_ratio",
+                  "cwnd_l3_violations"
+                ],
+                "properties": {
+                  "origin": { "const": "estimated" },
+                  "available_b": { "type": "integer", "minimum": 1 },
+                  "lacuna_free_tokens": { "type": "integer", "minimum": 0 },
+                  "pressure_ratio": { "type": "number", "minimum": 0 },
+                  "cwnd_l3_violations": { "type": "integer", "minimum": 0 }
+                }
+              },
+              "output_reduction": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["origin", "snip_ratio", "rtk_ratio"],
+                "properties": {
+                  "origin": { "const": "estimated" },
+                  "snip_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+                  "rtk_ratio": { "type": "number", "minimum": 0, "maximum": 1 }
+                }
+              },
+              "restore_activity": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["origin", "restore_count", "restore_rate"],
+                "properties": {
+                  "origin": { "const": "observed" },
+                  "restore_count": { "$ref": "#/$defs/ObservableInt" },
+                  "restore_rate": { "$ref": "#/$defs/ObservableRatio" }
+                }
+              },
+              "freshness_and_revocation": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "origin",
+                  "revocation_blocked",
+                  "stale_items_reconciled",
+                  "side_effects_replayed"
+                ],
+                "properties": {
+                  "origin": { "const": "observed" },
+                  "revocation_blocked": { "type": "boolean" },
+                  "stale_items_reconciled": { "type": "integer", "minimum": 0 },
+                  "side_effects_replayed": { "const": 0 }
+                }
+              },
+              "internal_prefix_stability": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["origin", "intact"],
+                "properties": {
+                  "origin": { "const": "observed" },
+                  "intact": { "type": "boolean" }
+                }
+              },
+              "materialized_prefix_stability": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["origin", "intact", "drift_causes"],
+                "properties": {
+                  "origin": { "const": "simulated" },
+                  "intact": { "type": "boolean" },
+                  "drift_causes": {
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1 }
+                  }
+                }
+              },
+              "provider_cache_effectiveness": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["origin", "cache_read", "cache_write"],
+                "properties": {
+                  "origin": { "const": "UNKNOWN" },
+                  "cache_read": { "const": "UNKNOWN" },
+                  "cache_write": { "const": "UNKNOWN" }
+                }
+              },
+              "selection_quality": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["origin", "critical_recall", "scoring_version"],
+                "properties": {
+                  "origin": { "const": "simulated" },
+                  "critical_recall": { "type": "number", "minimum": 0, "maximum": 1 },
+                  "scoring_version": { "type": "string", "minLength": 1 }
+                }
+              },
+              "large_artifact_coverage": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "origin",
+                  "processed",
+                  "pending",
+                  "invalidated",
+                  "full_analysis_complete"
+                ],
+                "properties": {
+                  "origin": { "const": "observed" },
+                  "processed": { "type": "integer", "minimum": 0 },
+                  "pending": { "type": "integer", "minimum": 0 },
+                  "invalidated": { "type": "integer", "minimum": 0 },
+                  "full_analysis_complete": { "type": "boolean" }
+                }
+              },
+              "local_operational_cost": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "origin",
+                  "cold_start_ms",
+                  "total_latency_ms",
+                  "p95_stage_latency_ms",
+                  "rss_bytes",
+                  "heap_used_bytes",
+                  "ntfs_retry_count",
+                  "dedup_hit_rate"
+                ],
+                "properties": {
+                  "origin": { "const": "observed" },
+                  "cold_start_ms": { "$ref": "#/$defs/ObservableNumber" },
+                  "total_latency_ms": { "$ref": "#/$defs/ObservableNumber" },
+                  "p95_stage_latency_ms": { "$ref": "#/$defs/ObservableNumber" },
+                  "rss_bytes": { "$ref": "#/$defs/ObservableInt" },
+                  "heap_used_bytes": { "$ref": "#/$defs/ObservableInt" },
+                  "ntfs_retry_count": { "type": "integer", "minimum": 0 },
+                  "dedup_hit_rate": { "$ref": "#/$defs/ObservableRatio" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "pressure_replay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "turns_executed",
+        "peak_window_state",
+        "final_window_state",
+        "micro_fold_count",
+        "initial_cwnd_l3",
+        "min_cwnd_l3",
+        "final_cwnd_l3",
+        "final_ssthresh_l3",
+        "available_b_persisted",
+        "prefix_intact",
+        "transitions"
+      ],
+      "properties": {
+        "turns_executed": { "type": "integer", "minimum": 1 },
+        "peak_window_state": { "$ref": "#/$defs/WindowState" },
+        "final_window_state": { "$ref": "#/$defs/WindowState" },
+        "micro_fold_count": { "type": "integer", "minimum": 0 },
+        "initial_cwnd_l3": { "type": "integer", "minimum": 0 },
+        "min_cwnd_l3": { "type": "integer", "minimum": 0 },
+        "final_cwnd_l3": { "type": "integer", "minimum": 0 },
+        "final_ssthresh_l3": { "type": "integer", "minimum": 0 },
+        "available_b_persisted": {
+          "oneOf": [
+            { "type": "integer", "minimum": 1 },
+            { "type": "null" }
+          ]
+        },
+        "prefix_intact": { "type": "boolean" },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "turn",
+              "event",
+              "window_state",
+              "action",
+              "cwnd_l3",
+              "ssthresh_l3",
+              "used_tokens",
+              "micro_folded",
+              "cache_prefix_intact"
+            ],
+            "properties": {
+              "turn": { "type": "integer", "minimum": 1 },
+              "event": { "type": "string", "minLength": 1 },
+              "window_state": { "$ref": "#/$defs/WindowState" },
+              "action": { "type": "string", "minLength": 1 },
+              "cwnd_l3": { "type": "integer", "minimum": 0 },
+              "ssthresh_l3": { "type": "integer", "minimum": 0 },
+              "used_tokens": { "type": "integer", "minimum": 0 },
+              "micro_folded": { "type": "boolean" },
+              "cache_prefix_intact": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "comparison_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cwnd_l3_violations_baseline",
+        "cwnd_l3_violations_aimd",
+        "strategy_order"
+      ],
+      "properties": {
+        "cwnd_l3_violations_baseline": { "type": "integer", "minimum": 0 },
+        "cwnd_l3_violations_aimd": { "type": "integer", "minimum": 0 },
+        "strategy_order": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "WindowState": {
+      "type": "string",
+      "enum": ["FLOW_NORMAL", "MICRO_PRESSURE", "COMPACTION", "CRITICAL"]
+    },
+    "ObservableInt": {
+      "oneOf": [
+        { "type": "integer", "minimum": 0 },
+        { "const": "UNKNOWN" }
+      ]
+    },
+    "ObservableNumber": {
+      "oneOf": [
+        { "type": "number", "minimum": 0 },
+        { "const": "UNKNOWN" }
+      ]
+    },
+    "ObservableRatio": {
+      "oneOf": [
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "const": "UNKNOWN" }
+      ]
+    }
+  }
+}

@@ -10,12 +10,12 @@
 | :--- | :--- |
 | **Projeto** | `Aether CLI` (Ecossistema `Olimpo`) |
 | **Repositório Local** | `c:\Users\sebas\Documents\projetos\olimpo\aether` |
-| **Estratégia Ativa** | Abordagem A — **MVP F1-A autônomo em 4 rounds** (`R0 → R1 → R2 → R4`) + **Onda 2 mapeada** (`R3`, `R5`) |
+| **Estratégia Ativa** | Onda 1 (`R0 → R1 → R2 → R4`) concluída (`v0.4.0-r4`) + **trilha unificada encadeada `R4.1 → R3`** (com `R5` na sequência) |
 | **Determinismo do MVP** | **100% D3** (sem resumo semântico LLM D2 no MVP; `COMPACTION` via `checkpoint + renew` determinístico) |
 | **Fontes Canônicas (Notion)** | `Projects / Olimpo` (`v0.2`, ID `4396da43-5be4-8175-9459-cc51f8e55782`, atualizado em `2026-12-17`)<br>`Projects / Olimpo / Aether / Arquitetura — Intenção e Design de Solução` (`v0.4`, ID `4386da43-5be4-81fd-86d7-e8d585a2a03f`, atualizado em `2026-12-17`) |
-| **Documento de Origem** | [.agents/sdd/features/BRAINSTORM_AETHER_CLI.md](../.agents/sdd/features/BRAINSTORM_AETHER_CLI.md) |
-| **Status Atual** | `Onda 1 (MVP F1-A) CONCLUÍDA — R0/R1/R2/R4 SHIPPED (v0.4.0-r4 / 96.93/100 PASS)` |
-| **Próximo Passo** | `Onda 2 (opcional): decisão de abertura de R3-CTX-DATA-PLANE (AE-03)` |
+| **Documento de Origem** | [.agents/sdd/features/BRAINSTORM_AETHER_CLI.md](../.agents/sdd/features/BRAINSTORM_AETHER_CLI.md)<br>[.agents/sdd/features/BRAINSTORM_R4_1_CORE_HARDENING_AND_R3_CTX.md](../.agents/sdd/features/BRAINSTORM_R4_1_CORE_HARDENING_AND_R3_CTX.md) |
+| **Status Atual** | `Onda 1 + R4.1 SHIPPED (v0.4.1-r4.1, 98.63/100 PASS) — R3-CTX-DATA-PLANE destravado (READY_FOR_DEFINE)` |
+| **Próximo Passo** | `Iniciar Fase 1 (/define) de R3-CTX-DATA-PLANE (AE-03: web-tree-sitter WASM + ripgrep/fallback Node + frescor Git + MCP read-only opt-in + saldo BL-R2/R4/R41)` |
 | **Última Atualização** | `2026-12-23` |
 
 > [!WARNING]
@@ -36,9 +36,9 @@ flowchart LR
   R0 --> R1["R1: Control Plane L0-L3 & CAS (Onda 1)"]
   R1 --> R2["R2: TCP/AIMD & OutputFilter/Blob (Onda 1)"]
   R2 --> R4["R4: Checkpoint & Telemetria (Onda 1)"]
-  R1 -.->|"Paralelo opcional"| R3["R3: CTX Data Plane (Onda 2)"]
-  R4 --> R5["R5: Harness Adapters (Onda 2)"]
-  R3 --> R5
+  R4 --> R41["R4.1: Core Hardening & Adaptive Context (Onda 1.5)"]
+  R41 --> R3["R3: CTX Data Plane (Onda 2)"]
+  R3 --> R5["R5: Harness Adapters (Onda 2)"]
 ```
 
 ### Matriz Mestre de Rastreamento
@@ -51,7 +51,8 @@ Legenda de status: `PENDING` | `READY_FOR_DEFINE` | `READY_FOR_DESIGN` | `READY_
 | **R1** | `R1-CONTROL-PLANE-CORE` | Onda 1 (MVP) | `AE-01`, `AE-04`, `AE-06` | `R0` `PASS` | `PASS (15/15)` | `PASS` | `PASS` | `96.0 / 95.3 / 97.2 / 96.0 (PASS)` | `PASS` | `SHIPPED` | `r1-control-plane-core` / `v0.2.0-r1` (`master`) |
 | **R2** | `R2-TCP-AIMD-OUTPUT-PLANE` | Onda 1 (MVP) | `AE-02`, `AE-05` | `R1` `PASS` | `PASS (15/15)` | `PASS` | `PASS` | `97.10 / 96.94 / 97.30 / 97.08 (PASS)` | `PASS` | `SHIPPED` | `r2-tcp-aimd-output-plane` / `v0.3.0-r2` (`master`) |
 | **R4** | `R4-CONTINUITY-TELEMETRY` | Onda 1 (MVP) | `AE-07`, `AE-08` | `R2` `PASS` | `PASS (15/15)` | `PASS` | `PASS` | `97.55 / 97.02 / 96.00 / 96.93 (PASS)` | `PASS` | `SHIPPED` | `r4-continuity-telemetry` / `v0.4.0-r4` (`master`) |
-| **R3** | `R3-CTX-DATA-PLANE` | Onda 2 | `AE-03` | `R1` `PASS` | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `DEFERRED` | `-` |
+| **R4.1** | `R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT` | Onda 1.5 (Hardening) | `GAP-01..06`, Seções 8–10, `BL-R4-01/02/12/15` | `R4` `PASS` | `PASS (15/15)` | `PASS` | `PASS` | `97.53 / 99.50 / 98.00 / 98.63 (PASS)` | `PASS` | `SHIPPED` | `r4.1-core-hardening-adaptive-context` / `v0.4.1-r4.1` (`master`) |
+| **R3** | `R3-CTX-DATA-PLANE` | Onda 2 | `AE-03`, saldo `BL-R2-*` / `BL-R4-*` / `BL-R41-01` | `R4.1` `PASS` | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `READY_FOR_DEFINE` | `-` |
 | **R5** | `R5-HARNESS-ADAPTERS` | Onda 2 | Olimpo `F2` / `F4`, Seção 8 v0.4 | `R4` `PASS` (+ `R3` p/ E2E completo) | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `DEFERRED` | `-` |
 
 ---
@@ -144,23 +145,45 @@ Legenda de status: `PENDING` | `READY_FOR_DEFINE` | `READY_FOR_DESIGN` | `READY_
 
 ---
 
-### Round 3 — `R3-CTX-DATA-PLANE` (Onda 2 — Plano de Dados `CTX`)
+### Round 4.1 — `R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT` (Onda 1.5 — Hardening & Evolução `D3`)
 
 - **Objetivo e Seams:**
-  - Implementar o port `CodeProvider` e o adapter isolado `ctx_treesitter` (`ripgrep` + `Tree-sitter`/LSP opcional com timeout rígido), mantendo índices AST estritamente fora da janela ativa.
-  - Resolver handles `ctx://path#symbol` com verificação de frescor por revisão Git e fallback determinístico em caso de timeout ou parser indisponível.
-  - Expor interface MCP opcional mínima somente para leitura sob demanda (`aether ctx read` e `aether restore`); o controlador AIMD nunca depende de chamada voluntária da LLM.
-  - Módulos/pastas: `src/ports/` (`code_provider_ctx`), `src/adapters/` (`ctx_treesitter`, `mcp_readonly`).
+  - Corrigir empiricamente os achados confirmados no HEAD `032a113` (`v0.4.0-r4`): `GAP-01` (reconciliação, invalidação transacional em SQLite sob CAS, propagação de revogação e unificação de `lockKey` `BL-R4-02`), `GAP-02` (`effectiveL3Budget` respeitando `cwnd_l3`, preservação pós-fold em `micro-fold.ts`, replay real de `session-pressure-01.json` `BL-R4-01` e `available_b` `BL-R4-12`), `GAP-03` (corpus multi-domínio e calibração offline do `TokenCounter` via `js-tiktoken`/`gpt-tokenizer` em `devDependencies`, revisando `ADR-003`), `GAP-04` (3 níveis de estabilidade de KV Cache + fingerprint materializado + materializador/adapter simulado + `Capability Matrix` com fontes primárias) e `GAP-05` (`assets/benchmarks/` desacoplado de `tests/fixtures/`, `context admit` exigindo providers explícitos e gate `npm pack` + instalação limpa no CI).
+  - Implementar o núcleo adaptativo puro `D3` de `GAP-06`: orçamento proporcional (`32k–1M` sem dupla contagem), relevância determinística configurável com justificativa e desempate, política de artefatos extensos (`FULL`/`SELECTIVE`/`SEQUENTIAL`/`BLOCKED`), chunking estrutural leve puro com proveniência/cobertura e manutenção adaptativa integrada a pressão + AIMD.
+  - Consolidar avaliação crítica das referências científicas/implementações (Seção 9) e benchmark comparativo multidimensional (Seção 10), já publicando e congelando os contratos e ports que o `R3` consumirá.
 - **Comandos CLI & Contratos:**
-  - Comandos: `aether ctx read <uri> --json` (+ endpoint MCP read-only opcional).
+  - Preserva os `9` schemas `v1` em `contracts/` 100% intactos; adiciona contratos versionados aditivos: `aether.ChunkDescriptor/v1`, `aether.ArtifactAdmissionPlan/v1`, `aether.MaterializedContext/v1` e port `CodeProvider`.
+  - Comandos públicos existentes validados em instalação limpa (`npm pack`), com `benchmark run` usando `assets/benchmarks/` e `context admit` exigindo providers explícitos (`--providers-dir` / `--candidates`, preservando `--fixtures-dir` como alias de compatibilidade/dev).
 - **Definition of Ready (DoR):**
-  - Round 1 `PASS` e decisão explícita de abertura da Onda 2.
-  - Versões e compatibilidade nativa Windows 11 de `ripgrep`/`Tree-sitter` validadas via Context7 MCP.
+  - `R4-CONTINUITY-TELEMETRY` `SHIPPED` (`v0.4.0-r4`).
+  - `BRAINSTORM_R4_1_CORE_HARDENING_AND_R3_CTX.md` aprovado (✅).
 - **Definition of Done (DoD) & Provas Obrigatórias:**
-  - Benchmark de latência e frescor por revisão Git em repositório fixture.
+  - Testes de regressão comprovando `GAP-01` (reconciliação v1→v2, digest modificado, revogação invalidando estado persistido, consistência transacional CAS), `GAP-02` (`effectiveL3Budget` limitado por `cwnd_l3`, preservação pós-fold e replay de `session-pressure-01.json`) e `GAP-04` (3 níveis de estabilidade + fixtures de drift + adapter simulado).
+  - Relatório experimental de calibração do `TokenCounter` (`GAP-03`: erro médio, MAE, percentual, P95, P99, pior sub/superestimação, latência, cold start) e `ADR-003` revisado.
+  - Gate de `npm pack` + instalação isolada executando todos os comandos públicos sem acesso ao repositório (`GAP-05`) no CI (Linux e Windows).
+  - Benchmark comparativo (limite global vs. AIMD efetivo vs. proporcional vs. proporcional + relevância) com `cache_read`/`cache_write` mantidos como `"UNKNOWN"`.
+  - `ADR-007` e `ADR-008` registrados em `design/`, `npm run verify` `[direct/pass]` e `/validate >= 90` (`PASS`).
+
+---
+
+### Round 3 — `R3-CTX-DATA-PLANE` (Onda 2 — Plano de Dados `CTX`, encadeado após `R4.1`)
+
+- **Objetivo e Seams:**
+  - Implementar o adapter isolado `ctx_treesitter` atrás do port `CodeProvider` congelado na `R4.1`: **`web-tree-sitter` (WASM *lazy-loaded*, zero `node-gyp` no Windows 11)** cobrindo inicialmente **TS/JS, Python, SQL e Rust** (+ chunker estrutural puro para Markdown/JSON/YAML/logs), com timeout rígido e fallback determinístico.
+  - Busca lexical via **`ripgrep` (`rg` no `PATH`)** com timeout rígido, *path containment* e fallback determinístico em Node puro quando `rg` não estiver disponível.
+  - Resolver handles `ctx://path#symbol` com verificação de frescor por revisão Git integrada a `src/domain/reconciliation.ts`, mantendo índices AST estritamente fora da janela ativa `L0–L3`.
+  - Expor interface **MCP read-only *opt-in* sobre `stdio`** (sem daemon residente; controlador AIMD nunca depende de chamada voluntária da LLM) e fechar o saldo residual de `BL-R2-06, 11..15` e `BL-R4-03..11, 13..15`.
+  - Módulos/pastas: `src/adapters/` (`ctx_treesitter`, `mcp_readonly`), `src/cli/commands/ctx.ts`, reaproveitando `src/ports/code-provider.ts` e `src/domain/reconciliation.ts` da `R4.1`.
+- **Comandos CLI & Contratos:**
+  - Comandos: `aether ctx read <uri> --json` (+ endpoint MCP read-only *opt-in* via `stdio`).
+- **Definition of Ready (DoR):**
+  - `R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT` `PASS` e `SHIPPED` (contratos `CodeProvider` e `ChunkDescriptor/v1` congelados).
+  - Versões de `web-tree-sitter` e gramáticas WASM validadas via Context7 MCP no `/design` do `R3`.
+- **Definition of Done (DoD) & Provas Obrigatórias:**
+  - Benchmark de latência e frescor por revisão Git em repositório fixture multi-linguagem (`TS/JS`, `Python`, `SQL`, `Rust`, `Markdown`, `JSON`, `YAML`, logs).
   - Prova de que índices/AST não entram na janela `L0–L3` (apenas o recorte exato solicitado entra como item limitado).
-  - Teste negativo de timeout e referência `ctx://` quebrada ou obsoleta.
-  - `/validate` `>= 90` (`PASS`).
+  - Testes negativos de timeout, ausência de `rg`/gramática WASM (acionando fallback determinístico) e referência `ctx://` quebrada ou obsoleta.
+  - `ADR-009` registrado em `design/`, `npm run verify` + gate `npm pack` `[direct/pass]` e `/validate >= 90` (`PASS`).
 
 ---
 
@@ -219,10 +242,13 @@ Ao concluir qualquer fase ou round:
 | :--- | :--- | :--- | :--- | :--- |
 | **ADR-001** | Envelope comum `R05` local e tabela de exit codes | `R0` | Estrutura JSON Schema 2020-12 de identidade/escopo/referência/versão/erro vs. decisão de domínio e códigos `0/2/3/4/5/6` ([ADR-001-r05-envelope-and-exit-codes.md](ADR-001-r05-envelope-and-exit-codes.md)) | `ACCEPTED` |
 | **ADR-002** | Driver SQLite WAL + FTS5 em Windows 11 + Node LTS | `R0` / `R1` | `node:sqlite` (`DatabaseSync`) escolhido: SQLite `3.53.3`, FTS5 ativo, zero `ExperimentalWarning` em Node `v24.19.0` ([ADR-002-sqlite-driver-windows-node-lts.md](ADR-002-sqlite-driver-windows-node-lts.md)) | `ACCEPTED` |
-| **ADR-003** | `TokenCounter` determinístico por perfil de modelo | `R1` | `CalibratedLexicalTokenCounter` D3 atrás de `TokenCounter` (validado via Context7 MCP vs `gpt-tokenizer`/`js-tiktoken`, zero deps nativas/rede, `< 1ms`) ([ADR-003-deterministic-token-counter.md](ADR-003-deterministic-token-counter.md)) | `ACCEPTED` |
+| **ADR-003** | `TokenCounter` determinístico por perfil de modelo | `R1` (calibrado `R4.1`) | `CalibratedLexicalTokenCounter` (`calibrated-lexical-v2` single-pass UTF-16) calibrado offline em 18 domínios × 9 métricas vs `js-tiktoken`/`gpt-tokenizer` (`devDependencies`, `0/36` subestimações `> 15%`, `0.65 ms` em `100 KB`, zero BPE em `dist/`) ([ADR-003-deterministic-token-counter.md](ADR-003-deterministic-token-counter.md)) | `ACCEPTED (Calibrated R4.1)` |
 | **ADR-004** | `OutputFilter` (`Snip` XOR `RTK`) e escrita atômica NTFS/POSIX | `R2` | Port único `OutputFilter` (`Snip` XOR `RTK`), Blob Store SHA-256 same-volume `temp + fsync + rename` (retry bounded `EPERM`/`EBUSY`) e `artifacts` `STRICT` + FTS5 ([ADR-004-output-filter-and-atomic-blob-store.md](ADR-004-output-filter-and-atomic-blob-store.md)) | `ACCEPTED` |
 | **ADR-005** | `COMPACTION` D3 puro no MVP vs. extensão D2 futura | `R2` / `R4` | `COMPACTION` 100% `D3` puro (`checkpoint + renew`) no MVP F1-A + seam `CompactionStrategy` sem acoplamento LLM ([ADR-005-d3-compaction-seam.md](ADR-005-d3-compaction-seam.md)) | `ACCEPTED` |
 | **ADR-006** | Seleção do 1º host piloto e estratégia de hooks | `R5` | Avaliar GitHub Copilot, Antigravity, Codex e Claude pela capacidade real comprovada de hooks/imposição e reversibilidade (`OpenCode` fora do escopo inicial) | `PLANNED` |
+| **ADR-007** | Reconciliação, Invalidação Transacional e Estabilidade Materializada | `R4.1` | Formalizar máquina de estados de frescor (`reconciliation.ts`), mutação atômica SQLite CAS, `available_b` (`PRAGMA table_info` `STRICT`-safe) e separação dos 3 níveis de estabilidade de KV Cache (`MaterializedContext/v1`) ([ADR-007-reconciliation-invalidation-and-materialized-stability.md](ADR-007-reconciliation-invalidation-and-materialized-stability.md)) | `ACCEPTED` |
+| **ADR-008** | Orçamento Proporcional, Relevância Determinística e Política de Artefatos Extensos | `R4.1` | Formalizar `pressureRatio`/`layerRatio` (`32k–1M`, zero dupla contagem), scoring `relevance-d3-v1` pré-filtrado por segurança/`L0`, estratégias `FULL`/`SELECTIVE`/`SEQUENTIAL`/`BLOCKED`, `ChunkDescriptor/v1` e `CodeProvider` congelado ([ADR-008-proportional-budget-relevance-and-large-artifacts.md](ADR-008-proportional-budget-relevance-and-large-artifacts.md)) | `ACCEPTED` |
+| **ADR-009** | Plano de Dados `CTX` Zero-`node-gyp` (`web-tree-sitter` WASM + `rg`/Node fallback + MCP read-only) | `R3` | Definir *lazy loading* WASM (`TS/JS`, `Python`, `SQL`, `Rust`), timeout rígido, fallback Node puro para `rg`, frescor Git e MCP read-only *opt-in* via `stdio` | `PLANNED` |
 
 ---
 
@@ -272,3 +298,7 @@ Ao concluir qualquer fase ou round:
 | `2026-12-23` | `R4_VALIDATE_CONDITIONAL` | `council-crew` | Auditoria independente 4-crew (Pass 1): `SpecCrew` `96.25` (`0/0/0/5`, `14/14` `AT-401..414`, `6/6` `BL-R2-*`), `CodeCrew` `95.20` (`Code 94.0`, `Arch 96.7`, rubrica 4-dim `95.5`, **`0/0/2/5`**), `DeliveryCrew` `94.60` (`Sec 95.0`, `Ops 94.0`, `0/0/0/7`, `RUNBOOK_R4` presente), Composite **`95.37/100`** (5-dim; 3-crew **`95.47`** / **`95.58`**). `npm run verify:r4; npm run verify` `[direct/pass]` (`22/22` suítes, `86/86` testes, `doctor --strict-compile OK`, smokes `142ms–341ms`, `benchmark run 502ms revocation_blocked=true`, `stderr === ''`). Deduplicação: `19` raw → **`15`** (`0/0/2/13`). Gate V9 `PASS`. Veredito **`CONDITIONAL`** (sem waivers: **`GAP-01`** / `CODE-M01` e **`GAP-02`** / `CODE-M02` bloqueiam gate local `0 MEDIUM`); gerados `VALIDATION_REPORT_R4_CONTINUITY_TELEMETRY.md` e `ROADMAP_R4_CONTINUITY_TELEMETRY.md` (`P4-1..P4-4` + `BL-R4-01..12`). |
 | `2026-12-23` | `R4_VALIDATE_PASS` | `council-crew` | Delta `/validate` (Pass 2) unânime pós-remediação `P4-1..P4-4` (`GAP-01..GAP-04` fechados): `SpecCrew` **`97.55`** (`+1.30`, `0/0/0/3`, `2 INFO`), `CodeCrew` **`97.02`** (`Code 96.0`, `Arch 98.3`, rubrica 4-dim `97.5`, `0/0/0/2` ativos), `DeliveryCrew` **`96.00`** (`Sec 96.0`, `Ops 96.0`, `0/0/0/6`, `RUNBOOK_R4` presente), Composite **`96.93/100`** (5-dim, `+1.56`; 3-crew **`96.98`** / **`97.15`**). `npm run verify` `[direct/pass]` (`22/22` suítes, `89/89` testes, `doctor --strict-compile OK`, smokes `148ms–341ms`, `benchmark run 503ms revocation_blocked=true`, `stderr === ''`). Veredito **`PASS`** incondicional (`0 CRITICAL / 0 HIGH / 0 MEDIUM`); atualizado `VALIDATION_REPORT_R4_CONTINUITY_TELEMETRY.md` (v2) com backlog `BL-R4-01..15` (`R3`/`R5`). `R4` avançou para `READY_FOR_SHIP` (`v0.4.0-r4`). |
 | `2026-12-23` | `R4_SHIPPED` | `ship-agent` | **Fechamento formal da Onda 1 (MVP F1-A, `100% D3`)!** Versão elevada para `0.4.0` (`package.json`, `package-lock.json`, `manifest.yaml`, `tests/unit/cli.test.ts`), atualizados `README.md` (`0.4.0-r4`, `89/89`, `22/22 suítes`, **MVP F1-A concluído**, Onda 2 `R3`/`R5` mapeada), `CHANGELOG.md` (`[0.4.0-r4]`) e `RUNBOOK_R4` (`v0.4.0-r4`). Arquivados os 6 artefatos do Round 4 + `SHIPPED_2026-12-23.md` (com backlog `BL-R4-01..15`) em `.agents/sdd/archive/R4-CONTINUITY-TELEMETRY/`, limpos `features/` (mantido `BRAINSTORM_AETHER_CLI.md`) e `reports/` (removidos `CREW_*_R4.md`), realizados commit convencional e tags anotadas locais `r4-continuity-telemetry` e `v0.4.0-r4` na branch `master` (sem push). `R4` marcado `SHIPPED`; `R3` e `R5` permanecem `DEFERRED` (Onda 2). |
+| `2026-12-23` | `R4_1_R3_BRAINSTORM_COMPLETE` | `brainstorm-agent + usuário` | Fase 0 (`/brainstorm`) concluída sobre o HEAD `032a113` (`v0.4.0-r4`) com auditoria empírica confirmando `GAP-01..06` e Seção 8 (+ causa-raiz extra em `micro-fold.ts` descartando `cwnd_l3`/`ssthresh_l3` pós-fold; `dist/` e `node_modules/` confirmados ignorados no Git). Aprovada **Abordagem A** — trilha hexagonal unificada em 2 entregas encadeadas **`R4.1` → `R3`**: `9` schemas `v1` preservados intactos + contratos aditivos; `assets/benchmarks/` separado de `tests/fixtures/` + gate `npm pack`; calibração offline `TokenCounter` via `js-tiktoken`/`gpt-tokenizer` em `devDependencies`; no `R3`, `web-tree-sitter` WASM *lazy-loaded* zero-`node-gyp` (`TS/JS`, `Python`, `SQL`, `Rust`), `rg` com fallback Node puro, frescor Git integrado a `reconciliation.ts` e MCP read-only *opt-in* via `stdio`. Criado `.agents/sdd/features/BRAINSTORM_R4_1_CORE_HARDENING_AND_R3_CTX.md`, planejados `ADR-007..009`, `R4.1` marcado `READY_FOR_DEFINE` e `R3` marcado `QUEUED` (encadeado após `R4.1`). |
+| `2026-12-23` | `R4_1_DEFINE_COMPLETE` | `define-agent` | Criado `.agents/sdd/features/DEFINE_R4_1_CORE_HARDENING_ADAPTIVE_CONTEXT.md` (Clarity Score `15/15`, `26` testes de aceite `AT-4101..AT-4126`, `GAP-01..06` com todos os 7 estados de `reconciliation.ts`, `effectiveL3Budget` + correção pós-fold `micro-fold.ts`, corpus de calibração `18` domínios × `9` métricas offline `devDependencies`, 3 níveis de estabilidade KV Cache + `aether.MaterializedContext/v1` + 9 cenários de drift + `Capability Matrix` oficial com fontes primárias, `assets/benchmarks/` + `npm pack` gate para `11/11` comandos públicos, núcleo adaptativo `GAP-06` + `aether.ChunkDescriptor/v1` + `aether.ArtifactAdmissionPlan/v1` + port `CodeProvider` congelado para `R3`, avaliação científica Seção 9 com licenças explícitas, benchmark comparativo `4` estratégias × `12` dimensões Seção 10 e triagem `21/21` de backlog: `BL-R4-01, 02, 12, 15` entram na `R4.1`, `17` deferidos para `R3`/`R5`). `R4.1` avançou para `READY_FOR_DESIGN`. |
+| `2026-12-23` | `R4_1_DESIGN_COMPLETE` | `design-agent` | Criados `.agents/sdd/features/DESIGN_R4_1_CORE_HARDENING_ADAPTIVE_CONTEXT.md` (`46` entradas em `4` chunks independentes, arquitetura hexagonal estrita, migração idempotente `PRAGMA table_info` validada em probe Node `v24.19.0`/SQLite `3.53.3` `STRICT`, `4` contratos aditivos Draft `2020-12` preservando os `9` R0 `v1` intactos, `CodeProvider` congelado para `R3`, matriz `AT-4101..AT-4126` completa e Context7 MCP validado p/ `js-tiktoken`/`gpt-tokenizer`/`Ajv2020`/SQLite), `design/ADR-007-reconciliation-invalidation-and-materialized-stability.md` (`ACCEPTED`), `design/ADR-008-proportional-budget-relevance-and-large-artifacts.md` (`ACCEPTED`), `design/CAPABILITY_MATRIX_HOSTS.md` (Seção 8 — `11` capacidades × `5` hosts com fontes primárias oficiais) e `design/SCIENTIFIC_REFERENCES_ASSESSMENT.md` (Seção 9 — `5` papers + `7` docs + `4` impls com licenças verificadas, incluindo `microsoft/acon` `MIT`). Atualizado `design/ADR-003-deterministic-token-counter.md` com protocolo experimental pendente do Chunk 2 (zero números inventados). `R4.1` avançou para `READY_FOR_BUILD`. |
+| `2026-12-23` | `R4_1_SHIPPED` | `ship-agent` | **Onda 1.5 (`R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT`) SHIPPED (`v0.4.1-r4.1`)!** Implementados `4/4` chunks (`46/46` tarefas) + remediação cirúrgica `P41-1..P41-7` fechando `GAP-01..06`, Seções 8–10 e `BL-R4-01/02/12/15`; Pass 2 `/validate` aprovado incondicionalmente com **`97.53 / 99.50 / 98.00 / 98.63 (PASS)`** (`98.34/100` 3-crew, `0` Critical/High/Medium, zero waivers). Versão elevada para `0.4.1` (`package.json`, `package-lock.json`, `manifest.yaml`, `tests/unit/cli.test.ts`), `README.md` e `CHANGELOG.md` (`[0.4.1-r4.1]`) sincronizados, `0/9` schemas congelados R0 alterados (`+4` aditivos = `13`), `npm run verify` (`30/30` suítes, `123/123` testes) e `npm run verify:pack` (`11/11` grupos CLI, `10/10` assets, `0` `tests/fixtures/`, `0` BPE em `dist/`) aprovados. Arquivados todos os artefatos + `SHIPPED_2026-12-23.md` + `CONSOLIDATED_REPORT_R4_1.md` em `.agents/sdd/archive/R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT/`, limpos working files de `features/` (preservados ambos `BRAINSTORM_*.md`) e `reports/`, commit convencional e tags anotadas locais `r4.1-core-hardening-adaptive-context` e `v0.4.1-r4.1` em `master` (sem push). **`R3-CTX-DATA-PLANE` destravado (`READY_FOR_DEFINE`)!** |

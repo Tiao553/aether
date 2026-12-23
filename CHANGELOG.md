@@ -6,6 +6,16 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- Suite de documentação em `docs/` (`index.md`, `overview.md`, `usage.md`, `architecture.md`, `flows.md`, `contracts-and-security.md`) e catálogo de assets em `docs/assets/ASSETS.md`.
+- 4 diagramas arquiteturais gerados com **Nano Banana** em `docs/assets/` (`aether-hero.jpg`, `aether-layers-budget.jpg`, `aether-architecture-hexagonal.jpg`, `aether-admit-flow.jpg`), todos otimizados abaixo de `500 KB`.
+- Configuração `mkdocs.yml` (Material + Mermaid) e workflows do GitHub Actions em `.github/workflows/ci.yml` (Linux/Windows Node 24) e `.github/workflows/docs.yml` (GitHub Pages).
+
+### Changed
+
+- `README.md` reformulado como página principal pública com hero banner, badges de CI/Docs/versão/testes, diagramas embutidos, índice de documentação e correção do exemplo de `stdin` em `aether context admit` (argumento posicional `-` no lugar de `--stdin`).
+
 ## [0.2.0-r1] - 2026-12-22
 
 ### Added

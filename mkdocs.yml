@@ -1,0 +1,58 @@
+site_name: Aether CLI
+site_description: CLI determinística (D3) de Context Engineering do ecossistema Olimpo — camadas L0–L3, estabilidade de prefixo KV Cache e SQLite WAL + CAS.
+site_url: https://tiao553.github.io/aether/
+repo_url: https://github.com/Tiao553/aether
+repo_name: Tiao553/aether
+edit_uri: edit/master/docs/
+
+theme:
+  name: material
+  language: pt-BR
+  palette:
+    - scheme: slate
+      primary: cyan
+      accent: amber
+      toggle:
+        icon: material/brightness-7
+        name: Alternar para tema claro
+    - scheme: default
+      primary: cyan
+      accent: amber
+      toggle:
+        icon: material/brightness-4
+        name: Alternar para tema escuro
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+
+plugins:
+  - search
+  - mermaid2
+
+markdown_extensions:
+  - admonition
+  - tables
+  - fenced_code
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Início: index.md
+  - Visão Geral: overview.md
+  - Guia de Uso: usage.md
+  - Arquitetura: architecture.md
+  - Fluxos e Concorrência: flows.md
+  - Contratos e Segurança: contracts-and-security.md
+  - Assets Visuais: assets/ASSETS.md

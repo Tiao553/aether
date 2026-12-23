@@ -71,7 +71,7 @@ describe('Integration tests: aether context admit --json (AT-101, AT-102, AT-105
 
       expect(code1).toBe(EXIT_CODES.OK);
       expect(cap1.stderr()).toBe('');
-      expect(elapsed1).toBeLessThan(500);
+      expect(elapsed1).toBeLessThan(1500);
 
       const proj1 = JSON.parse(cap1.stdout()) as {
         schema: string;

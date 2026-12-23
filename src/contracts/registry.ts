@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { EXIT_CODES, ProcessError } from './exit-codes.js';
@@ -102,11 +102,38 @@ function validateManifestShape(value: unknown): AetherManifest {
   return value as unknown as AetherManifest;
 }
 
+const WINDOWS_DRIVE_RE = /^[A-Za-z]:[\\/]/;
+const WINDOWS_UNC_RE = /^\\\\/;
+
 export function assertPathWithinRoot(
   rootDir: string,
   targetRelPath: string,
   label: string,
 ): string {
+  if (WINDOWS_UNC_RE.test(targetRelPath)) {
+    throw new ProcessError(
+      EXIT_CODES.OPERATIONAL_FAILURE,
+      'OPERATIONAL_FAILURE',
+      `Caminho de ${label} fora do diretório raiz permitido: ${targetRelPath}`,
+    );
+  }
+  if (WINDOWS_DRIVE_RE.test(targetRelPath)) {
+    const winRoot = win32.resolve(rootDir);
+    const winFull = win32.resolve(winRoot, targetRelPath);
+    const winRel = win32.relative(winRoot, winFull);
+    if (
+      !WINDOWS_DRIVE_RE.test(rootDir) ||
+      win32.isAbsolute(winRel) ||
+      winRel.startsWith('..') ||
+      win32.resolve(winRoot, winRel) !== winFull
+    ) {
+      throw new ProcessError(
+        EXIT_CODES.OPERATIONAL_FAILURE,
+        'OPERATIONAL_FAILURE',
+        `Caminho de ${label} fora do diretório raiz permitido: ${targetRelPath}`,
+      );
+    }
+  }
   const resolvedRoot = resolve(rootDir);
   const fullPath = resolve(resolvedRoot, targetRelPath);
   const rel = relative(resolvedRoot, fullPath);

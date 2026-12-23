@@ -17,7 +17,7 @@ import { CalibratedLexicalTokenCounter } from '../../src/adapters/token-counter/
 import { admitContext } from '../../src/application/admit.js';
 import { SessionMutex } from '../../src/application/session-mutex.js';
 import { runCli } from '../../src/cli/index.js';
-import { DomainDecisionError, EXIT_CODES, ProcessError } from '../../src/contracts/exit-codes.js';
+import { DomainDecisionError, EXIT_CODES, ProcessError, formatProcessError } from '../../src/contracts/exit-codes.js';
 import { loadSchemaRegistry, resolvePackageRoot } from '../../src/contracts/registry.js';
 import { ContractValidator } from '../../src/contracts/validator.js';
 import { computePrefixDigest } from '../../src/domain/prefix-stability.js';
@@ -466,19 +466,25 @@ describe('Integration tests: aether context admit --json (AT-101, AT-102, AT-105
         close: () => {},
       };
       const req = JSON.parse(readFileSync(join(R1_FIXTURES, 'request-valid.json'), 'utf8')) as unknown;
-      await expect(
-        admitContext({
+      let ioError: ProcessError | undefined;
+      try {
+        await admitContext({
           request: req,
           validator,
           store: failingStore,
           providers: [new FixtureThemisProvider({ fixturesDir: VALID_FIXTURES, validator })],
           tokenCounter: new CalibratedLexicalTokenCounter(),
           mutex: new SessionMutex(),
-        }),
-      ).rejects.toMatchObject({
-        name: ProcessError.name,
-        exitCode: EXIT_CODES.OPERATIONAL_FAILURE,
-      });
+        });
+      } catch (err: unknown) {
+        ioError = err as ProcessError;
+      }
+      expect(ioError).toBeInstanceOf(ProcessError);
+      expect(ioError?.exitCode).toBe(EXIT_CODES.OPERATIONAL_FAILURE);
+      // BL-R1-08: redaction explícita em stderr/formatProcessError para falha SQLITE_IOERR
+      const formattedIoError = formatProcessError(ioError as ProcessError);
+      expect(String(formattedIoError['message'])).not.toContain('tok-leak-abc');
+      expect(String(formattedIoError['message'])).toContain('Bearer [REDACTED]');
 
       // Sanity: DomainDecisionError continues distinct from ProcessError
       expect(DomainDecisionError.name).toBe('DomainDecisionError');
@@ -502,14 +508,30 @@ describe('Integration tests: aether context admit --json (AT-101, AT-102, AT-105
       expect(codeBadCand).toBe(EXIT_CODES.INVALID_SCHEMA_OR_ARGS);
       expect(existsSync(dbPath)).toBe(false);
 
-      // GAP-08: loadJsonFiles rejeita arquivo acima de maxFileBytes
+      // GAP-08 & BL-R1-09: loadJsonFiles rejeita arquivo acima de maxFileBytes, maxFiles e maxTotalBytes
       const bigFixtureDir = join(tempDir, 'big-fixtures');
       const fs = await import('node:fs');
       fs.mkdirSync(bigFixtureDir, { recursive: true });
       writeFileSync(join(bigFixtureDir, 'big.json'), JSON.stringify({ pad: 'x'.repeat(200) }), 'utf8');
       expect(() => loadJsonFiles(bigFixtureDir, 50)).toThrow(ProcessError);
+      writeFileSync(join(bigFixtureDir, 'second.json'), JSON.stringify({ pad: 'y'.repeat(100) }), 'utf8');
+      expect(() => loadJsonFiles(bigFixtureDir, 1000, { maxFiles: 1 })).toThrow(ProcessError);
+      expect(() => loadJsonFiles(bigFixtureDir, 1000, { maxTotalBytes: 250 })).toThrow(ProcessError);
 
-      // GAP-10: FixtureCandidatesProvider ignora untrusted_data: false e mantém untrusted_data: true
+      // BL-R1-10: loadJsonFiles rejeita diretório junction/symlink
+      const linkDir = join(tempDir, 'junction-fixtures');
+      let linkCreated = false;
+      try {
+        fs.symlinkSync(bigFixtureDir, linkDir, process.platform === 'win32' ? 'junction' : 'dir');
+        linkCreated = true;
+      } catch {
+        linkCreated = false;
+      }
+      if (linkCreated) {
+        expect(() => loadJsonFiles(linkDir)).toThrow(ProcessError);
+      }
+
+      // GAP-10 & BL-R1-04: FixtureCandidatesProvider força untrusted_data: true e espelha em content
       const untrustedCandPath = join(tempDir, 'sneaky-cand.json');
       writeFileSync(
         untrustedCandPath,
@@ -530,6 +552,9 @@ describe('Integration tests: aether context admit --json (AT-101, AT-102, AT-105
         required_refs: [],
       });
       expect(sneakyResult.artifacts[0]?.untrusted_data).toBe(true);
+      expect(
+        (sneakyResult.artifacts[0]?.content as Record<string, unknown>)['untrusted_data'],
+      ).toBe(true);
 
       // GAP-09: stdin ("-") happy path e payload acima de 10 MiB
       const stdinDb = join(tempDir, 'stdin.db');

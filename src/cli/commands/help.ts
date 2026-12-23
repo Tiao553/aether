@@ -15,6 +15,13 @@ export type HelpTopic =
   | 'contracts list'
   | 'context'
   | 'context admit'
+  | 'output'
+  | 'output offload'
+  | 'output filter'
+  | 'output restore'
+  | 'window'
+  | 'window inspect'
+  | 'window maintain'
   | 'version'
   | 'help';
 
@@ -101,6 +108,14 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       {
         usage: 'context admit <request-file|->',
         description: 'Admite contexto L0–L3 em SQLite WAL com CAS e emite ContextProjection/v1',
+      },
+      {
+        usage: 'output <offload|filter|restore>',
+        description: 'Gerencia Blob Store SHA-256, filtro Snip XOR RTK e busca/restore FTS5',
+      },
+      {
+        usage: 'window <inspect|maintain>',
+        description: 'Inspeciona e mantém a janela TCP/AIMD + Lacuna com histerese (D3)',
       },
       {
         usage: 'version',
@@ -225,6 +240,137 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       'aether context admit request.json --db .aether/aether.db --candidates candidates.json --json',
     ],
   },
+  output: {
+    summary: 'Opera o plano de outputs imutável (Blob Store SHA-256, OutputFilter Snip XOR RTK e FTS5).',
+    usage: 'aether output <subcomando> [opções]',
+    commands: [
+      { usage: 'offload <file|->', description: 'Armazena output bruto no Blob Store SHA-256 e indexa em FTS5' },
+      { usage: 'filter <file|-|artifact_uri>', description: 'Aplica Snip XOR RTK preservando evidências e linhagem D3_TCP_MICRO_FOLD' },
+      { usage: 'restore [artifact_uri] [--query <termo>]', description: 'Restaura payload byte-a-byte verificado ou busca via FTS5 no escopo' },
+    ],
+    options: [
+      { flags: '--json', description: 'Emite saída estruturada em JSON puro em stdout' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do grupo output' },
+    ],
+    examples: [
+      'aether output offload tests/fixtures/outputs/pytest-fail.log --workspace ws-01 --project proj-a --json',
+      'aether output filter tests/fixtures/outputs/tsc-fail.log --engine snip --json',
+      'aether output restore --query PermissionError --workspace ws-01 --project proj-a --json',
+    ],
+  },
+  'output offload': {
+    summary: 'Armazena output bruto no Blob Store atômico SHA-256 e indexa metadados em SQLite FTS5.',
+    usage: 'aether output offload <file|-> [opções]',
+    options: [
+      { flags: '--workspace <id>', description: 'Identificador de workspace (default: default)' },
+      { flags: '--project <id>', description: 'Identificador de projeto (default: default)' },
+      { flags: '--role <role>', description: 'Papel do agente (default: builder)' },
+      { flags: '--session <id>', description: 'Identificador da sessão (default: sess-default)' },
+      { flags: '--cwd <path>', description: 'Sobrescreve cwd extraído do log' },
+      { flags: '--command <cmd>', description: 'Sobrescreve comando extraído do log' },
+      { flags: '--exit-code <int>', description: 'Sobrescreve exit_code extraído do log' },
+      { flags: '--db <path>', description: 'Caminho do banco SQLite WAL (default: .aether/aether.db)' },
+      { flags: '--blob-dir <path>', description: 'Diretório raiz do Blob Store (default: .aether/blobs)' },
+      { flags: '--json', description: 'Emite aether.OutputOffloadResult/v1 em JSON puro' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando output offload' },
+    ],
+    examples: [
+      'aether output offload log.txt --workspace ws-01 --project proj-a --session sess-1 --json',
+    ],
+  },
+  'output filter': {
+    summary: 'Filtra output extenso usando exclusivamente Snip XOR RTK preservando evidências críticas.',
+    usage: 'aether output filter <file|-|artifact_uri> [opções]',
+    options: [
+      { flags: '--engine <snip|rtk>', description: 'Engine determinístico (mutuamente exclusivo: snip XOR rtk)' },
+      { flags: '--snip', description: 'Ativa engine Snip (proibido combinar com --rtk)' },
+      { flags: '--rtk', description: 'Ativa engine RTK (proibido combinar com --snip)' },
+      { flags: '--workspace <id>', description: 'Identificador de workspace' },
+      { flags: '--project <id>', description: 'Identificador de projeto' },
+      { flags: '--session <id>', description: 'Identificador da sessão' },
+      { flags: '--db <path>', description: 'Caminho do banco SQLite WAL' },
+      { flags: '--blob-dir <path>', description: 'Diretório raiz do Blob Store' },
+      { flags: '--json', description: 'Emite aether.OutputFilterResult/v1 em JSON puro' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando output filter' },
+    ],
+    examples: [
+      'aether output filter tests/fixtures/outputs/pytest-fail.log --snip --json',
+      'aether output filter tests/fixtures/outputs/git-diff.log --rtk --json',
+    ],
+  },
+  'output restore': {
+    summary: 'Restaura payload original byte-a-byte (SHA-256) ou executa busca lexical FTS5 no escopo.',
+    usage: 'aether output restore [artifact_uri] [--query <termo>] [opções]',
+    options: [
+      { flags: '--query <termo>', description: 'Consulta lexical FTS5 restrita ao escopo (exclusiva com artifact_uri)' },
+      { flags: '--limit <n>', description: 'Limite máximo de matches FTS5 (1..200, default: 50)' },
+      { flags: '--workspace <id>', description: 'Identificador de workspace' },
+      { flags: '--project <id>', description: 'Identificador de projeto' },
+      { flags: '--session <id>', description: 'Filtra busca FTS5 por session_id' },
+      { flags: '--db <path>', description: 'Caminho do banco SQLite WAL' },
+      { flags: '--blob-dir <path>', description: 'Diretório raiz do Blob Store' },
+      { flags: '--json', description: 'Emite aether.OutputRestoreResult/v1 em JSON puro' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando output restore' },
+    ],
+    examples: [
+      'aether output restore artifact://sha256/<64-hex> --workspace ws-01 --project proj-a --json',
+      'aether output restore --query TS2322 --workspace ws-01 --project proj-a --json',
+    ],
+  },
+  window: {
+    summary: 'Controla dinamicamente a janela TCP/AIMD + Lacuna com histerese (100% D3).',
+    usage: 'aether window <subcomando> [opções]',
+    commands: [
+      { usage: 'inspect', description: 'Inspeciona métricas de orçamento, Lacuna e estado da janela' },
+      { usage: 'maintain', description: 'Aplica step AIMD/micro_fold em L3 com CAS e sinalização COMPACTION D3' },
+    ],
+    options: [
+      { flags: '--json', description: 'Emite saída estruturada em JSON puro em stdout' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do grupo window' },
+    ],
+    examples: [
+      'aether window inspect --session sess-r1-01 --workspace ws-01 --project proj-a --json',
+      'aether window maintain --session sess-r1-01 --expected-revision 1 --workspace ws-01 --project proj-a --json',
+    ],
+  },
+  'window inspect': {
+    summary: 'Inspeciona o estado atual da janela TCP/AIMD, limiares de Lacuna e razão L0+L1.',
+    usage: 'aether window inspect --session <id> [opções]',
+    options: [
+      { flags: '--session <id>', description: 'Identificador da sessão (obrigatório)' },
+      { flags: '--workspace <id>', description: 'Identificador de workspace' },
+      { flags: '--project <id>', description: 'Identificador de projeto' },
+      { flags: '--profile <file>', description: 'Arquivo JSON com ModelProfile' },
+      { flags: '--input-limit <int>', description: 'Limite de entrada do modelo (default: 200000)' },
+      { flags: '--output-reserve <int>', description: 'Reserva de saída (default: 8192)' },
+      { flags: '--lacuna-ratio <num>', description: 'Razão alvo de Lacuna (default: 0.3)' },
+      { flags: '--safe-boundary', description: 'Avalia transição COMPACTION em fronteira segura' },
+      { flags: '--db <path>', description: 'Caminho do banco SQLite WAL' },
+      { flags: '--json', description: 'Emite aether.WindowInspectReport/v1 em JSON puro' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando window inspect' },
+    ],
+    examples: ['aether window inspect --session sess-1 --workspace ws-01 --project proj-a --json'],
+  },
+  'window maintain': {
+    summary: 'Executa passo determinístico TCP/AIMD + micro_fold em L3 sob CAS.',
+    usage: 'aether window maintain --session <id> --expected-revision <int> [opções]',
+    options: [
+      { flags: '--session <id>', description: 'Identificador da sessão (obrigatório)' },
+      { flags: '--expected-revision <int>', description: 'Revisão esperada para CAS (obrigatório)' },
+      { flags: '--workspace <id>', description: 'Identificador de workspace' },
+      { flags: '--project <id>', description: 'Identificador de projeto' },
+      { flags: '--profile <file>', description: 'Arquivo JSON com ModelProfile' },
+      { flags: '--engine <snip|rtk>', description: 'Engine de OutputFilter para micro_fold (default: snip)' },
+      { flags: '--safe-boundary', description: 'Autoriza transição COMPACTION se L3 esgotado' },
+      { flags: '--db <path>', description: 'Caminho do banco SQLite WAL' },
+      { flags: '--blob-dir <path>', description: 'Diretório raiz do Blob Store' },
+      { flags: '--json', description: 'Emite aether.WindowMaintainReport/v1 em JSON puro' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando window maintain' },
+    ],
+    examples: [
+      'aether window maintain --session sess-1 --expected-revision 1 --workspace ws-01 --project proj-a --json',
+    ],
+  },
   version: {
     summary: 'Exibe a versão da CLI e informações do ambiente Node.js.',
     usage: 'aether version [--json] | aether --version [--json]',
@@ -271,6 +417,20 @@ export function resolveHelpTopic(tokens: readonly string[]): HelpTopic | undefin
       return 'context';
     case 'context admit':
       return 'context admit';
+    case 'output':
+      return 'output';
+    case 'output offload':
+      return 'output offload';
+    case 'output filter':
+      return 'output filter';
+    case 'output restore':
+      return 'output restore';
+    case 'window':
+      return 'window';
+    case 'window inspect':
+      return 'window inspect';
+    case 'window maintain':
+      return 'window maintain';
     case 'version':
       return 'version';
     case 'help':

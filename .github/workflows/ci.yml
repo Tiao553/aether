@@ -33,10 +33,10 @@ jobs:
       - name: Scan tracked files for secrets
         run: git ls-files -z | xargs -0 node scripts/check-secrets.mjs
 
-      - name: Run Round 1 gate (typecheck + build + tests)
-        run: npm run verify:r1
+      - name: Run Round 2 gate (typecheck + build + tests)
+        run: npm run verify:r2
 
-      - name: Run full verification gate (doctor strict + context admit SLA)
+      - name: Run full verification gate (doctor strict + R1/R2 smokes SLA)
         run: npm run verify
 
   verify-windows:
@@ -55,14 +55,5 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Typecheck (src + tests)
-        run: npm run typecheck
-
-      - name: Build TypeScript
-        run: npm run build
-
-      - name: Run test suite
-        run: npm run test
-
-      - name: Health check (strict compile)
-        run: node dist/cli/bin.js doctor --json --strict-compile
+      - name: Run full verification gate (typecheck + build + tests + R1/R2 NTFS smokes SLA)
+        run: npm run verify

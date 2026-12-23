@@ -37,6 +37,13 @@ CREATE TABLE IF NOT EXISTS context_items (
 CREATE INDEX IF NOT EXISTS idx_context_items_session_order
   ON context_items (session_id, layer, position);
 
+-- BL-R1-06: índices únicos defensivos em context_items (compatíveis com PK (session_id, item_id) do R1)
+CREATE UNIQUE INDEX IF NOT EXISTS ux_context_items_session_layer_pos
+  ON context_items (session_id, layer, position);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_context_items_session_ref
+  ON context_items (session_id, ref);
+
 CREATE TABLE IF NOT EXISTS projections (
   projection_id TEXT PRIMARY KEY,
   session_id TEXT NOT NULL,
@@ -57,4 +64,102 @@ CREATE TABLE IF NOT EXISTS projections (
 
 CREATE INDEX IF NOT EXISTS idx_projections_request
   ON projections (request_id);
+
+-- Round 2: estado dinâmico do controlador TCP/AIMD + Lacuna (isolado para não alterar tabela sessions R1)
+CREATE TABLE IF NOT EXISTS window_states (
+  session_id TEXT PRIMARY KEY,
+  cwnd_l3 INTEGER NOT NULL CHECK (cwnd_l3 >= 0),
+  ssthresh_l3 INTEGER NOT NULL CHECK (ssthresh_l3 >= 0),
+  stable_turns_under_exit INTEGER NOT NULL CHECK (stable_turns_under_exit >= 0),
+  last_used_tokens INTEGER NOT NULL CHECK (last_used_tokens >= 0),
+  lacuna_ratio REAL NOT NULL CHECK (lacuna_ratio >= 0.05 AND lacuna_ratio <= 0.8),
+  checkpoint_renew_required INTEGER NOT NULL CHECK (checkpoint_renew_required IN (0, 1)),
+  compaction_mode TEXT NOT NULL CHECK (compaction_mode IN ('D3')),
+  compaction_reason TEXT,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (session_id) REFERENCES sessions (session_id)
+) STRICT;
+
+-- Round 2: registro de artifacts imutáveis e linhagem de transformação (AE-05)
+CREATE TABLE IF NOT EXISTS artifacts (
+  artifact_id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  sha256 TEXT NOT NULL CHECK (length(sha256) = 64),
+  byte_size INTEGER NOT NULL CHECK (byte_size >= 0),
+  raw_tokens INTEGER NOT NULL CHECK (raw_tokens >= 0),
+  filtered_tokens INTEGER NOT NULL CHECK (filtered_tokens >= 0),
+  filter_engine TEXT NOT NULL CHECK (filter_engine IN ('none', 'snip', 'rtk')),
+  transform_lineage TEXT NOT NULL CHECK (transform_lineage IN ('RAW_OFFLOAD', 'D3_TCP_MICRO_FOLD')),
+  cwd TEXT NOT NULL,
+  command TEXT NOT NULL,
+  exit_code INTEGER NOT NULL,
+  restore_uri TEXT NOT NULL,
+  blob_rel_path TEXT NOT NULL,
+  paths_text TEXT NOT NULL,
+  diagnostics_text TEXT NOT NULL,
+  summary_text TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE (workspace_id, project_id, sha256, filter_engine)
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS idx_artifacts_scope_session
+  ON artifacts (workspace_id, project_id, session_id);
+
+CREATE INDEX IF NOT EXISTS idx_artifacts_restore_uri
+  ON artifacts (workspace_id, project_id, restore_uri);
+
+-- Índice FTS5 de conteúdo externo (zero duplicação de texto; busca sempre filtrada por escopo)
+CREATE VIRTUAL TABLE IF NOT EXISTS artifacts_fts USING fts5(
+  artifact_id UNINDEXED,
+  workspace_id UNINDEXED,
+  project_id UNINDEXED,
+  session_id UNINDEXED,
+  command,
+  cwd,
+  paths_text,
+  diagnostics_text,
+  summary_text,
+  content = 'artifacts',
+  content_rowid = 'rowid',
+  tokenize = "unicode61 remove_diacritics 0 tokenchars '_./-'"
+);
+
+CREATE TRIGGER IF NOT EXISTS artifacts_ai AFTER INSERT ON artifacts BEGIN
+  INSERT INTO artifacts_fts (
+    rowid, artifact_id, workspace_id, project_id, session_id,
+    command, cwd, paths_text, diagnostics_text, summary_text
+  ) VALUES (
+    new.rowid, new.artifact_id, new.workspace_id, new.project_id, new.session_id,
+    new.command, new.cwd, new.paths_text, new.diagnostics_text, new.summary_text
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS artifacts_ad AFTER DELETE ON artifacts BEGIN
+  INSERT INTO artifacts_fts (
+    artifacts_fts, rowid, artifact_id, workspace_id, project_id, session_id,
+    command, cwd, paths_text, diagnostics_text, summary_text
+  ) VALUES (
+    'delete', old.rowid, old.artifact_id, old.workspace_id, old.project_id, old.session_id,
+    old.command, old.cwd, old.paths_text, old.diagnostics_text, old.summary_text
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS artifacts_au AFTER UPDATE ON artifacts BEGIN
+  INSERT INTO artifacts_fts (
+    artifacts_fts, rowid, artifact_id, workspace_id, project_id, session_id,
+    command, cwd, paths_text, diagnostics_text, summary_text
+  ) VALUES (
+    'delete', old.rowid, old.artifact_id, old.workspace_id, old.project_id, old.session_id,
+    old.command, old.cwd, old.paths_text, old.diagnostics_text, old.summary_text
+  );
+  INSERT INTO artifacts_fts (
+    rowid, artifact_id, workspace_id, project_id, session_id,
+    command, cwd, paths_text, diagnostics_text, summary_text
+  ) VALUES (
+    new.rowid, new.artifact_id, new.workspace_id, new.project_id, new.session_id,
+    new.command, new.cwd, new.paths_text, new.diagnostics_text, new.summary_text
+  );
+END;
 `;

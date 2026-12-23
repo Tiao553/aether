@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
 import type { ContractValidator } from '../../contracts/validator.js';
 import {
@@ -19,6 +19,8 @@ import {
 } from '../../ports/context-provider.js';
 
 export const MAX_CANDIDATE_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_FIXTURE_FILES = 100;
+export const MAX_TOTAL_FIXTURE_BYTES = 20 * 1024 * 1024;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -55,13 +57,58 @@ export interface LoadedFixtureFile {
   readonly payload: Record<string, unknown>;
 }
 
+export interface LoadJsonFilesOptions {
+  readonly maxFileBytes?: number;
+  readonly maxFiles?: number;
+  readonly maxTotalBytes?: number;
+}
+
+function assertRealPathInsideDir(realDir: string, fullPath: string, label: string): string {
+  const realTarget = realpathSync(fullPath);
+  const rel = relative(realDir, realTarget);
+  if (isAbsolute(rel) || rel === '..' || rel.startsWith('../') || rel.startsWith('..\\')) {
+    throw new ProcessError(
+      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+      'INVALID_SCHEMA_OR_ARGS',
+      `Caminho de ${label} escapa do diretório permitido via link/traversal.`,
+    );
+  }
+  return realTarget;
+}
+
 export function loadJsonFiles(
   dir: string,
   maxFileBytes: number = MAX_CANDIDATE_FILE_BYTES,
+  options: Omit<LoadJsonFilesOptions, 'maxFileBytes'> = {},
 ): readonly LoadedFixtureFile[] {
   if (!existsSync(dir)) {
     return [];
   }
+  const maxFiles = options.maxFiles ?? MAX_FIXTURE_FILES;
+  const maxTotalBytes = options.maxTotalBytes ?? MAX_TOTAL_FIXTURE_BYTES;
+
+  let dirStat;
+  let realDir: string;
+  try {
+    dirStat = lstatSync(dir);
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+      throw new ProcessError(
+        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+        'INVALID_SCHEMA_OR_ARGS',
+        `Diretório de fixtures inválido ou symlink proibido: ${dir}`,
+      );
+    }
+    realDir = realpathSync(dir);
+  } catch (err: unknown) {
+    if (err instanceof ProcessError) throw err;
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new ProcessError(
+      EXIT_CODES.OPERATIONAL_FAILURE,
+      'OPERATIONAL_FAILURE',
+      `Erro ao inspecionar diretório de fixtures ${dir}: ${msg}`,
+    );
+  }
+
   let files: string[];
   try {
     files = readdirSync(dir)
@@ -76,13 +123,34 @@ export function loadJsonFiles(
     );
   }
 
+  if (files.length > maxFiles) {
+    throw new ProcessError(
+      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+      'INVALID_SCHEMA_OR_ARGS',
+      `Diretório de fixtures excede o limite máximo de arquivos (${files.length} > ${maxFiles}).`,
+      [{ file_count: files.length, max_files: maxFiles }],
+    );
+  }
+
   const loaded: LoadedFixtureFile[] = [];
+  let totalBytes = 0;
   for (const file of files) {
     const fullPath = join(dir, file);
     let stats;
+    let safePath: string;
     try {
-      stats = statSync(fullPath);
+      stats = lstatSync(fullPath);
+      if (stats.isSymbolicLink()) {
+        throw new ProcessError(
+          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+          'INVALID_SCHEMA_OR_ARGS',
+          `Symlink proibido no diretório de fixtures: ${file}`,
+        );
+      }
+      if (!stats.isFile()) continue;
+      safePath = assertRealPathInsideDir(realDir, fullPath, `fixture "${file}"`);
     } catch (err: unknown) {
+      if (err instanceof ProcessError) throw err;
       const msg = err instanceof Error ? err.message : String(err);
       throw new ProcessError(
         EXIT_CODES.OPERATIONAL_FAILURE,
@@ -90,7 +158,6 @@ export function loadJsonFiles(
         `Erro ao inspecionar fixture ${fullPath}: ${msg}`,
       );
     }
-    if (!stats.isFile()) continue;
     if (stats.size > maxFileBytes) {
       throw new ProcessError(
         EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
@@ -99,9 +166,18 @@ export function loadJsonFiles(
         [{ file, size_bytes: stats.size, max_bytes: maxFileBytes }],
       );
     }
+    totalBytes += stats.size;
+    if (totalBytes > maxTotalBytes) {
+      throw new ProcessError(
+        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+        'INVALID_SCHEMA_OR_ARGS',
+        `Tamanho agregado de fixtures excede o limite máximo (${totalBytes} > ${maxTotalBytes} bytes).`,
+        [{ total_bytes: totalBytes, max_total_bytes: maxTotalBytes }],
+      );
+    }
     let raw: string;
     try {
-      raw = readFileSync(fullPath, 'utf8');
+      raw = readFileSync(safePath, 'utf8');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       throw new ProcessError(
@@ -161,6 +237,53 @@ export interface FixtureProviderOptions {
   readonly loadFiles?: () => readonly LoadedFixtureFile[];
 }
 
+interface FixtureDiscoverySpec {
+  readonly providerName: string;
+  readonly schemaId: string;
+  readonly required: boolean;
+  readonly unavailable: boolean;
+  readonly fixturesDir: string;
+  readonly validator: ContractValidator;
+  readonly loadFiles: (() => readonly LoadedFixtureFile[]) | undefined;
+  readonly mapPayload: (file: string, payload: Record<string, unknown>) => ProviderArtifact;
+}
+
+function runFixtureDiscovery(
+  spec: FixtureDiscoverySpec,
+  query: ProviderQuery,
+): ProviderDiscoveryResult {
+  if (spec.unavailable) {
+    const label = spec.required ? 'obrigatório' : 'opcional';
+    throw new ProviderUnavailableError(
+      spec.providerName,
+      spec.required,
+      `Provider ${label} "${spec.providerName}" indisponível.`,
+    );
+  }
+
+  const artifacts: ProviderArtifact[] = [];
+  const files = spec.loadFiles ? spec.loadFiles() : loadJsonFiles(spec.fixturesDir);
+  for (const { file, payload } of files) {
+    if (payload['schema'] !== spec.schemaId) continue;
+    const result = spec.validator.validate(spec.schemaId, payload);
+    if (!result.valid) {
+      throw new ProcessError(
+        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+        'INVALID_SCHEMA_OR_ARGS',
+        `Fixture ${spec.schemaId} inválida (${file}).`,
+        result.errors.map((e) => ({
+          instancePath: e.instancePath,
+          keyword: e.keyword,
+          message: e.message,
+        })),
+      );
+    }
+    artifacts.push(spec.mapPayload(file, payload));
+  }
+
+  return filterArtifactsByScope(artifacts, query);
+}
+
 export class FixtureThemisProvider implements ContextProvider {
   readonly name = 'themis';
   readonly required: boolean;
@@ -179,56 +302,41 @@ export class FixtureThemisProvider implements ContextProvider {
   }
 
   async discover(query: ProviderQuery): Promise<ProviderDiscoveryResult> {
-    if (this.unavailable) {
-      throw new ProviderUnavailableError(
-        this.name,
-        this.required,
-        'Provider obrigatório "themis" indisponível.',
-      );
-    }
-
-    const artifacts: ProviderArtifact[] = [];
-    const files = this.loadFiles ? this.loadFiles() : loadJsonFiles(this.fixturesDir);
-    for (const { file, payload } of files) {
-      if (payload['schema'] !== 'themis.TaskHandoff/v3') continue;
-      const result = this.validator.validate('themis.TaskHandoff/v3', payload);
-      if (!result.valid) {
-        throw new ProcessError(
-          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-          'INVALID_SCHEMA_OR_ARGS',
-          `Fixture themis.TaskHandoff/v3 inválida (${file}).`,
-          result.errors.map((e) => ({
-            instancePath: e.instancePath,
-            keyword: e.keyword,
-            message: e.message,
-          })),
-        );
-      }
-
-      const taskId = asNonEmptyString(payload['task_id'], 'task_id');
-      const revision = asNonEmptyString(payload['revision'], 'revision');
-      const digest = asNonEmptyString(payload['digest'], 'digest');
-      artifacts.push({
-        item_id: `themis:${taskId}`,
-        ref: `handoff:${taskId}`,
-        layer: 'L0',
-        producer: 'themis',
-        origin: `themis:handoff/${taskId}`,
-        source_revision: revision,
-        digest,
-        scope: parseScope(payload['scope']),
-        untrusted_data: false,
-        content: {
-          task_id: taskId,
-          revision,
-          write_scope: payload['write_scope'],
-          objective: payload['objective'],
-          acceptance_criteria: payload['acceptance_criteria'],
+    return runFixtureDiscovery(
+      {
+        providerName: this.name,
+        schemaId: 'themis.TaskHandoff/v3',
+        required: this.required,
+        unavailable: this.unavailable,
+        fixturesDir: this.fixturesDir,
+        validator: this.validator,
+        loadFiles: this.loadFiles,
+        mapPayload: (_file, payload) => {
+          const taskId = asNonEmptyString(payload['task_id'], 'task_id');
+          const revision = asNonEmptyString(payload['revision'], 'revision');
+          const digest = asNonEmptyString(payload['digest'], 'digest');
+          return {
+            item_id: `themis:${taskId}`,
+            ref: `handoff:${taskId}`,
+            layer: 'L0',
+            producer: 'themis',
+            origin: `themis:handoff/${taskId}`,
+            source_revision: revision,
+            digest,
+            scope: parseScope(payload['scope']),
+            untrusted_data: false,
+            content: {
+              task_id: taskId,
+              revision,
+              write_scope: payload['write_scope'],
+              objective: payload['objective'],
+              acceptance_criteria: payload['acceptance_criteria'],
+            },
+          };
         },
-      });
-    }
-
-    return filterArtifactsByScope(artifacts, query);
+      },
+      query,
+    );
   }
 }
 
@@ -250,65 +358,49 @@ export class FixtureMetisProvider implements ContextProvider {
   }
 
   async discover(query: ProviderQuery): Promise<ProviderDiscoveryResult> {
-    if (this.unavailable) {
-      throw new ProviderUnavailableError(
-        this.name,
-        this.required,
-        'Provider opcional "metis" indisponível.',
-      );
-    }
-
-    const artifacts: ProviderArtifact[] = [];
-    const files = this.loadFiles ? this.loadFiles() : loadJsonFiles(this.fixturesDir);
-    for (const { file, payload } of files) {
-      if (payload['schema'] !== 'metis.Contribution/v1') continue;
-      const result = this.validator.validate('metis.Contribution/v1', payload);
-      if (!result.valid) {
-        throw new ProcessError(
-          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-          'INVALID_SCHEMA_OR_ARGS',
-          `Fixture metis.Contribution/v1 inválida (${file}).`,
-          result.errors.map((e) => ({
-            instancePath: e.instancePath,
-            keyword: e.keyword,
-            message: e.message,
-          })),
-        );
-      }
-
-      const contributionId = asNonEmptyString(payload['contribution_id'], 'contribution_id');
-      const origin = asNonEmptyString(payload['origin'], 'origin');
-      const revision = asNonEmptyString(payload['revision'], 'revision');
-      const digest = asNonEmptyString(payload['digest'], 'digest');
-      const rawValidity = payload['validity'];
-      const validity: ContributionValidity =
-        rawValidity === 'current' || rawValidity === 'stale' || rawValidity === 'revoked'
-          ? rawValidity
-          : 'stale';
-
-      artifacts.push({
-        item_id: `metis:${contributionId}`,
-        ref: `contribution:${contributionId}`,
-        layer: 'L1',
-        producer: 'metis',
-        origin,
-        source_revision: revision,
-        digest,
-        scope: parseScope(payload['scope']),
-        untrusted_data: true,
-        validity,
-        content: {
-          contribution_id: contributionId,
-          origin,
-          revision,
-          validity,
-          untrusted_data: true,
-          content: payload['content'],
+    return runFixtureDiscovery(
+      {
+        providerName: this.name,
+        schemaId: 'metis.Contribution/v1',
+        required: this.required,
+        unavailable: this.unavailable,
+        fixturesDir: this.fixturesDir,
+        validator: this.validator,
+        loadFiles: this.loadFiles,
+        mapPayload: (_file, payload) => {
+          const contributionId = asNonEmptyString(payload['contribution_id'], 'contribution_id');
+          const origin = asNonEmptyString(payload['origin'], 'origin');
+          const revision = asNonEmptyString(payload['revision'], 'revision');
+          const digest = asNonEmptyString(payload['digest'], 'digest');
+          const rawValidity = payload['validity'];
+          const validity: ContributionValidity =
+            rawValidity === 'current' || rawValidity === 'stale' || rawValidity === 'revoked'
+              ? rawValidity
+              : 'stale';
+          return {
+            item_id: `metis:${contributionId}`,
+            ref: `contribution:${contributionId}`,
+            layer: 'L1',
+            producer: 'metis',
+            origin,
+            source_revision: revision,
+            digest,
+            scope: parseScope(payload['scope']),
+            untrusted_data: true,
+            validity,
+            content: {
+              contribution_id: contributionId,
+              origin,
+              revision,
+              validity,
+              untrusted_data: true,
+              content: payload['content'],
+            },
+          };
         },
-      });
-    }
-
-    return filterArtifactsByScope(artifacts, query);
+      },
+      query,
+    );
   }
 }
 
@@ -330,63 +422,47 @@ export class FixtureLogosProvider implements ContextProvider {
   }
 
   async discover(query: ProviderQuery): Promise<ProviderDiscoveryResult> {
-    if (this.unavailable) {
-      throw new ProviderUnavailableError(
-        this.name,
-        this.required,
-        'Provider opcional "logos" indisponível.',
-      );
-    }
-
-    const artifacts: ProviderArtifact[] = [];
-    const files = this.loadFiles ? this.loadFiles() : loadJsonFiles(this.fixturesDir);
-    for (const { file, payload } of files) {
-      if (payload['schema'] !== 'logos.OntologyProjection/v1') continue;
-      const result = this.validator.validate('logos.OntologyProjection/v1', payload);
-      if (!result.valid) {
-        throw new ProcessError(
-          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-          'INVALID_SCHEMA_OR_ARGS',
-          `Fixture logos.OntologyProjection/v1 inválida (${file}).`,
-          result.errors.map((e) => ({
-            instancePath: e.instancePath,
-            keyword: e.keyword,
-            message: e.message,
-          })),
-        );
-      }
-
-      const projectionId = asNonEmptyString(payload['projection_id'], 'projection_id');
-      const revision = asNonEmptyString(payload['revision'], 'revision');
-      const digest = asNonEmptyString(payload['digest'], 'digest');
-      const approvedContractRef = asNonEmptyString(
-        payload['approved_contract_ref'],
-        'approved_contract_ref',
-      );
-      const observedStatus = payload['observed_state_status'];
-      const layer: ContextLayer = observedStatus === 'aligned' ? 'L1' : 'L2';
-
-      artifacts.push({
-        item_id: `logos:${projectionId}`,
-        ref: `ontology:${projectionId}`,
-        layer,
-        producer: 'logos',
-        origin: approvedContractRef,
-        source_revision: revision,
-        digest,
-        scope: parseScope(payload['scope']),
-        untrusted_data: true,
-        content: {
-          projection_id: projectionId,
-          approved_contract_ref: approvedContractRef,
-          observed_state_status: observedStatus,
-          entities: payload['entities'],
-          untrusted_data: true,
+    return runFixtureDiscovery(
+      {
+        providerName: this.name,
+        schemaId: 'logos.OntologyProjection/v1',
+        required: this.required,
+        unavailable: this.unavailable,
+        fixturesDir: this.fixturesDir,
+        validator: this.validator,
+        loadFiles: this.loadFiles,
+        mapPayload: (_file, payload) => {
+          const projectionId = asNonEmptyString(payload['projection_id'], 'projection_id');
+          const revision = asNonEmptyString(payload['revision'], 'revision');
+          const digest = asNonEmptyString(payload['digest'], 'digest');
+          const approvedContractRef = asNonEmptyString(
+            payload['approved_contract_ref'],
+            'approved_contract_ref',
+          );
+          const observedStatus = payload['observed_state_status'];
+          const layer: ContextLayer = observedStatus === 'aligned' ? 'L1' : 'L2';
+          return {
+            item_id: `logos:${projectionId}`,
+            ref: `ontology:${projectionId}`,
+            layer,
+            producer: 'logos',
+            origin: approvedContractRef,
+            source_revision: revision,
+            digest,
+            scope: parseScope(payload['scope']),
+            untrusted_data: true,
+            content: {
+              projection_id: projectionId,
+              approved_contract_ref: approvedContractRef,
+              observed_state_status: observedStatus,
+              entities: payload['entities'],
+              untrusted_data: true,
+            },
+          };
         },
-      });
-    }
-
-    return filterArtifactsByScope(artifacts, query);
+      },
+      query,
+    );
   }
 }
 
@@ -419,7 +495,7 @@ export class FixtureCandidatesProvider implements ContextProvider {
     const fullPath = resolve(this.candidatesPath);
     let stats;
     try {
-      stats = statSync(fullPath);
+      stats = lstatSync(fullPath);
     } catch (err: unknown) {
       const code = (err as NodeJS.ErrnoException | undefined)?.code;
       if (code === 'ENOENT' || code === 'ENOTDIR') {
@@ -437,11 +513,11 @@ export class FixtureCandidatesProvider implements ContextProvider {
       );
     }
 
-    if (!stats.isFile() || stats.size > MAX_CANDIDATE_FILE_BYTES) {
+    if (stats.isSymbolicLink() || !stats.isFile() || stats.size > MAX_CANDIDATE_FILE_BYTES) {
       throw new ProcessError(
         EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
         'INVALID_SCHEMA_OR_ARGS',
-        `Arquivo de candidatos inválido ou acima do limite (${MAX_CANDIDATE_FILE_BYTES} bytes).`,
+        `Arquivo de candidatos inválido, symlink proibido ou acima do limite (${MAX_CANDIDATE_FILE_BYTES} bytes).`,
       );
     }
 
@@ -502,7 +578,11 @@ export class FixtureCandidatesProvider implements ContextProvider {
           ? entry['digest']
           : `sha256:${'0'.repeat(64)}`;
 
-      // GAP-10: candidatos externos via --candidates são sempre tratados como dados não confiáveis.
+      // GAP-10 / BL-R1-04: candidatos externos são sempre untrusted_data: true (espelhado em content quando plain object).
+      const rawContent = entry['content'];
+      const content = isRecord(rawContent)
+        ? { ...rawContent, untrusted_data: true }
+        : (rawContent ?? {});
       artifacts.push({
         item_id: itemId,
         ref,
@@ -513,7 +593,7 @@ export class FixtureCandidatesProvider implements ContextProvider {
         digest,
         scope,
         untrusted_data: true,
-        content: entry['content'] ?? {},
+        content,
       });
     }
 

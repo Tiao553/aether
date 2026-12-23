@@ -1,6 +1,6 @@
 {
   "name": "@olimpo/aether",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "CLI determinística de Context Engineering do ecossistema Olimpo",
   "type": "module",
   "engines": {
@@ -24,6 +24,7 @@
     "test:property": "vitest run tests/property",
     "verify:r0": "npm run typecheck && npm run build && npm run test",
     "verify:r1": "npm run typecheck && npm run build && npm run test",
+    "verify:r2": "npm run typecheck && npm run build && npm run test",
     "verify": "node scripts/run-gate.mjs verify",
     "changelog:check": "node scripts/changelog.mjs --check",
     "changelog:draft": "node scripts/changelog.mjs --draft",

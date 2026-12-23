@@ -16,6 +16,40 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 - `README.md` reformulado como página principal pública com hero banner, badges de CI/Docs/versão/testes, diagramas embutidos, índice de documentação e correção do exemplo de `stdin` em `aether context admit` (argumento posicional `-` no lugar de `--stdin`).
 
+## [0.3.0-r2] - 2026-12-23
+
+### Added
+
+- **Round 2 (`R2-TCP-AIMD-OUTPUT-PLANE`):** plano de outputs imutável e controlador dinâmico de janela `TCP/AIMD + Lacuna` (`AE-02`, `AE-05`, 100% `D3`), tags `r2-tcp-aimd-output-plane` / `v0.3.0-r2`, veredito `/validate PASS 97.08/100` (5-dim) / `97.10/100` (3-crew).
+- **Domínio puro (`src/domain/`):** política de Lacuna (`lacuna-policy.ts`), máquina de estados com histerese (`FLOW_NORMAL`, `MICRO_PRESSURE`, `COMPACTION`, `CRITICAL` em `state-machine.ts`) e step `TCP/AIMD` exclusivo na cauda `L3` (`tcp-aimd-window.ts`).
+- **Ports hexagonais (`src/ports/`):** `OutputFilter`, `BlobStorePort` e `CompactionStrategy` (`ADR-005` seam `D3` puro para futura extensão `D2`).
+- **Blob Store atômico `SHA-256` (`src/adapters/blob/atomic-blob-store.ts`):** armazenamento endereçado por conteúdo (`objects/<2-hex>/<sha256>.blob` e `tmp/`), escrita same-volume `temp + fsync + rename`, retry bounded NTFS (`EPERM`/`EBUSY`) e método `cleanupOrphanTemps()`.
+- **OutputFilter `Snip` XOR `RTK` (`src/adapters/output-filter/`):** `metadata-extractor.ts`, `snip-adapter.ts`, `rtk-adapter.ts` e `registry.ts` preservando `cwd`, `command`, `exit_code`, tracebacks e paths.
+- **SQLite `STRICT` + `FTS5` aditivo (`src/adapters/sqlite/`):** tabelas `window_states`, `artifacts`, virtual `artifacts_fts` com triggers `ai`/`ad`/`au`, índices únicos `ux_context_items_session_layer_pos` / `ux_context_items_session_ref` e busca sanitizada `buildSafeFts5Query()` (caps `1024` chars / `32` termos).
+- **Casos de uso e CLI lazy (`src/application/`, `src/cli/commands/{output,window}.ts`):** `output-offload`, `output-restore`, `micro-fold` (`D3_TCP_MICRO_FOLD`), `window-control` e comandos `aether output offload|filter|restore --json` e `aether window inspect|maintain --json`.
+- **Decisões arquiteturais aceitas:** `ADR-004` (`OutputFilter` `Snip` XOR `RTK` + Blob Store atômico NTFS/POSIX) e `ADR-005` (`COMPACTION` `D3` puro no MVP com seam `CompactionStrategy`).
+- **Testes, stress `25k+` e documentação SDD:** `7` novas suítes (`tcp-window-domain`, `blob-store`, `output-filter`, `fts5-artifacts`, `redaction`, `tcp-window.property`, `output-window-cli`), totalizando `62/62` testes em `16/16` suítes (`fast-check` `numRuns: 100`), script `npm run verify:r2`, `RUNBOOK_R2_TCP_AIMD_OUTPUT_PLANE.md` e `SHIPPED_2026-12-23.md` em `.agents/sdd/archive/R2-TCP-AIMD-OUTPUT-PLANE/`.
+
+### Changed
+
+- Versão da CLI elevada de `0.2.0` para `0.3.0` (`package.json`, `package-lock.json`, `manifest.yaml`), com `commands.active_r2` ativando os `5` comandos de `output`/`window` (preservando `active_r0` e `active_r1`).
+- Injeção de dependência de `extractMetadata`/`outputFilter` na borda CLI (`output.ts`, `window.ts`) e migração de `buildSafeFts5Query` para `src/ports/sqlite-store.ts`, eliminando imports `../adapters/` e `node:sqlite` transitivo em `src/application/`.
+- `commitWindowMaintain` passou a gravar `artifacts` e `artifacts_fts` dentro da mesma transação CAS `BEGIN IMMEDIATE` após confirmação do `UPDATE_SESSION_CAS_SQL` (zero linhas órfãs no SQLite em conflito `exit 4` ou bloqueio `exit 3`).
+- `scripts/run-gate.mjs` migrado para `spawnSync` validando `status === 0`, `stderr === ''` e cold start `< 500ms` para `doctor --strict-compile`, `context admit` e os `5` smokes R2; `.github/workflows/ci.yml` atualizado com `npm run verify:r2` (Linux) e `npm run verify` (Windows NTFS).
+- Fechados todos os `11` itens `LOW` do Round 1 (`BL-R1-01`, `BL-R1-03..BL-R1-12`): `compareCodeUnits()` em `registry.ts`, rótulo `'required_ref_budget_overflow'`, espelhamento `untrusted_data: true` em `content`, `window_state` dinâmico em `compose.ts`/`admit.ts`, índices únicos `ux_context_items_*`, helper `runFixtureDiscovery`, asserção de redaction em `SQLITE_IOERR`, limites agregados em `loadJsonFiles()`, `lstatSync`+`realpathSync` e tabela de configuração em `README.md`.
+
+### Fixed
+
+- Rejeição estrita de múltiplas flags `--engine` conflitantes (`--engine snip --engine rtk`) via `engine: { type: 'string', multiple: true }` antes da abertura de SQLite ou Blob Store (`GAP-01`).
+- Substituição sem duplicação de `micro_folded_l3` por `l3_evicted_to_blob` via `Map` em `micro-fold.ts`, reset de `stable_turns_under_exit` quando o fold mantém `MICRO_PRESSURE` e uso de digest `SHA-256` em `isPureInMemoryUri` (`GAP-02`, `GAP-03`, `GAP-10`).
+- Proteção de `db.exec('ROLLBACK')` em `try/catch` (`GAP-26a`), remoção de código morto em `metadata-extractor.ts` (`GAP-14`) e checagem `inDiffFile` antes de `HEADER_META_RE` em `snip-adapter.ts` (`GAP-15`).
+
+### Security
+
+- `redactMessage()` expandido para `Authorization: Basic|Digest|Token|Bearer`, `cookie`, `set-cookie`, `x-api-key`, chaves PEM e padrões standalone (`ghp_`, `github_pat_`, `AKIA`, `xox[baprs]-`, `AIza`, `sk-`) (`GAP-07`).
+- Contenção de path traversal com checagem exata de prefixo `..` (`rel === '..'`, `../`, `..\\`) em `atomic-blob-store.ts` e `fixture-providers.ts` (`GAP-22`), além de rejeição de symlinks/junctions em `objects/`, shards e arquivos `.blob`.
+- Limites rígidos de entrada FTS5 (`MAX_FTS5_QUERY_CHARS = 1024`, `MAX_FTS5_QUERY_TERMS = 32`) e `10 MiB` para `<file>`/`stdin` (`GAP-21`).
+
 ## [0.2.0-r1] - 2026-12-22
 
 ### Added

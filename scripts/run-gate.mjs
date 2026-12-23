@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -42,14 +42,27 @@ function runConformance() {
 
 function runDoctorStrict() {
   assertExists(AETHER_BIN, 'Execute tsc antes do smoke check.');
-  const raw = execFileSync(process.execPath, [AETHER_BIN, 'doctor', '--json', '--strict-compile'], {
+  const res = spawnSync(process.execPath, [AETHER_BIN, 'doctor', '--json', '--strict-compile'], {
     cwd: ROOT_DIR,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  if (res.error) {
+    throw res.error;
+  }
+  if (res.status !== 0) {
+    throw new Error(
+      `doctor --json --strict-compile falhou com status=${String(res.status)}, stderr=${String(res.stderr)}`,
+    );
+  }
+  if (res.stderr !== '') {
+    throw new Error(
+      `doctor --json --strict-compile emitiu stderr não vazio: ${JSON.stringify(res.stderr)}`,
+    );
+  }
   let parsed;
   try {
-    parsed = JSON.parse(raw);
+    parsed = JSON.parse(res.stdout);
   } catch (err) {
     throw new Error(`Saída de doctor --json --strict-compile não é JSON válido: ${String(err)}`);
   }
@@ -59,8 +72,62 @@ function runDoctorStrict() {
     );
   }
   process.stdout.write(
-    `[run-gate] doctor --json --strict-compile OK (node=${parsed.node_version}, sqlite=${parsed.sqlite?.version}, contracts=${parsed.contracts?.loaded})\n`,
+    `[run-gate] doctor --json --strict-compile OK (stderr='', node=${parsed.node_version}, sqlite=${parsed.sqlite?.version}, contracts=${parsed.contracts?.loaded})\n`,
   );
+}
+
+function runSmokeWithSla(label, args, validateParsed) {
+  const maxAttempts = 3;
+  let bestElapsedMs = Number.POSITIVE_INFINITY;
+  let passedAttempt = 0;
+  let lastParsed;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const start = performance.now();
+    const res = spawnSync(process.execPath, [AETHER_BIN, ...args(attempt)], {
+      cwd: ROOT_DIR,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const elapsedMs = performance.now() - start;
+    if (res.error) {
+      throw res.error;
+    }
+    if (res.status !== 0) {
+      throw new Error(
+        `Smoke de ${label} falhou com status=${String(res.status)}, stderr=${String(res.stderr)}`,
+      );
+    }
+    if (res.stderr !== '') {
+      throw new Error(
+        `Smoke de ${label} emitiu stderr não vazio: ${JSON.stringify(res.stderr)}`,
+      );
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(res.stdout);
+    } catch (err) {
+      throw new Error(`Saída de ${label} não é JSON válido: ${String(err)}`);
+    }
+    validateParsed(parsed);
+    lastParsed = parsed;
+    bestElapsedMs = Math.min(bestElapsedMs, elapsedMs);
+    if (elapsedMs < 500) {
+      passedAttempt = attempt;
+      break;
+    }
+  }
+
+  if (passedAttempt === 0) {
+    throw new Error(
+      `SLA de cold start excedido em ${label}: melhor=${Math.round(bestElapsedMs)}ms >= 500ms (${maxAttempts} tentativas)`,
+    );
+  }
+
+  process.stdout.write(
+    `[run-gate] ${label} OK (stderr='', elapsed=${Math.round(bestElapsedMs)}ms < 500ms, attempt=${passedAttempt}/${maxAttempts})\n`,
+  );
+  return lastParsed;
 }
 
 function runContextAdmitSmoke() {
@@ -68,54 +135,175 @@ function runContextAdmitSmoke() {
   const reqPath = path.join(ROOT_DIR, 'tests', 'fixtures', 'r1', 'request-valid.json');
   assertExists(reqPath, 'Fixture tests/fixtures/r1/request-valid.json ausente.');
   const tempDir = mkdtempSync(path.join(tmpdir(), 'aether-gate-admit-'));
-  const maxAttempts = 3;
-  let bestElapsedMs = Number.POSITIVE_INFINITY;
-  let passedAttempt = 0;
 
   try {
-    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      const dbPath = path.join(tempDir, `aether-${attempt}.db`);
-      const start = performance.now();
-      const raw = execFileSync(
-        process.execPath,
-        [AETHER_BIN, 'context', 'admit', reqPath, '--db', dbPath, '--json'],
-        {
-          cwd: ROOT_DIR,
-          encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'pipe'],
-        },
-      );
-      const elapsedMs = performance.now() - start;
-      let parsed;
-      try {
-        parsed = JSON.parse(raw);
-      } catch (err) {
-        throw new Error(`Saída de context admit --json não é JSON válido: ${String(err)}`);
-      }
-      if (
-        parsed?.schema !== 'aether.ContextProjection/v1' ||
-        parsed?.status !== 'ok' ||
-        parsed?.revision !== 1
-      ) {
-        throw new Error(
-          `Smoke de context admit --json falhou: schema=${String(parsed?.schema)}, status=${String(parsed?.status)}, revision=${String(parsed?.revision)}`,
-        );
-      }
-      bestElapsedMs = Math.min(bestElapsedMs, elapsedMs);
-      if (elapsedMs < 500) {
-        passedAttempt = attempt;
-        break;
-      }
+    // BL-R1-11: spawnSync validando explicitamente status === 0 e stderr === ''
+    runSmokeWithSla(
+      'context admit --json',
+      (attempt) => ['context', 'admit', reqPath, '--db', path.join(tempDir, `aether-${attempt}.db`), '--json'],
+      (parsed) => {
+        if (
+          parsed?.schema !== 'aether.ContextProjection/v1' ||
+          parsed?.status !== 'ok' ||
+          parsed?.revision !== 1
+        ) {
+          throw new Error(
+            `Smoke de context admit --json falhou: schema=${String(parsed?.schema)}, status=${String(parsed?.status)}, revision=${String(parsed?.revision)}`,
+          );
+        }
+      },
+    );
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+function runR2Smokes() {
+  assertExists(AETHER_BIN, 'Execute tsc antes do smoke check.');
+  const pytestPath = path.join(ROOT_DIR, 'tests', 'fixtures', 'outputs', 'pytest-fail.log');
+  const reqPath = path.join(ROOT_DIR, 'tests', 'fixtures', 'r1', 'request-valid.json');
+  assertExists(pytestPath, 'Fixture tests/fixtures/outputs/pytest-fail.log ausente.');
+  const tempDir = mkdtempSync(path.join(tmpdir(), 'aether-gate-r2-'));
+
+  try {
+    const dbPath = path.join(tempDir, 'r2.db');
+    const blobDir = path.join(tempDir, 'blobs');
+
+    const off = runSmokeWithSla(
+      'output offload --json',
+      () => [
+        'output',
+        'offload',
+        pytestPath,
+        '--workspace',
+        'ws-01',
+        '--project',
+        'proj-a',
+        '--session',
+        'sess-gate',
+        '--db',
+        dbPath,
+        '--blob-dir',
+        blobDir,
+        '--json',
+      ],
+      (parsed) => {
+        if (parsed?.schema !== 'aether.OutputOffloadResult/v1' || parsed?.transform_lineage !== 'RAW_OFFLOAD') {
+          throw new Error(`Smoke de output offload --json falhou: ${JSON.stringify(parsed)}`);
+        }
+      },
+    );
+
+    runSmokeWithSla(
+      'output filter --json',
+      () => [
+        'output',
+        'filter',
+        pytestPath,
+        '--engine',
+        'snip',
+        '--workspace',
+        'ws-01',
+        '--project',
+        'proj-a',
+        '--session',
+        'sess-gate',
+        '--db',
+        dbPath,
+        '--blob-dir',
+        blobDir,
+        '--json',
+      ],
+      (parsed) => {
+        if (
+          parsed?.schema !== 'aether.OutputFilterResult/v1' ||
+          parsed?.transform_lineage !== 'D3_TCP_MICRO_FOLD' ||
+          parsed?.filter_engine !== 'snip'
+        ) {
+          throw new Error(`Smoke de output filter --json falhou: ${JSON.stringify(parsed)}`);
+        }
+      },
+    );
+
+    runSmokeWithSla(
+      'output restore --json',
+      () => [
+        'output',
+        'restore',
+        off.artifact_uri,
+        '--workspace',
+        'ws-01',
+        '--project',
+        'proj-a',
+        '--db',
+        dbPath,
+        '--blob-dir',
+        blobDir,
+        '--json',
+      ],
+      (parsed) => {
+        if (parsed?.schema !== 'aether.OutputRestoreResult/v1' || parsed?.verified !== true) {
+          throw new Error(`Smoke de output restore --json falhou: ${JSON.stringify(parsed)}`);
+        }
+      },
+    );
+
+    // Seed sessão para window inspect/maintain
+    const seed = spawnSync(
+      process.execPath,
+      [AETHER_BIN, 'context', 'admit', reqPath, '--db', dbPath, '--json'],
+      { cwd: ROOT_DIR, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    if (seed.status !== 0 || seed.stderr !== '') {
+      throw new Error(`Seed de sessão para R2 falhou: status=${String(seed.status)}, stderr=${String(seed.stderr)}`);
     }
 
-    if (passedAttempt === 0) {
-      throw new Error(
-        `SLA de cold start excedido em context admit --json: melhor=${Math.round(bestElapsedMs)}ms >= 500ms (${maxAttempts} tentativas)`,
-      );
-    }
+    runSmokeWithSla(
+      'window inspect --json',
+      () => [
+        'window',
+        'inspect',
+        '--session',
+        'sess-r1-01',
+        '--workspace',
+        'ws-01',
+        '--project',
+        'proj-a',
+        '--db',
+        dbPath,
+        '--json',
+      ],
+      (parsed) => {
+        if (parsed?.schema !== 'aether.WindowInspectReport/v1' || parsed?.window_state !== 'FLOW_NORMAL') {
+          throw new Error(`Smoke de window inspect --json falhou: ${JSON.stringify(parsed)}`);
+        }
+      },
+    );
 
-    process.stdout.write(
-      `[run-gate] context admit --json OK (revision=1, elapsed=${Math.round(bestElapsedMs)}ms < 500ms, attempt=${passedAttempt}/${maxAttempts})\n`,
+    runSmokeWithSla(
+      'window maintain --json',
+      (attempt) => [
+        'window',
+        'maintain',
+        '--session',
+        'sess-r1-01',
+        '--expected-revision',
+        String(attempt),
+        '--workspace',
+        'ws-01',
+        '--project',
+        'proj-a',
+        '--db',
+        dbPath,
+        '--blob-dir',
+        blobDir,
+        '--json',
+      ],
+      (parsed) => {
+        if (parsed?.schema !== 'aether.WindowMaintainReport/v1' || parsed?.status !== 'ok') {
+          throw new Error(`Smoke de window maintain --json falhou: ${JSON.stringify(parsed)}`);
+        }
+      },
     );
   } finally {
     rmSync(tempDir, { recursive: true, force: true });
@@ -129,6 +317,7 @@ function runVerify() {
   runNode([VITEST_BIN, 'run']);
   runDoctorStrict();
   runContextAdmitSmoke();
+  runR2Smokes();
 }
 
 const mode = process.argv[2] ?? '';

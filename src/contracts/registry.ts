@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import { compareCodeUnits } from '../domain/prefix-stability.js';
 import { EXIT_CODES, ProcessError } from './exit-codes.js';
 
 export interface ManifestCommandEntry {
@@ -31,6 +32,7 @@ export interface AetherManifest {
   readonly commands: {
     readonly active_r0: readonly ManifestCommandEntry[];
     readonly active_r1?: readonly ManifestCommandEntry[];
+    readonly active_r2?: readonly ManifestCommandEntry[];
     readonly planned: readonly ManifestCommandEntry[];
   };
   readonly contracts: readonly ManifestContractEntry[];
@@ -241,7 +243,7 @@ export function loadSchemaRegistry(
   const contracts = [...manifest.contracts].sort((a, b) => {
     if (a.id === 'r05.Envelope/v1') return -1;
     if (b.id === 'r05.Envelope/v1') return 1;
-    return a.id.localeCompare(b.id);
+    return compareCodeUnits(a.id, b.id);
   });
 
   const entries: SchemaEntry[] = contracts.map((item) => {

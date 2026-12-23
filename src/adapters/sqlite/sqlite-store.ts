@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
 import {
   isScopeEqual,
   type AdmissionMode,
@@ -9,15 +10,26 @@ import {
   type ContextLayer,
   type WindowState,
 } from '../../domain/layers.js';
+import type { CompactionReason } from '../../domain/state-machine.js';
+import type { TransformLineage } from '../../ports/output-filter.js';
 import {
   ScopeViolationError,
+  buildSafeFts5Query,
+  type ArtifactSearchMatch,
   type CommitAdmissionInput,
   type CommitAdmissionResult,
+  type CommitWindowMaintainInput,
+  type SearchArtifactsInput,
   type SqlitePragmaSnapshot,
   type SqliteStorePort,
+  type StoredArtifact,
+  type StoredFilterEngine,
   type StoredSession,
+  type StoredWindowState,
 } from '../../ports/sqlite-store.js';
 import { INIT_SCHEMA_SQL } from './schema.js';
+
+export { buildSafeFts5Query };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -27,6 +39,15 @@ function asString(row: Record<string, unknown>, key: string): string {
   const val = row[key];
   if (typeof val !== 'string') {
     throw new Error(`Coluna SQLite inválida (esperado string): ${key}`);
+  }
+  return val;
+}
+
+function asNullableString(row: Record<string, unknown>, key: string): string | null {
+  const val = row[key];
+  if (val === null || val === undefined) return null;
+  if (typeof val !== 'string') {
+    throw new Error(`Coluna SQLite inválida (esperado string | null): ${key}`);
   }
   return val;
 }
@@ -62,6 +83,28 @@ function asAdmissionMode(value: string): AdmissionMode {
     return value;
   }
   throw new Error(`Valor inválido para mode no SQLite: ${value}`);
+}
+
+function asFilterEngine(value: string): StoredFilterEngine {
+  if (value === 'none' || value === 'snip' || value === 'rtk') {
+    return value;
+  }
+  throw new Error(`Valor inválido para filter_engine no SQLite: ${value}`);
+}
+
+function asTransformLineage(value: string): TransformLineage {
+  if (value === 'RAW_OFFLOAD' || value === 'D3_TCP_MICRO_FOLD') {
+    return value;
+  }
+  throw new Error(`Valor inválido para transform_lineage no SQLite: ${value}`);
+}
+
+function asCompactionReason(value: string | null): CompactionReason | null {
+  if (value === null) return null;
+  if (value === 'l0_l1_prefix_saturated' || value === 'l3_exhausted_at_safe_boundary') {
+    return value;
+  }
+  throw new Error(`Valor inválido para compaction_reason no SQLite: ${value}`);
 }
 
 function parseSessionRow(raw: unknown): StoredSession {
@@ -106,6 +149,51 @@ function parseContextItemRow(raw: unknown): AdmittedContextItem {
   };
 }
 
+function parseWindowStateRow(raw: unknown): StoredWindowState {
+  if (!isRecord(raw)) {
+    throw new Error('Linha de window_states inválida retornada pelo SQLite.');
+  }
+  return {
+    session_id: asString(raw, 'session_id'),
+    cwnd_l3: asNumber(raw, 'cwnd_l3'),
+    ssthresh_l3: asNumber(raw, 'ssthresh_l3'),
+    stable_turns_under_exit: asNumber(raw, 'stable_turns_under_exit'),
+    last_used_tokens: asNumber(raw, 'last_used_tokens'),
+    lacuna_ratio: asNumber(raw, 'lacuna_ratio'),
+    checkpoint_renew_required: asNumber(raw, 'checkpoint_renew_required') === 1,
+    compaction_mode: 'D3',
+    compaction_reason: asCompactionReason(asNullableString(raw, 'compaction_reason')),
+    updated_at: asString(raw, 'updated_at'),
+  };
+}
+
+function parseArtifactRow(raw: unknown): StoredArtifact {
+  if (!isRecord(raw)) {
+    throw new Error('Linha de artifacts inválida retornada pelo SQLite.');
+  }
+  return {
+    artifact_id: asString(raw, 'artifact_id'),
+    workspace_id: asString(raw, 'workspace_id'),
+    project_id: asString(raw, 'project_id'),
+    session_id: asString(raw, 'session_id'),
+    sha256: asString(raw, 'sha256'),
+    byte_size: asNumber(raw, 'byte_size'),
+    raw_tokens: asNumber(raw, 'raw_tokens'),
+    filtered_tokens: asNumber(raw, 'filtered_tokens'),
+    filter_engine: asFilterEngine(asString(raw, 'filter_engine')),
+    transform_lineage: asTransformLineage(asString(raw, 'transform_lineage')),
+    cwd: asString(raw, 'cwd'),
+    command: asString(raw, 'command'),
+    exit_code: asNumber(raw, 'exit_code'),
+    restore_uri: asString(raw, 'restore_uri'),
+    blob_rel_path: asString(raw, 'blob_rel_path'),
+    paths_text: asString(raw, 'paths_text'),
+    diagnostics_text: asString(raw, 'diagnostics_text'),
+    summary_text: asString(raw, 'summary_text'),
+    created_at: asString(raw, 'created_at'),
+  };
+}
+
 const SELECT_SESSION_SQL = `
   SELECT session_id, workspace_id, project_id, role, revision, window_state, prefix_digest, created_at, updated_at
   FROM sessions
@@ -125,6 +213,33 @@ const SELECT_ITEMS_SQL = `
       ELSE 3
     END,
     position ASC
+`;
+
+const SELECT_WINDOW_STATE_SQL = `
+  SELECT session_id, cwnd_l3, ssthresh_l3, stable_turns_under_exit, last_used_tokens,
+         lacuna_ratio, checkpoint_renew_required, compaction_mode, compaction_reason, updated_at
+  FROM window_states
+  WHERE session_id = $session_id
+`;
+
+const UPSERT_WINDOW_STATE_SQL = `
+  INSERT INTO window_states (
+    session_id, cwnd_l3, ssthresh_l3, stable_turns_under_exit, last_used_tokens,
+    lacuna_ratio, checkpoint_renew_required, compaction_mode, compaction_reason, updated_at
+  ) VALUES (
+    $session_id, $cwnd_l3, $ssthresh_l3, $stable_turns_under_exit, $last_used_tokens,
+    $lacuna_ratio, $checkpoint_renew_required, $compaction_mode, $compaction_reason, $updated_at
+  )
+  ON CONFLICT (session_id) DO UPDATE SET
+    cwnd_l3 = excluded.cwnd_l3,
+    ssthresh_l3 = excluded.ssthresh_l3,
+    stable_turns_under_exit = excluded.stable_turns_under_exit,
+    last_used_tokens = excluded.last_used_tokens,
+    lacuna_ratio = excluded.lacuna_ratio,
+    checkpoint_renew_required = excluded.checkpoint_renew_required,
+    compaction_mode = excluded.compaction_mode,
+    compaction_reason = excluded.compaction_reason,
+    updated_at = excluded.updated_at
 `;
 
 const INSERT_SESSION_SQL = `
@@ -155,6 +270,23 @@ const INSERT_ITEM_SQL = `
   )
 `;
 
+const UPDATE_L3_ITEM_FOLD_SQL = `
+  UPDATE context_items
+  SET mode = $mode,
+      tokens = $tokens,
+      content_json = $content_json
+  WHERE session_id = $session_id
+    AND item_id = $item_id
+    AND layer = 'L3'
+`;
+
+const DELETE_L3_ITEM_SQL = `
+  DELETE FROM context_items
+  WHERE session_id = $session_id
+    AND item_id = $item_id
+    AND layer = 'L3'
+`;
+
 const INSERT_PROJECTION_SQL = `
   INSERT INTO projections (
     projection_id, session_id, request_id, revision, status, window_state,
@@ -165,6 +297,80 @@ const INSERT_PROJECTION_SQL = `
     $available_b, $used_tokens, $lacuna_free_tokens, $cache_prefix_intact,
     $prefix_digest, $payload_json, $created_at
   )
+`;
+
+const SELECT_ARTIFACT_BY_KEY_SQL = `
+  SELECT artifact_id, workspace_id, project_id, session_id, sha256, byte_size,
+         raw_tokens, filtered_tokens, filter_engine, transform_lineage, cwd, command,
+         exit_code, restore_uri, blob_rel_path, paths_text, diagnostics_text, summary_text, created_at
+  FROM artifacts
+  WHERE workspace_id = $workspace_id
+    AND project_id = $project_id
+    AND sha256 = $sha256
+    AND filter_engine = $filter_engine
+`;
+
+const INSERT_ARTIFACT_SQL = `
+  INSERT INTO artifacts (
+    artifact_id, workspace_id, project_id, session_id, sha256, byte_size,
+    raw_tokens, filtered_tokens, filter_engine, transform_lineage, cwd, command,
+    exit_code, restore_uri, blob_rel_path, paths_text, diagnostics_text, summary_text, created_at
+  ) VALUES (
+    $artifact_id, $workspace_id, $project_id, $session_id, $sha256, $byte_size,
+    $raw_tokens, $filtered_tokens, $filter_engine, $transform_lineage, $cwd, $command,
+    $exit_code, $restore_uri, $blob_rel_path, $paths_text, $diagnostics_text, $summary_text, $created_at
+  )
+`;
+
+const SELECT_ARTIFACT_BY_URI_SQL = `
+  SELECT artifact_id, workspace_id, project_id, session_id, sha256, byte_size,
+         raw_tokens, filtered_tokens, filter_engine, transform_lineage, cwd, command,
+         exit_code, restore_uri, blob_rel_path, paths_text, diagnostics_text, summary_text, created_at
+  FROM artifacts
+  WHERE workspace_id = $workspace_id
+    AND project_id = $project_id
+    AND restore_uri = $restore_uri
+  ORDER BY
+    CASE filter_engine WHEN 'none' THEN 0 WHEN 'snip' THEN 1 ELSE 2 END,
+    artifact_id ASC
+  LIMIT 1
+`;
+
+const SELECT_ARTIFACT_BY_URI_ENGINE_SQL = `
+  SELECT artifact_id, workspace_id, project_id, session_id, sha256, byte_size,
+         raw_tokens, filtered_tokens, filter_engine, transform_lineage, cwd, command,
+         exit_code, restore_uri, blob_rel_path, paths_text, diagnostics_text, summary_text, created_at
+  FROM artifacts
+  WHERE workspace_id = $workspace_id
+    AND project_id = $project_id
+    AND restore_uri = $restore_uri
+    AND filter_engine = $filter_engine
+  LIMIT 1
+`;
+
+const SEARCH_ARTIFACTS_FTS_SQL = `
+  SELECT a.artifact_id, a.restore_uri, a.sha256, a.filter_engine, a.transform_lineage,
+         a.cwd, a.command, a.exit_code, bm25(artifacts_fts) AS rank, a.summary_text
+  FROM artifacts_fts
+  JOIN artifacts a ON a.rowid = artifacts_fts.rowid
+  WHERE artifacts_fts MATCH $query
+    AND a.workspace_id = $workspace_id
+    AND a.project_id = $project_id
+  ORDER BY rank ASC, a.artifact_id ASC
+  LIMIT $limit
+`;
+
+const SEARCH_ARTIFACTS_FTS_SESSION_SQL = `
+  SELECT a.artifact_id, a.restore_uri, a.sha256, a.filter_engine, a.transform_lineage,
+         a.cwd, a.command, a.exit_code, bm25(artifacts_fts) AS rank, a.summary_text
+  FROM artifacts_fts
+  JOIN artifacts a ON a.rowid = artifacts_fts.rowid
+  WHERE artifacts_fts MATCH $query
+    AND a.workspace_id = $workspace_id
+    AND a.project_id = $project_id
+    AND a.session_id = $session_id
+  ORDER BY rank ASC, a.artifact_id ASC
+  LIMIT $limit
 `;
 
 export interface SqliteStoreOptions {
@@ -206,6 +412,14 @@ export class SqliteStoreAdapter implements SqliteStorePort {
       db.exec(INIT_SCHEMA_SQL);
     } catch (err: unknown) {
       db.close();
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('ux_context_items_') || msg.includes('UNIQUE constraint failed')) {
+        throw new ProcessError(
+          EXIT_CODES.OPERATIONAL_FAILURE,
+          'OPERATIONAL_FAILURE',
+          `Falha ao aplicar índices únicos defensivos em context_items (duplicatas detectadas em banco legado): ${msg}`,
+        );
+      }
       throw err;
     }
     this.db = db;
@@ -220,7 +434,11 @@ export class SqliteStoreAdapter implements SqliteStorePort {
       return result;
     } catch (err: unknown) {
       if (db.isTransaction) {
-        db.exec('ROLLBACK');
+        try {
+          db.exec('ROLLBACK');
+        } catch {
+          // Preserva o erro original de I/O caso ROLLBACK também falhe.
+        }
       }
       throw err;
     }
@@ -240,6 +458,14 @@ export class SqliteStoreAdapter implements SqliteStorePort {
     const stmt = db.prepare(SELECT_ITEMS_SQL);
     const rows = stmt.all({ $session_id: sessionId });
     return rows.map((row) => parseContextItemRow(row));
+  }
+
+  getWindowState(sessionId: string): StoredWindowState | undefined {
+    const db = this.ensureOpen(false);
+    if (db === undefined) return undefined;
+    const stmt = db.prepare(SELECT_WINDOW_STATE_SQL);
+    const row = stmt.get({ $session_id: sessionId });
+    return row === undefined ? undefined : parseWindowStateRow(row);
   }
 
   commitAdmission(input: CommitAdmissionInput): CommitAdmissionResult {
@@ -346,6 +572,252 @@ export class SqliteStoreAdapter implements SqliteStorePort {
       });
 
       return { kind: 'committed', revision: newRevision };
+    });
+  }
+
+  commitWindowMaintain(input: CommitWindowMaintainInput): CommitAdmissionResult {
+    const db = this.ensureOpen(true);
+    if (db === undefined) {
+      throw new Error('Falha ao inicializar conexão SQLite para window maintain.');
+    }
+    return this.runInImmediateTx<CommitAdmissionResult>(db, () => {
+      const selectStmt = db.prepare(SELECT_SESSION_SQL);
+      const rawExisting = selectStmt.get({ $session_id: input.session_id });
+      const existing = rawExisting === undefined ? undefined : parseSessionRow(rawExisting);
+
+      if (!existing) {
+        return {
+          kind: 'conflict',
+          currentRevision: 0,
+          currentWindowState: 'FLOW_NORMAL',
+        };
+      }
+
+      if (!isScopeEqual(existing.scope, input.scope)) {
+        throw new ScopeViolationError('Violação de isolamento de escopo para a sessão solicitada.');
+      }
+
+      if (existing.revision !== input.expectedRevision) {
+        return {
+          kind: 'conflict',
+          currentRevision: existing.revision,
+          currentWindowState: existing.window_state,
+        };
+      }
+
+      const newRevision = input.expectedRevision + 1;
+      const updateSession = db.prepare(UPDATE_SESSION_CAS_SQL);
+      const result = updateSession.run({
+        $session_id: input.session_id,
+        $expected_revision: input.expectedRevision,
+        $new_revision: newRevision,
+        $window_state: input.windowState,
+        $prefix_digest: input.prefixDigest,
+        $updated_at: input.nowIso,
+      });
+      if (Number(result.changes) !== 1) {
+        return {
+          kind: 'conflict',
+          currentRevision: existing.revision,
+          currentWindowState: existing.window_state,
+        };
+      }
+
+      const upsertState = db.prepare(UPSERT_WINDOW_STATE_SQL);
+      upsertState.run({
+        $session_id: input.session_id,
+        $cwnd_l3: input.storedWindowState.cwnd_l3,
+        $ssthresh_l3: input.storedWindowState.ssthresh_l3,
+        $stable_turns_under_exit: input.storedWindowState.stable_turns_under_exit,
+        $last_used_tokens: input.storedWindowState.last_used_tokens,
+        $lacuna_ratio: input.storedWindowState.lacuna_ratio,
+        $checkpoint_renew_required: input.storedWindowState.checkpoint_renew_required ? 1 : 0,
+        $compaction_mode: input.storedWindowState.compaction_mode,
+        $compaction_reason: input.storedWindowState.compaction_reason,
+        $updated_at: input.nowIso,
+      });
+
+      const foldStmt = db.prepare(UPDATE_L3_ITEM_FOLD_SQL);
+      for (const folded of input.foldedL3Items) {
+        foldStmt.run({
+          $session_id: input.session_id,
+          $item_id: folded.item_id,
+          $mode: folded.mode,
+          $tokens: folded.tokens,
+          $content_json: JSON.stringify(folded.content),
+        });
+      }
+
+      const deleteStmt = db.prepare(DELETE_L3_ITEM_SQL);
+      for (const itemId of input.evictedL3ItemIds) {
+        deleteStmt.run({
+          $session_id: input.session_id,
+          $item_id: itemId,
+        });
+      }
+
+      if (input.artifactRecords && input.artifactRecords.length > 0) {
+        const selectArt = db.prepare(SELECT_ARTIFACT_BY_KEY_SQL);
+        const insertArt = db.prepare(INSERT_ARTIFACT_SQL);
+        for (const artifact of input.artifactRecords) {
+          const existingArt = selectArt.get({
+            $workspace_id: artifact.workspace_id,
+            $project_id: artifact.project_id,
+            $sha256: artifact.sha256,
+            $filter_engine: artifact.filter_engine,
+          });
+          if (existingArt === undefined) {
+            insertArt.run({
+              $artifact_id: artifact.artifact_id,
+              $workspace_id: artifact.workspace_id,
+              $project_id: artifact.project_id,
+              $session_id: artifact.session_id,
+              $sha256: artifact.sha256,
+              $byte_size: artifact.byte_size,
+              $raw_tokens: artifact.raw_tokens,
+              $filtered_tokens: artifact.filtered_tokens,
+              $filter_engine: artifact.filter_engine,
+              $transform_lineage: artifact.transform_lineage,
+              $cwd: artifact.cwd,
+              $command: artifact.command,
+              $exit_code: artifact.exit_code,
+              $restore_uri: artifact.restore_uri,
+              $blob_rel_path: artifact.blob_rel_path,
+              $paths_text: artifact.paths_text,
+              $diagnostics_text: artifact.diagnostics_text,
+              $summary_text: artifact.summary_text,
+              $created_at: artifact.created_at,
+            });
+          }
+        }
+      }
+
+      const insertProjection = db.prepare(INSERT_PROJECTION_SQL);
+      insertProjection.run({
+        $projection_id: `proj-${randomUUID()}`,
+        $session_id: input.session_id,
+        $request_id: input.request_id,
+        $revision: newRevision,
+        $status: input.projection.status,
+        $window_state: input.windowState,
+        $available_b: input.projection.budget.available_b,
+        $used_tokens: input.projection.budget.used_tokens,
+        $lacuna_free_tokens: input.projection.budget.lacuna_free_tokens,
+        $cache_prefix_intact: input.projection.budget.cache_prefix_intact ? 1 : 0,
+        $prefix_digest: input.prefixDigest,
+        $payload_json: JSON.stringify(input.projection),
+        $created_at: input.nowIso,
+      });
+
+      return { kind: 'committed', revision: newRevision };
+    });
+  }
+
+  upsertArtifact(
+    artifact: StoredArtifact,
+  ): { readonly artifact: StoredArtifact; readonly deduplicated: boolean } {
+    const db = this.ensureOpen(true);
+    if (db === undefined) {
+      throw new Error('Falha ao inicializar conexão SQLite para persistir artifact.');
+    }
+    return this.runInImmediateTx(db, () => {
+      const existingRow = db.prepare(SELECT_ARTIFACT_BY_KEY_SQL).get({
+        $workspace_id: artifact.workspace_id,
+        $project_id: artifact.project_id,
+        $sha256: artifact.sha256,
+        $filter_engine: artifact.filter_engine,
+      });
+      if (existingRow !== undefined) {
+        return { artifact: parseArtifactRow(existingRow), deduplicated: true };
+      }
+
+      db.prepare(INSERT_ARTIFACT_SQL).run({
+        $artifact_id: artifact.artifact_id,
+        $workspace_id: artifact.workspace_id,
+        $project_id: artifact.project_id,
+        $session_id: artifact.session_id,
+        $sha256: artifact.sha256,
+        $byte_size: artifact.byte_size,
+        $raw_tokens: artifact.raw_tokens,
+        $filtered_tokens: artifact.filtered_tokens,
+        $filter_engine: artifact.filter_engine,
+        $transform_lineage: artifact.transform_lineage,
+        $cwd: artifact.cwd,
+        $command: artifact.command,
+        $exit_code: artifact.exit_code,
+        $restore_uri: artifact.restore_uri,
+        $blob_rel_path: artifact.blob_rel_path,
+        $paths_text: artifact.paths_text,
+        $diagnostics_text: artifact.diagnostics_text,
+        $summary_text: artifact.summary_text,
+        $created_at: artifact.created_at,
+      });
+
+      return { artifact, deduplicated: false };
+    });
+  }
+
+  getArtifactByUri(
+    workspaceId: string,
+    projectId: string,
+    restoreUri: string,
+    filterEngine?: StoredFilterEngine,
+  ): StoredArtifact | undefined {
+    const db = this.ensureOpen(false);
+    if (db === undefined) return undefined;
+    const row =
+      filterEngine !== undefined
+        ? db.prepare(SELECT_ARTIFACT_BY_URI_ENGINE_SQL).get({
+            $workspace_id: workspaceId,
+            $project_id: projectId,
+            $restore_uri: restoreUri,
+            $filter_engine: filterEngine,
+          })
+        : db.prepare(SELECT_ARTIFACT_BY_URI_SQL).get({
+            $workspace_id: workspaceId,
+            $project_id: projectId,
+            $restore_uri: restoreUri,
+          });
+    return row === undefined ? undefined : parseArtifactRow(row);
+  }
+
+  searchArtifactsFts(input: SearchArtifactsInput): readonly ArtifactSearchMatch[] {
+    const safeQuery = buildSafeFts5Query(input.query);
+    const db = this.ensureOpen(false);
+    if (db === undefined) return [];
+    const limit = Math.max(1, Math.min(200, Math.floor(input.limit ?? 50)));
+    const rows =
+      input.session_id !== undefined
+        ? db.prepare(SEARCH_ARTIFACTS_FTS_SESSION_SQL).all({
+            $query: safeQuery,
+            $workspace_id: input.workspace_id,
+            $project_id: input.project_id,
+            $session_id: input.session_id,
+            $limit: limit,
+          })
+        : db.prepare(SEARCH_ARTIFACTS_FTS_SQL).all({
+            $query: safeQuery,
+            $workspace_id: input.workspace_id,
+            $project_id: input.project_id,
+            $limit: limit,
+          });
+
+    return rows.map((raw) => {
+      if (!isRecord(raw)) {
+        throw new Error('Linha inválida retornada por artifacts_fts.');
+      }
+      return {
+        artifact_id: asString(raw, 'artifact_id'),
+        artifact_uri: asString(raw, 'restore_uri'),
+        sha256: asString(raw, 'sha256'),
+        filter_engine: asFilterEngine(asString(raw, 'filter_engine')),
+        transform_lineage: asTransformLineage(asString(raw, 'transform_lineage')),
+        cwd: asString(raw, 'cwd'),
+        command: asString(raw, 'command'),
+        exit_code: asNumber(raw, 'exit_code'),
+        rank: asNumber(raw, 'rank'),
+        summary_text: asString(raw, 'summary_text'),
+      };
     });
   }
 

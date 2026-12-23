@@ -124,11 +124,34 @@ const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function redactMessage(message: string): string {
   return message
+    .replace(
+      /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+      '[REDACTED_PRIVATE_KEY]',
+    )
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]')
+    .replace(
+      /\b((?:Proxy-)?Authorization\s*:\s*)(Digest)\s+[^\r\n;]+/gi,
+      '$1$2 [REDACTED]',
+    )
+    .replace(
+      /\b((?:Proxy-)?Authorization\s*:\s*)(Basic|Token|Bearer)\s+\S+/gi,
+      '$1$2 [REDACTED]',
+    )
     .replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]+/gi, '$1 [REDACTED]')
     .replace(
-      /\b(token|access_token|auth_token|refresh_token|secret|password|api[_-]?key|authorization)\s*([:=])\s*(?:"[^"]*"|'[^']*'|\S+)/gi,
+      /\b(set-cookie|cookie)\s*([:=])\s*(?:"[^"]*"|'[^']*'|[^\s;"']+(?:\s*;\s*[^;\r\n]+)*)/gi,
       '$1$2[REDACTED]',
     )
+    .replace(
+      /\b(token|access_token|auth_token|refresh_token|secret|password|api[_-]?key|x-api-key|authorization)\s*([:=])\s*(?!(?:Basic|Digest|Token|Bearer)\s+\[REDACTED\])(?:"[^"]*"|'[^']*'|\S+)/gi,
+      '$1$2[REDACTED]',
+    )
+    .replace(/\bghp_[A-Za-z0-9]{20,}\b/g, '[REDACTED_TOKEN]')
+    .replace(/\bgithub_pat_[A-Za-z0-9_]{22,}\b/g, '[REDACTED_TOKEN]')
+    .replace(/\bAKIA[0-9A-Z]{16}\b/g, '[REDACTED_KEY]')
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, '[REDACTED_TOKEN]')
+    .replace(/\bAIza[0-9A-Za-z\-_]{35}\b/g, '[REDACTED_KEY]')
+    .replace(/\bsk-[A-Za-z0-9_-]{20,}\b/g, '[REDACTED_KEY]')
     .replace(/:\/\/([^:@\s/]+):([^@\s/]+)@/g, '://[REDACTED]:[REDACTED]@');
 }
 

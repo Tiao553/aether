@@ -192,9 +192,12 @@ export async function admitContext(input: AdmitContextInput): Promise<ContextPro
       providers: input.providers,
     });
 
+    const storedWindow = input.store.getWindowState?.(req.session_id);
     const composed = composeProjection({
       requestId: req.request_id,
       currentRevision,
+      currentWindowState,
+      previousStableTurnsUnderExit: storedWindow?.stable_turns_under_exit ?? 0,
       modelProfile: req.model_profile,
       requiredRefs: req.required_refs,
       existingItems,

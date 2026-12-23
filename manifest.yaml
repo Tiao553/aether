@@ -1,5 +1,5 @@
 name: aether
-cli_version: 0.2.0
+cli_version: 0.3.0
 ecosystem: olimpo
 contract_standard: r05.local.v1
 json_schema_draft: "https://json-schema.org/draft/2020-12/schema"
@@ -18,11 +18,18 @@ commands:
   active_r1:
     - id: "context admit"
       description: "Admite e projeta contexto L0–L3 em SQLite WAL com CAS e estabilidade de prefixo L0+L1"
+  active_r2:
+    - id: "output offload"
+      description: "Armazena output bruto no Blob Store SHA-256 atômico e indexa metadados em SQLite FTS5"
+    - id: "output filter"
+      description: "Filtra output extenso usando exclusivamente Snip XOR RTK (D3_TCP_MICRO_FOLD)"
+    - id: "output restore"
+      description: "Restaura blob SHA-256 byte-a-byte ou executa busca lexical FTS5 isolada por escopo"
+    - id: "window inspect"
+      description: "Inspeciona métricas de orçamento TCP/AIMD, Lacuna e razão de prefixo L0+L1"
+    - id: "window maintain"
+      description: "Executa step AIMD/micro_fold exclusivo em L3 com CAS e sinalização COMPACTION D3"
   planned:
-    - id: "output filter|offload|restore"
-      round: R2
-    - id: "window inspect|maintain"
-      round: R2
     - id: "session checkpoint|restore"
       round: R4
     - id: "benchmark run"

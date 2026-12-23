@@ -139,7 +139,28 @@ export async function runCli(
           EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
           'INVALID_SCHEMA_OR_ARGS',
           `Tópico de ajuda desconhecido: ${positionals.join(' ')}`,
-          [{ supported: ['doctor', 'describe', 'contracts', 'contracts list', 'contracts validate', 'context', 'context admit', 'version', 'help'] }],
+          [
+            {
+              supported: [
+                'doctor',
+                'describe',
+                'contracts',
+                'contracts list',
+                'contracts validate',
+                'context',
+                'context admit',
+                'output',
+                'output offload',
+                'output filter',
+                'output restore',
+                'window',
+                'window inspect',
+                'window maintain',
+                'version',
+                'help',
+              ],
+            },
+          ],
         );
       }
 
@@ -414,11 +435,356 @@ export async function runCli(
       return EXIT_CODES.OK;
     }
 
+    if (command === 'output') {
+      const subcommand = argv[1];
+
+      if (argv.length === 1 || subcommand === '--help' || subcommand === '-h') {
+        const { values } = parseArgs({
+          args: argv.slice(1),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('output', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('output', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand === 'offload') {
+        const { values, positionals } = parseArgs({
+          args: argv.slice(2),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            workspace: { type: 'string' },
+            project: { type: 'string' },
+            role: { type: 'string' },
+            session: { type: 'string' },
+            cwd: { type: 'string' },
+            command: { type: 'string' },
+            'exit-code': { type: 'string' },
+            db: { type: 'string' },
+            'blob-dir': { type: 'string' },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: true,
+        });
+        if (values.help) {
+          const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+          if (values.json) {
+            io.writeStdout(`${JSON.stringify(buildHelpReport('output offload', rootDir))}\n`);
+          } else {
+            io.writeStdout(formatHelpText('output offload', rootDir));
+          }
+          return EXIT_CODES.OK;
+        }
+        const sourcePath = positionals[0];
+        if (!sourcePath || positionals.length > 1) {
+          throw new ProcessError(
+            EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+            'INVALID_SCHEMA_OR_ARGS',
+            'Uso esperado: aether output offload <file|-> [--workspace <id>] [--project <id>] [--session <id>] [--db <path>] [--blob-dir <path>] [--json]',
+          );
+        }
+        const { runOutputOffload } = await import('./commands/output.js');
+        const report = await runOutputOffload({
+          sourcePath,
+          workspace: values.workspace,
+          project: values.project,
+          role: values.role,
+          session: values.session,
+          cwd: values.cwd,
+          command: values.command,
+          exitCode: values['exit-code'],
+          dbPath: values.db,
+          blobDir: values['blob-dir'],
+          readStdin: io.readStdin,
+        });
+        io.writeStdout(values.json ? `${JSON.stringify(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand === 'filter') {
+        const { values, positionals } = parseArgs({
+          args: argv.slice(2),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            engine: { type: 'string', multiple: true },
+            snip: { type: 'boolean', default: false },
+            rtk: { type: 'boolean', default: false },
+            workspace: { type: 'string' },
+            project: { type: 'string' },
+            role: { type: 'string' },
+            session: { type: 'string' },
+            cwd: { type: 'string' },
+            command: { type: 'string' },
+            'exit-code': { type: 'string' },
+            db: { type: 'string' },
+            'blob-dir': { type: 'string' },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: true,
+        });
+        if (values.help) {
+          const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+          if (values.json) {
+            io.writeStdout(`${JSON.stringify(buildHelpReport('output filter', rootDir))}\n`);
+          } else {
+            io.writeStdout(formatHelpText('output filter', rootDir));
+          }
+          return EXIT_CODES.OK;
+        }
+        const sourceOrUri = positionals[0];
+        if (!sourceOrUri || positionals.length > 1) {
+          throw new ProcessError(
+            EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+            'INVALID_SCHEMA_OR_ARGS',
+            'Uso esperado: aether output filter <file|-|artifact_uri> [--engine <snip|rtk> | --snip | --rtk] [--db <path>] [--blob-dir <path>] [--json]',
+          );
+        }
+        const { runOutputFilter } = await import('./commands/output.js');
+        const report = await runOutputFilter({
+          sourceOrUri,
+          engineSelection: {
+            engines: values.engine,
+            snip: values.snip,
+            rtk: values.rtk,
+          },
+          workspace: values.workspace,
+          project: values.project,
+          role: values.role,
+          session: values.session,
+          cwd: values.cwd,
+          command: values.command,
+          exitCode: values['exit-code'],
+          dbPath: values.db,
+          blobDir: values['blob-dir'],
+          readStdin: io.readStdin,
+        });
+        io.writeStdout(values.json ? `${JSON.stringify(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand === 'restore') {
+        const { values, positionals } = parseArgs({
+          args: argv.slice(2),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            query: { type: 'string' },
+            limit: { type: 'string' },
+            workspace: { type: 'string' },
+            project: { type: 'string' },
+            role: { type: 'string' },
+            session: { type: 'string' },
+            db: { type: 'string' },
+            'blob-dir': { type: 'string' },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: true,
+        });
+        if (values.help) {
+          const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+          if (values.json) {
+            io.writeStdout(`${JSON.stringify(buildHelpReport('output restore', rootDir))}\n`);
+          } else {
+            io.writeStdout(formatHelpText('output restore', rootDir));
+          }
+          return EXIT_CODES.OK;
+        }
+        if (positionals.length > 1) {
+          throw new ProcessError(
+            EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+            'INVALID_SCHEMA_OR_ARGS',
+            'Uso esperado: aether output restore [artifact_uri] [--query <termo>] [--db <path>] [--blob-dir <path>] [--json]',
+          );
+        }
+        const { runOutputRestore } = await import('./commands/output.js');
+        const report = runOutputRestore({
+          artifactUri: positionals[0],
+          query: values.query,
+          limit: values.limit,
+          workspace: values.workspace,
+          project: values.project,
+          role: values.role,
+          session: values.session,
+          dbPath: values.db,
+          blobDir: values['blob-dir'],
+        });
+        io.writeStdout(values.json ? `${JSON.stringify(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);
+        return EXIT_CODES.OK;
+      }
+
+      throw new ProcessError(
+        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+        'INVALID_SCHEMA_OR_ARGS',
+        `Subcomando de "output" inválido ou ausente: ${subcommand ?? '(nenhum)'}`,
+        [{ supported: ['output offload', 'output filter', 'output restore'] }],
+      );
+    }
+
+    if (command === 'window') {
+      const subcommand = argv[1];
+
+      if (argv.length === 1 || subcommand === '--help' || subcommand === '-h') {
+        const { values } = parseArgs({
+          args: argv.slice(1),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('window', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('window', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand === 'inspect') {
+        const { values } = parseArgs({
+          args: argv.slice(2),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            session: { type: 'string' },
+            workspace: { type: 'string' },
+            project: { type: 'string' },
+            role: { type: 'string' },
+            profile: { type: 'string' },
+            'input-limit': { type: 'string' },
+            'output-reserve': { type: 'string' },
+            'lacuna-ratio': { type: 'string' },
+            'safe-boundary': { type: 'boolean', default: false },
+            db: { type: 'string' },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+        if (values.help) {
+          const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+          if (values.json) {
+            io.writeStdout(`${JSON.stringify(buildHelpReport('window inspect', rootDir))}\n`);
+          } else {
+            io.writeStdout(formatHelpText('window inspect', rootDir));
+          }
+          return EXIT_CODES.OK;
+        }
+        const { runWindowInspect } = await import('./commands/window.js');
+        const report = runWindowInspect({
+          session: values.session ?? '',
+          workspace: values.workspace,
+          project: values.project,
+          role: values.role,
+          profilePath: values.profile,
+          inputLimit: values['input-limit'],
+          outputReserve: values['output-reserve'],
+          lacunaRatio: values['lacuna-ratio'],
+          safeBoundary: values['safe-boundary'],
+          dbPath: values.db,
+        });
+        io.writeStdout(values.json ? `${JSON.stringify(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand === 'maintain') {
+        const { values } = parseArgs({
+          args: argv.slice(2),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            session: { type: 'string' },
+            'expected-revision': { type: 'string' },
+            workspace: { type: 'string' },
+            project: { type: 'string' },
+            role: { type: 'string' },
+            profile: { type: 'string' },
+            'input-limit': { type: 'string' },
+            'output-reserve': { type: 'string' },
+            'lacuna-ratio': { type: 'string' },
+            engine: { type: 'string', multiple: true },
+            snip: { type: 'boolean', default: false },
+            rtk: { type: 'boolean', default: false },
+            'safe-boundary': { type: 'boolean', default: false },
+            db: { type: 'string' },
+            'blob-dir': { type: 'string' },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+        if (values.help) {
+          const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+          if (values.json) {
+            io.writeStdout(`${JSON.stringify(buildHelpReport('window maintain', rootDir))}\n`);
+          } else {
+            io.writeStdout(formatHelpText('window maintain', rootDir));
+          }
+          return EXIT_CODES.OK;
+        }
+        const { runWindowMaintain } = await import('./commands/window.js');
+        const report = await runWindowMaintain({
+          session: values.session ?? '',
+          expectedRevision: values['expected-revision'] ?? '',
+          workspace: values.workspace,
+          project: values.project,
+          role: values.role,
+          profilePath: values.profile,
+          inputLimit: values['input-limit'],
+          outputReserve: values['output-reserve'],
+          lacunaRatio: values['lacuna-ratio'],
+          engines: values.engine,
+          snip: values.snip,
+          rtk: values.rtk,
+          safeBoundary: values['safe-boundary'],
+          dbPath: values.db,
+          blobDir: values['blob-dir'],
+        });
+        io.writeStdout(values.json ? `${JSON.stringify(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);
+        return EXIT_CODES.OK;
+      }
+
+      throw new ProcessError(
+        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+        'INVALID_SCHEMA_OR_ARGS',
+        `Subcomando de "window" inválido ou ausente: ${subcommand ?? '(nenhum)'}`,
+        [{ supported: ['window inspect', 'window maintain'] }],
+      );
+    }
+
     throw new ProcessError(
       EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
       'INVALID_SCHEMA_OR_ARGS',
       `Comando desconhecido ou ausente: ${command ?? '(nenhum)'}`,
-      [{ supported: ['doctor', 'describe', 'contracts list', 'contracts validate', 'context admit', 'version', 'help'] }],
+      [
+        {
+          supported: [
+            'doctor',
+            'describe',
+            'contracts list',
+            'contracts validate',
+            'context admit',
+            'output offload',
+            'output filter',
+            'output restore',
+            'window inspect',
+            'window maintain',
+            'version',
+            'help',
+          ],
+        },
+      ],
     );
   }, io);
 }

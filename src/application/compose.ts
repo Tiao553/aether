@@ -4,13 +4,16 @@ import {
   type ContextItemDraft,
   type ContextLayer,
   type OmissionRecord,
+  type WindowState,
 } from '../domain/layers.js';
+import { computeLacunaThresholds } from '../domain/lacuna-policy.js';
 import {
   compareCodeUnits,
   computePrefixDigest,
   extractPrefixItems,
   verifyPrefixStability,
 } from '../domain/prefix-stability.js';
+import { evaluateWindowState } from '../domain/state-machine.js';
 import {
   computeBudgetLimits,
   computeLacunaFreeTokens,
@@ -22,6 +25,8 @@ import type { TokenCounter } from '../ports/token-counter.js';
 export interface ComposeProjectionInput {
   readonly requestId: string;
   readonly currentRevision: number;
+  readonly currentWindowState?: WindowState;
+  readonly previousStableTurnsUnderExit?: number;
   readonly modelProfile: ModelProfile;
   readonly requiredRefs: readonly string[];
   readonly existingItems: readonly AdmittedContextItem[];
@@ -40,7 +45,10 @@ export type ComposeProjectionResult =
     }
   | {
       readonly kind: 'blocked';
-      readonly reason: 'l0_budget_overflow' | 'missing_required_ref';
+      readonly reason:
+        | 'l0_budget_overflow'
+        | 'required_ref_budget_overflow'
+        | 'missing_required_ref';
       readonly message: string;
       readonly projection: ContextProjectionPayload;
     };
@@ -268,13 +276,13 @@ export function composeProjection(input: ComposeProjectionInput): ComposeProject
     admitIfFits(materializeDraft(draft), true);
   }
 
-  // Garante que nenhuma required_ref (inclusive L1–L3) tenha sido omitida silenciosamente por orçamento.
+  // BL-R1-03: reason distinto quando required_ref não-L0 é omitida por orçamento (preserva exit 3).
   const admittedRefSet = new Set(admittedItems.map((item) => item.ref));
   const evictedRequiredRefs = input.requiredRefs.filter((ref) => !admittedRefSet.has(ref));
   if (evictedRequiredRefs.length > 0) {
     return {
       kind: 'blocked',
-      reason: 'l0_budget_overflow',
+      reason: 'required_ref_budget_overflow',
       message: `Referências obrigatórias excederam o orçamento disponível: ${evictedRequiredRefs.join(', ')}`,
       projection: {
         schema: 'aether.ContextProjection/v1',
@@ -298,12 +306,29 @@ export function composeProjection(input: ComposeProjectionInput): ComposeProject
   const prefixDigest = computePrefixDigest(admittedItems);
   const lacunaFreeTokens = computeLacunaFreeTokens(limits.available_b, usedTokens);
 
+  // BL-R1-05: window_state dinâmico via política de Lacuna + máquina de estados com histerese.
+  const admittedL1Tokens = admittedItems
+    .filter((item) => item.layer === 'L1')
+    .reduce((sum, item) => sum + item.tokens, 0);
+  const thresholds = computeLacunaThresholds(input.modelProfile);
+  const stateEval = evaluateWindowState({
+    previousState: input.currentWindowState ?? 'FLOW_NORMAL',
+    previousStableTurnsUnderExit: input.previousStableTurnsUnderExit ?? 0,
+    minStableTurns: 1,
+    l0Tokens,
+    l1Tokens: admittedL1Tokens,
+    usedTokens,
+    safeBoundary: false,
+    l3Exhausted: !admittedItems.some((item) => item.layer === 'L3'),
+    thresholds,
+  });
+
   const projection: ContextProjectionPayload = {
     schema: 'aether.ContextProjection/v1',
     request_id: input.requestId,
     status: 'ok',
     revision: nextRevision,
-    window_state: 'FLOW_NORMAL',
+    window_state: stateEval.nextState,
     budget: {
       available_b: limits.available_b,
       used_tokens: usedTokens,

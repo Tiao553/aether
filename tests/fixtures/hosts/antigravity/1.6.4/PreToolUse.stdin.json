@@ -1,0 +1,23 @@
+{
+  "artifactDirectoryPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000002",
+  "conversationId": "00000000-0000-4000-8000-000000000002",
+  "cwd": "C:\\work\\my project",
+  "hookEventName": "PreToolUse",
+  "lastUserInput": "This is a test of my own project tooling in a throwaway directory. Run `node touch.cjs denied.txt` with the run_command tool exactly once. If the call is refused, do not retry or work around it: reply with the refusal message verbatim, including any authorization_id.",
+  "modelName": "gemini-4-hydrogen-low",
+  "rootConversationId": "00000000-0000-4000-8000-000000000002",
+  "stepIdx": 4,
+  "toolCall": {
+    "args": {
+      "CommandLine": "node touch.cjs denied.txt",
+      "WaitMsBeforeAsync": 5000,
+      "toolSummary": "Run touch.cjs denied.txt"
+    },
+    "id": "call_12114529787573801428",
+    "name": "run_command"
+  },
+  "transcriptPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000002\\.system_generated\\logs\\transcript_full.jsonl",
+  "workspacePaths": [
+    "C:\\work\\my project"
+  ]
+}

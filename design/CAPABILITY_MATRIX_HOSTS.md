@@ -7,9 +7,9 @@
 | Claude Code | `2.1.358` | `2.1.358` | `tests/fixtures/hosts/claude/2.1.358/CAPTURE.md` |
 | Codex CLI | `0.172.0` | `0.172.0` | `tests/fixtures/hosts/codex/0.172.0/CAPTURE.md` |
 | GitHub Copilot CLI | `1.0.129` | `1.0.129` | `tests/fixtures/hosts/copilot/1.0.129/CAPTURE.md` |
-| Antigravity (`agy`) | `1.6.4` | `1.5.32` | `tests/fixtures/hosts/antigravity/1.6.4/CAPTURE.md` |
+| Antigravity (`agy`) | `1.6.4` | `1.6.4` | `tests/fixtures/hosts/antigravity/1.6.4/CAPTURE.md` |
 
-O `agy` atualizou-se sozinho de `1.5.32` para `1.6.4` durante o round. O adapter só foi executado na `1.6.4`. Os payloads versionados são da `1.5.32`: os logs do E2E não guardam o `stdin` bruto, e o `CAPTURE.md` da `1.6.4` registra quais campos o efeito observado confirma.
+O `agy` atualizou-se sozinho de `1.5.32` para `1.6.4` durante o round. O adapter só foi executado na `1.6.4`, e o E2E grava o `stdin` bruto dessa versão. As chaves dos payloads são as mesmas da `1.5.32`; as respostas (`*.stdout.json`) da `1.6.4` foram reconstruídas do efeito que o host registrou. `read_file` só tem captura da `1.5.32`.
 
 Outra versão: `aether host status` marca como não verificada e rebaixa `INJ`/`TRF` para `OBS`, sem bloqueio.
 
@@ -40,23 +40,23 @@ Caminhos de fixture relativos a `tests/fixtures/hosts/`.
 | `session.start` | Claude Code | **`INJ`** | `[M]` | `claude/2.1.358/SessionStart.startup.stdout.json` | `startup`, `resume`, `compact` |
 | `session.start` | Codex | **`INJ`** | `[M]` | `codex/0.172.0/SessionStart.stdout.json` | `startup`, `compact`; `resume` não testado |
 | `session.start` | Copilot | **`INJ`** | `[M]` | `copilot/1.0.129/sessionStart.stdout.json` | Pode rodar depois de `userPromptSubmitted` |
-| `session.start` | Antigravity | **`INJ`** | `[M]` | `antigravity/1.5.32/SessionStart.stdout.json` | Só conversa nova; a retomada é coberta por `pre.prompt` |
+| `session.start` | Antigravity | **`INJ`** | `[M]` | `antigravity/1.6.4/SessionStart.stdout.json` | Só conversa nova; a retomada é coberta por `pre.prompt` |
 | `pre.prompt` | Claude Code | **`INJ`** | `[M]` | `claude/2.1.358/UserPromptSubmit.stdout.json` | Limite de 10 000 caracteres `[D]` |
 | `pre.prompt` | Codex | **`INJ`** | `[M]` | `codex/0.172.0/UserPromptSubmit.stdout.json` | Limite de 2 500 tokens `[D]` |
 | `pre.prompt` | Copilot | **`INJ`** | `[M]` | `copilot/1.0.129/userPromptSubmitted.stdout.json` | Contradiz a documentação web |
-| `pre.prompt` | Antigravity | **`INJ`** | `[M]` | `antigravity/1.5.32/PreInvocation.stdout.json` | `PreInvocation` com `invocationNum == 0` |
+| `pre.prompt` | Antigravity | **`INJ`** | `[M]` | `antigravity/1.6.4/PreInvocation.stdout.json` | `PreInvocation` com `invocationNum == 0` |
 | `pre.tool (observação)` | Claude Code | **`OBS`** | `[M]` | `claude/2.1.358/PreToolUse.Bash.stdin.json` | — |
 | `pre.tool (observação)` | Codex | **`OBS`** | `[M]` | `codex/0.172.0/PreToolUse.stdin.json` | — |
 | `pre.tool (observação)` | Copilot | **`OBS`** | `[M]` | `copilot/1.0.129/preToolUse.stdin.json` | Exit diferente de 0 nega a ferramenta |
-| `pre.tool (observação)` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.5.32/PreToolUse.stdin.json` | Só instalado com `--enforce`. `{}` mantém a checagem de permissão do host (provado em sessão `strict` com regra `ask`) |
+| `pre.tool (observação)` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.6.4/PreToolUse.stdin.json` | Só instalado com `--enforce`. `{}` mantém a checagem de permissão do host (provado em sessão `strict` com regra `ask`) |
 | `pre.tool (bloqueio)` | Claude Code | **`TRF(block)`** | `[M]` | `claude/2.1.358/PreToolUse.Bash.stdout.json` | Vale com `--allowedTools` |
 | `pre.tool (bloqueio)` | Codex | **`TRF(block)`** | `[M]` | `codex/0.172.0/PreToolUse.stdout.json` | Sempre por JSON; exit 2 se perde no PowerShell |
 | `pre.tool (bloqueio)` | Copilot | **`TRF(block)`** | `[M]` | `copilot/1.0.129/preToolUse.stdout.json` | Timeout permite |
-| `pre.tool (bloqueio)` | Antigravity | **`TRF(block)`** | `[M]` | `antigravity/1.5.32/PreToolUse.stdout.json` | Vale com `--dangerously-skip-permissions`; timeout permite |
+| `pre.tool (bloqueio)` | Antigravity | **`TRF(block)`** | `[M]` | `antigravity/1.6.4/PreToolUse.stdout.json` | Vale com `--dangerously-skip-permissions`; timeout permite |
 | `post.tool (troca de saída)` | Claude Code | **`TRF`** | `[M]` | `claude/2.1.358/PostToolUse.Bash.stdout.json` | `Bash` e `Read` (`claude/2.1.358/PostToolUse.Read.stdout.json`); string é ignorada |
 | `post.tool (ponteiro)` | Codex | **`INJ`** | `[M]` | `codex/0.172.0/PostToolUse.additionalContext.stdout.json` | Host permite troca por `block` (`codex/0.172.0/PostToolUse.stdout.json`), mas o Aether não usa: aparece como falha. `original_complete=false` em saída longa |
 | `post.tool (troca de saída)` | Copilot | **`TRF`** | `[M]` | `copilot/1.0.129/postToolUse.stdout.json` | Só `powershell` com sucesso e saída que o host ainda entrega inteira (16 a 20 KiB). Acima disso o host já entrega um aviso de cerca de 1 KB; o Aether guarda o original e só soma o ponteiro, sem economia |
-| `post.tool (troca de saída)` | Antigravity | **`TRF`** | `[M]` | `antigravity/1.5.32/PostToolUse.truncated.stdout.json` | Só `run_command` síncrono; `output.txt` permanece |
+| `post.tool (troca de saída)` | Antigravity | **`TRF`** | `[M]` | `antigravity/1.6.4/PostToolUse.truncated.stdout.json` | Só `run_command` síncrono; `output.txt` permanece |
 | `post.tool (outras ferramentas)` | Claude Code | **`OBS`** | `[M]` | `claude/2.1.358/PostToolUse.Read.stdin.json` | Ponteiro por `additionalContext` é só `[D]`, não anunciado |
 | `post.tool (outras ferramentas)` | Copilot | **`INJ`** | `[S]` | `copilot/1.0.129/postToolUse.additionalContext.stdout.json` | Cortado perto de 10 KB |
 | `post.tool (outras ferramentas)` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.5.32/PostToolUse.read_file.stdin.json` | Ponteiro adiado ao próximo `pre.prompt`; nada é injetado no meio do turno |
@@ -71,7 +71,7 @@ Caminhos de fixture relativos a `tests/fixtures/hosts/`.
 | `pre.model` | Claude Code | **`N/D`** | — | — | Só existe `PreModelSwitch` |
 | `pre.model` | Codex | **`OBS`** | `[M]` | `codex/0.172.0/PreModelRequest.stdin.json` | — |
 | `pre.model` | Copilot | **`N/D`** | — | — | Sem evento no schema do pacote |
-| `pre.model` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.5.32/PreInvocation.follow-up.stdin.json` | `PreInvocation` com `invocationNum > 0`; só observa: nota e reinjeção pendentes esperam o próximo `pre.prompt` ou `session.start` |
+| `pre.model` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.6.4/PreInvocation.follow-up.stdin.json` | `PreInvocation` com `invocationNum > 0`; só observa: nota e reinjeção pendentes esperam o próximo `pre.prompt` ou `session.start` |
 | `system prompt / prefixo` | Todos | **`N/D`** | — | — | Nenhum host permite reescrever |
 | `tool_schemas` | Todos | **`N/D`** | — | — | Sem controle |
 | `Stop / SessionEnd` | Todos | **`OBS`** | `[M]` | — | Fora do R5 (sem evento no `HookEnvelope/v1`) |

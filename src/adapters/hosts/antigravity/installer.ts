@@ -1,17 +1,17 @@
 /** Declarative install data for the Antigravity CLI. All file I/O lives in the host-install use case. */
-import { join, parse } from 'node:path';
+import { join } from 'node:path';
 import { EXIT_CODES, ProcessError } from '../../../contracts/exit-codes.js';
 import type { ConfigEntry, HostInstaller, InstallContext, JsonValue } from '../../../ports/host-bridge.js';
+import { HOOK_TIMEOUT_SECONDS, hookPath } from '../shared/install.js';
 
 /**
- * Only what the adapter itself ran against (`scripts/e2e/antigravity.mjs`). The 1.5.32 capture proves the
+ * Only what the adapter itself ran against (`scripts/e2e/antigravity.mjs`). The 1.5.32 capture proves
  * payload shapes, not this adapter.
  */
 export const PROVEN_VERSIONS = ['1.6.4'] as const;
 /** Our named hook: the only top-level member of hooks.json this adapter ever touches. */
 const HOOK_NAME = 'aether';
 const MARKER = 'hook run --host antigravity';
-const HOOK_TIMEOUT_SECONDS = 10;
 const MAX_COMMAND_CHARS = 8000;
 /**
  * The host runs the string through `cmd /s /c` (`sh -c` elsewhere) after expanding `~`. Inside double
@@ -22,15 +22,7 @@ const MAX_COMMAND_CHARS = 8000;
 const UNQUOTABLE = /["%!$`]|\p{Cc}|\\\\|(?:^|[\\/ '=])~/u;
 
 function quoted(path: string, label: string): string {
-  const trimmed = path.replace(/(?<=[^\\/:])[\\/]+$/, '');
-  if (UNQUOTABLE.test(trimmed) || trimmed === parse(trimmed).root || /^[A-Za-z]:[\\/]*$/.test(trimmed)) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Unsafe ${label} for an Antigravity hook command: ${path}`,
-    );
-  }
-  return `"${trimmed}"`;
+  return `"${hookPath(path, label, 'an Antigravity hook command', (trimmed) => UNQUOTABLE.test(trimmed))}"`;
 }
 
 function entries(context: InstallContext): readonly ConfigEntry[] {

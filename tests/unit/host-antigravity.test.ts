@@ -1,8 +1,8 @@
-/** Antigravity translator and installer against the native 1.5.32 captures. */
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+/** Antigravity translator and installer against the native captures of both versions (1.5.32, 1.6.4). */
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { hostAdapter } from '../../src/adapters/hosts/antigravity/index.js';
 import { loadSchemaRegistry, resolvePackageRoot } from '../../src/contracts/registry.js';
 import { ContractValidator } from '../../src/contracts/validator.js';
@@ -15,12 +15,19 @@ import type {
 } from '../../src/ports/host-bridge.js';
 
 const ROOT = resolvePackageRoot();
-const FIXTURES = join(ROOT, 'tests', 'fixtures', 'hosts', 'antigravity', '1.5.32');
+const CAPTURES = join(ROOT, 'tests', 'fixtures', 'hosts', 'antigravity');
+/** What differs between the captured sessions; the payload shapes are the same. */
+const VERSIONS = [
+  { version: '1.5.32', command: 'node gen.js small', head: 'HEAD-' },
+  { version: '1.6.4', command: 'node emit-nonce.cjs', head: 'AETHER-BIGFIRST-' },
+] as const;
+let dir = join(CAPTURES, '1.6.4');
+const captured = (version: string, name: string): boolean => existsSync(join(CAPTURES, version, name));
 const { translator, installer, capabilities } = hostAdapter;
 const IO: HookIo = { env: {}, homeDir: join('/home', 'user'), tmpDir: '/tmp' };
 
 const fixture = (name: string): Record<string, unknown> =>
-  JSON.parse(readFileSync(join(FIXTURES, name), 'utf8')) as Record<string, unknown>;
+  JSON.parse(readFileSync(join(dir, name), 'utf8')) as Record<string, unknown>;
 
 const invocation = (payload: Record<string, unknown>, nativeEventArg: string | null = null) => ({
   payload,
@@ -40,7 +47,11 @@ const render = (response: HookResponse, name: string): string =>
 
 const output = (payload: Record<string, unknown>): ToolOutput => normalizedPayload(payload).tool!.output!;
 
-describe('antigravity translator (AT-523)', () => {
+describe.each(VERSIONS)('antigravity translator (AT-523), $version', ({ version }) => {
+  beforeAll(() => {
+    dir = join(CAPTURES, version);
+  });
+
   it.each([
     ['SessionStart', 'session.start'],
     ['PreInvocation', 'pre.prompt'],
@@ -51,7 +62,7 @@ describe('antigravity translator (AT-523)', () => {
     ['PostToolUse.truncated', 'post.tool'],
     ['PostToolUse.read_file', 'post.tool'],
     ['PostToolUse.background', 'post.tool'],
-  ])('%s normalizes into a valid envelope', (name, event) => {
+  ].filter(([name]) => captured(version, `${name}.stdin.json`)))('%s normalizes into a valid envelope', (name, event) => {
     const result = normalized(`${name}.stdin.json`);
     expect(result).toMatchObject({ event, canInject: true, payloadRoot: 'C:\\work\\my project' });
     const validator = new ContractValidator(loadSchemaRegistry(ROOT), { eagerCompile: false });
@@ -69,7 +80,9 @@ describe('antigravity translator (AT-523)', () => {
   });
 
   it('rejects the events it does not install', () => {
-    for (const name of ['Stop', 'Stop.error', 'PostInvocation']) {
+    const names = ['Stop', 'Stop.error', 'PostInvocation'].filter((name) => captured(version, `${name}.stdin.json`));
+    expect(names).toEqual(expect.arrayContaining(['Stop', 'PostInvocation']));
+    for (const name of names) {
       expect(translator.normalize(invocation(fixture(`${name}.stdin.json`)), IO)).toEqual({
         ok: false,
         reason: 'unsupported_event',
@@ -104,12 +117,13 @@ describe('antigravity translator (AT-523)', () => {
   });
 
   it('uses the native ids to tell deliveries apart (C-10)', () => {
+    const post = fixture('PostToolUse.stdin.json');
     expect(normalized('PostToolUse.stdin.json')).toMatchObject({
-      discriminator: 'call_7735966641843992176:6',
+      discriminator: `${(post['toolCall'] as { id: string }).id}:${String(post['stepIdx'])}`,
       dedupWindowMs: null,
     });
     expect(normalized('PreInvocation.follow-up.stdin.json')).toMatchObject({
-      discriminator: '7:1',
+      discriminator: `${String(fixture('PreInvocation.follow-up.stdin.json')['initialNumSteps'])}:1`,
       dedupWindowMs: null,
     });
     expect(normalized('SessionStart.stdin.json')).toMatchObject({
@@ -120,18 +134,22 @@ describe('antigravity translator (AT-523)', () => {
   });
 });
 
-describe('antigravity tool output (AT-529, AT-530)', () => {
+describe.each(VERSIONS)('antigravity tool output (AT-529, AT-530), $version', ({ version, command, head }) => {
+  beforeAll(() => {
+    dir = join(CAPTURES, version);
+  });
+
   it('run_command is replaced and points at the step file of the host', () => {
     const short = output(fixture('PostToolUse.stdin.json'));
     expect(short).toMatchObject({
       delivery: 'replace',
       inlineComplete: true,
-      command: 'node gen.js small',
+      command,
       exitCode: 0,
     });
     const fixtureDir = String(fixture('PostToolUse.stdin.json')['artifactDirectoryPath']);
     expect(short.external).toMatchObject({
-      path: join(fixtureDir, '.system_generated', 'steps', '6', 'output.txt'),
+      path: join(fixtureDir, '.system_generated', 'steps', String(fixture('PostToolUse.stdin.json')['stepIdx']), 'output.txt'),
       allowedRoot: join(IO.homeDir, '.gemini', 'antigravity-cli', 'brain'),
       expectedBytes: null,
     });
@@ -139,10 +157,10 @@ describe('antigravity tool output (AT-529, AT-530)', () => {
     const long = output(fixture('PostToolUse.truncated.stdin.json'));
     expect(long).toMatchObject({ delivery: 'replace', inlineComplete: false, exitCode: 0 });
     // The head is the start of the file, which the preview repeats after its notice.
-    expect(long.external!.expectedHead).toMatch(/^Command exited with code 0\.\n\nCommand output:\nHEAD-/);
+    expect(long.external!.expectedHead!.startsWith(`Command exited with code 0.\n\nCommand output:\n${head}`)).toBe(true);
   });
 
-  it('read_file is never replaced; a window the model asked for is only observed', () => {
+  if (captured(version, 'PostToolUse.read_file.stdin.json')) it('read_file is never replaced; a window the model asked for is only observed', () => {
     const whole = fixture('PostToolUse.read_file.stdin.json');
     expect(output(whole)).toMatchObject({ delivery: 'defer', external: null, inlineComplete: false });
     const call = whole['toolCall'] as { args: Record<string, unknown> };
@@ -150,8 +168,11 @@ describe('antigravity tool output (AT-529, AT-530)', () => {
     expect(output(window).delivery).toBe('observe');
   });
 
-  it('a background command is deferred, and other tools never declare a file', () => {
+  if (captured(version, 'PostToolUse.background.stdin.json')) it('a background command is deferred', () => {
     expect(output(fixture('PostToolUse.background.stdin.json'))).toMatchObject({ delivery: 'defer', exitCode: 0 });
+  });
+
+  it('other tools never declare a file', () => {
     const mcp = fixture('PostToolUse.stdin.json');
     mcp['toolCall'] = { id: 'call_1', name: 'call_mcp_tool', args: {} };
     expect(output(mcp)).toMatchObject({ delivery: 'defer', external: null });
@@ -202,7 +223,11 @@ describe('antigravity compaction marker', () => {
   });
 });
 
-describe('antigravity responses (AT-523, AT-528, AT-533)', () => {
+describe.each(VERSIONS)('antigravity responses (AT-523, AT-528, AT-533), $version', ({ version }) => {
+  beforeAll(() => {
+    dir = join(CAPTURES, version);
+  });
+
   it('matches the shapes that had a native effect', () => {
     for (const name of ['SessionStart', 'PreInvocation']) {
       const expected = fixture(`${name}.stdout.json`) as {
@@ -213,10 +238,13 @@ describe('antigravity responses (AT-523, AT-528, AT-533)', () => {
     }
     const deny = fixture('PreToolUse.stdout.json') as { reason: string };
     expect(JSON.parse(render({ kind: 'deny', reason: deny.reason }, 'PreToolUse.stdin.json'))).toEqual(deny);
-    const replaced = fixture('PostToolUse.stdout.json') as { overwriteResult: string };
-    expect(
-      JSON.parse(render({ kind: 'replace_output', text: replaced.overwriteResult }, 'PostToolUse.stdin.json')),
-    ).toEqual(replaced);
+    // 1.6.4 only replaced the long output; 1.5.32 also a short one.
+    const names = ['PostToolUse', 'PostToolUse.truncated'].filter((name) => captured(version, `${name}.stdout.json`));
+    expect(names).toContain('PostToolUse.truncated');
+    for (const name of names) {
+      const replaced = fixture(`${name}.stdout.json`) as { overwriteResult: string };
+      expect(JSON.parse(render({ kind: 'replace_output', text: replaced.overwriteResult }, `${name}.stdin.json`))).toEqual(replaced);
+    }
   });
 
   it('answers {} wherever the host cannot express it, and never allows', () => {
@@ -224,7 +252,9 @@ describe('antigravity responses (AT-523, AT-528, AT-533)', () => {
     expect(render({ kind: 'inject', text: 'x' }, 'PreToolUse.stdin.json')).toBe('{}');
     expect(render({ kind: 'inject', text: 'x' }, 'PostToolUse.stdin.json')).toBe('{}');
     expect(render({ kind: 'deny', reason: 'x' }, 'PostToolUse.stdin.json')).toBe('{}');
-    expect(render({ kind: 'replace_output', text: 'x' }, 'PostToolUse.read_file.stdin.json')).toBe('{}');
+    const other = { ...fixture('PostToolUse.stdin.json'), toolCall: { id: 'i', name: 'read_file', args: {} } };
+    const response = { kind: 'replace_output', text: 'x' } as const;
+    expect(translator.render(response, invocation(other), normalizedPayload(other))).toBe('{}');
   });
 
   it('declares only what was proven', () => {

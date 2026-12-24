@@ -353,7 +353,7 @@ The reports are `aether.HostDetectReport/v1`, `aether.HostPlanReport/v1`, `aethe
 | Field | Report | Meaning |
 |-------|--------|---------|
 | `enforce` | install, status | `--enforce` was asked for. |
-| `enforce_active` | install, status | Tools can be refused: enforcing entries on a proven version and a valid `TaskAuthorization` of this scope. A revoked or expired authorization still counts: it refuses every tool. |
+| `enforce_active` | install, status | What the hook would do: tools can be refused. Needs enforcing entries on a proven version and a readable, valid `TaskAuthorization`. A revoked, expired or other-scope authorization counts too: it refuses every tool. |
 | `proven_versions` | status | Host versions the adapter was run against. |
 | `consistency` | status | `ok`, `entries_missing`, `entries_modified`, `manifest_corrupt`, `not_installed`, or `UNKNOWN` when the host could not be checked. |
 
@@ -363,8 +363,8 @@ The reports are `aether.HostDetectReport/v1`, `aether.HostPlanReport/v1`, `aethe
 |---------|---------|
 | `authorization_missing` | `--enforce` is installed and no valid authorization of this scope exists. |
 | `authorization_unreadable` | The same, and the named provider files could not be read or are invalid. |
-| `authorization_out_of_scope` | Only authorizations of other scopes exist: every tool is refused. |
-| `provider_files_ignored` | A valid authorization applies; the named files were skipped. |
+| `authorization_out_of_scope` | Only authorizations of other scopes exist: blocking is active and every tool is refused. |
+| `provider_files_ignored` | A valid authorization decides; the named files were skipped. |
 | `unverified_host_version` | The host is not a proven version. |
 | `enforce_removed` | `install` or `plan` without `--enforce` over an install that had it. |
 | `manifest_root_mismatch` | `uninstall` of a moved project removed the entries it recognized. |

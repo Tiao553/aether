@@ -139,6 +139,13 @@ describe('capability matrix (AT-541)', () => {
     }
   });
 
+  it('backs every INJ, TRF and blocking cell with a capture of the proven version', () => {
+    const versions = versionRows();
+    for (const row of capabilityRows().filter((r) => claims(r.kind))) {
+      expect(row.fixture!.split('/')[1], `${row.capability} ${row.host}`).toBe(versions.get(row.host)!.proven);
+    }
+  });
+
   it('matches what each adapter declares, event by event', () => {
     const rows = capabilityRows();
     const proofOf = { model: 'M', 'host-stub': 'S', 'host-no-model': 'H', doc: 'D', none: '—' } as const;

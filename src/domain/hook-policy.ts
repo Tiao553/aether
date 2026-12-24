@@ -1,7 +1,7 @@
 /** Deterministic hook policy. Host-agnostic: limits and capabilities come in as data. */
 import { createHash } from 'node:crypto';
-import type { EventCapability, InjectionLimit } from '../ports/host-bridge.js';
 import { revalidateAuthorization, type TaskAuthorizationPayload } from './authorization.js';
+import type { EventCapability, InjectionLimit } from './host-capability.js';
 import type { ScopeRef } from './layers.js';
 import { canonicalJson, compareCodeUnits } from './prefix-stability.js';
 

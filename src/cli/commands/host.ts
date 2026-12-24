@@ -3,6 +3,7 @@ import { chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { HOST_BINARY_NAMES, loadHostAdapter } from '../../adapters/hosts/registry.js';
+import { hostFiles } from '../../adapters/hosts/shared/host-files.js';
 import { createProcessRunner, resolveBinary } from '../../adapters/hosts/shared/host-process.js';
 import {
   assertStatusTarget,
@@ -78,6 +79,7 @@ export function createHostInstallDeps(packageRoot: string): HostInstallDeps {
   const contracts = (): ContractValidator =>
     (validator ??= new ContractValidator(loadSchemaRegistry(packageRoot, manifest), { eagerCompile: false }));
   return {
+    files: hostFiles,
     now: () => new Date(),
     aetherVersion: manifest.cli_version,
     homeDir: homedir(),

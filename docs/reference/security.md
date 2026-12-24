@@ -53,6 +53,7 @@ SQL always uses bound parameters, and `git` runs without a shell. A pre-commit h
 
 What the hooks do **not** do:
 
+- **The restore command in a pointer says `node`, not a full path.** The model runs it in its own shell. If that shell is `cmd.exe` and its folder holds a `node.exe`, as a cloned repository may, that file runs instead of Node.js. PowerShell does not search the current folder. Look for a `node.exe` in a repository you did not create, and read a command before you approve it.
 - **Offloading is not redaction.** `.aether/blobs/` keeps the original output, secrets included, and Antigravity keeps its own copy.
 - **`--enforce` is not a sandbox.** It applies only to proven host versions and when the authorization file can be read. When the hook cannot decide (an error or its internal deadline), the tool runs. If Node.js itself cannot start, Copilot refuses tools. Modes that approve tools on their own are not all covered.
 - **Project hook files hold absolute paths of your machine.** Do not commit them.

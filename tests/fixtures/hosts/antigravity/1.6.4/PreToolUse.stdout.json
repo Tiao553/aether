@@ -1,0 +1,4 @@
+{
+  "decision": "deny",
+  "reason": "Aether blocked this tool call: authorization_revoked (authorization_id auth-revoked-2dc6c0cc)"
+}

@@ -1,6 +1,6 @@
 /**
- * Antigravity CLI (`agy`) hook payloads <-> normalized events. Shapes come from the 1.5.32 native
- * capture. No `runtimeVersion`: the hook environment carries only the conversation id.
+ * Antigravity CLI (`agy`) hook payloads <-> normalized events. Shapes come from the native captures of
+ * 1.5.32 and 1.6.4. No `runtimeVersion`: the hook environment carries only the conversation id.
  */
 import { closeSync, fstatSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -15,9 +15,8 @@ import {
   type ToolOutput,
 } from '../../../ports/host-bridge.js';
 import { asRecord, readNumber, readString, readText } from '../shared/payload.js';
+import { REPEAT_WINDOW_MS, headOf } from '../shared/translate.js';
 
-const REPEAT_WINDOW_MS = 5000;
-const EXPECTED_HEAD_CHARS = 200;
 const OUTPUT_MAX_AGE_MS = 10 * 60_000;
 const TRANSCRIPT_TAIL_BYTES = 2 * 1024 * 1024;
 const SHELL_TOOL = 'run_command';
@@ -98,8 +97,7 @@ function stepOutput(
   if (artifacts === null || step === null) return null;
   const marker = truncated ? PREVIEW_MARKER.exec(result) : null;
   const shown = truncated ? (marker ? result.slice(marker.index + marker[0].length) : '') : result;
-  // Never end in half a surrogate pair or half a CRLF.
-  const head = shown.slice(0, EXPECTED_HEAD_CHARS).replace(/[\r\uD800-\uDBFF]$/, '');
+  const head = headOf(shown);
   return {
     path: join(artifacts, '.system_generated', 'steps', String(step), 'output.txt'),
     allowedRoot: brainDir(io),

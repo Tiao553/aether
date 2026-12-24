@@ -8,7 +8,8 @@ import { loadJsonFiles } from '../../src/adapters/fixture-providers/fixture-prov
 import { translator as copilot } from '../../src/adapters/hosts/copilot/translator.js';
 import { readExternalOutput } from '../../src/adapters/hosts/shared/output-source.js';
 import { SqliteHookStateStore } from '../../src/adapters/sqlite/hook-state-store.js';
-import { binaryIdentity, runHook, type HookRunResult } from '../../src/application/hook-run.js';
+import { runHook, type HookRunResult } from '../../src/application/hook-run.js';
+import { hostFiles } from '../../src/adapters/hosts/shared/host-files.js';
 import { createHookDeps } from '../../src/cli/hook-entry.js';
 import { loadSchemaRegistry } from '../../src/contracts/registry.js';
 import { ContractValidator } from '../../src/contracts/validator.js';
@@ -40,7 +41,7 @@ beforeEach(() => {
       schema: 'aether.HostIntegrationManifest/v1',
       host: 'claude',
       host_version: FAKE_VERSION,
-      host_binary: binaryIdentity(process.execPath),
+      host_binary: hostFiles.binaryIdentity(process.execPath),
       scope: SCOPE,
     }),
   );
@@ -99,7 +100,7 @@ async function deliver(
     enforce: options.enforce ?? false,
     nodePath: process.execPath,
     binPath: join(dir, 'bin.js'),
-    deps: createHookDeps(),
+    deps: createHookDeps(hostFiles),
   });
   result.commit();
   return result;

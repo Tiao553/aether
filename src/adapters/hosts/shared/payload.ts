@@ -4,7 +4,6 @@ import type { ProofType } from '../../../ports/host-bridge.js';
 export type { ProofType };
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-export const NATIVE_SESSION_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
 /**
  * Parse time grows with the number of values, not of bytes: 200 000 take about 0.3 s here, while

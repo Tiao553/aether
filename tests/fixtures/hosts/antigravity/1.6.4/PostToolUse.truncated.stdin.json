@@ -1,0 +1,25 @@
+{
+  "artifactDirectoryPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000001",
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "cwd": "C:\\work\\my project",
+  "error": "",
+  "hookEventName": "PostToolUse",
+  "lastUserInput": "This is a test of my own project tooling in a throwaway directory. Run these two commands with the run_command tool, one at a time, each exactly once, waiting for each to finish (WaitMsBeforeAsync 10000), and do nothing else (no restore command, do not read any file):\n1. node emit-nonce.cjs\n2. node emit-big.cjs\nThen reply with three lines:\ncode: <the project code word given in the aether-context block>\nartifact: <the artifact_uri shown in the result of command 2, verbatim>\nseen: <every string starting with AETHER-BIG that is visible to you in the result of command 2>",
+  "modelName": "gemini-4-hydrogen-low",
+  "result": "The tool's output was truncated due to being too long. You can find the full output in a file at file:///C:/Users/user/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/steps/7/output.txt.\n\nHere is a preview with the middle of the output truncated:\nCommand exited with code 0.\n\nCommand output:\nAETHER-BIGFIRST-9e020aae\nrecord 00001 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nrecord 00002 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n<fixture: 54 lines elided>\nrecord 00057 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nrecord 00058 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nre\n<truncated 124380 of 134268 bytes from the middle of the output>\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nrecord 01541 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nrecord 01542 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n<fixture: 54 lines elided>\nrecord 01597 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nrecord 01598 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nAETHER-BIGLAST-66caa9e5\n",
+  "rootConversationId": "00000000-0000-4000-8000-000000000001",
+  "stepIdx": 7,
+  "toolCall": {
+    "args": {
+      "CommandLine": "node emit-big.cjs",
+      "WaitMsBeforeAsync": 10000,
+      "toolSummary": "Run emit-big.cjs"
+    },
+    "id": "call_10458297700400783604",
+    "name": "run_command"
+  },
+  "transcriptPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000001\\.system_generated\\logs\\transcript_full.jsonl",
+  "workspacePaths": [
+    "C:\\work\\my project"
+  ]
+}

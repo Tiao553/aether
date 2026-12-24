@@ -203,7 +203,10 @@ describe('codex: installed hooks, executed as the host would', () => {
   it('AT-503: one command string per event, and nothing else at the top level', () => {
     const document = JSON.parse(readFileSync(box.configPath(), 'utf8')) as Record<string, unknown>;
     expect(Object.keys(document)).toEqual(['hooks']);
-    expect(command('SessionStart')).toBe(`node "${DIST_BIN}" hook run --host codex --root "${box.root}"`);
+    // Windows: node by full path, so that cmd.exe cannot take one from the project.
+    const node =
+      process.platform === 'win32' ? `${process.execPath.slice(0, 3)}"${process.execPath.slice(3)}"` : 'node';
+    expect(command('SessionStart')).toBe(`${node} "${DIST_BIN}" hook run --host codex --root "${box.root}"`);
     expect(box.configPath()).toBe(join(box.root, '.codex', 'hooks.json'));
   });
 

@@ -3,7 +3,6 @@
  * Nothing about a particular host lives here; adapters supply the data.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { DomainDecisionError, ProcessError, redactMessage } from '../contracts/exit-codes.js';
 import { assertNoSymlinkAncestors, isUncPath } from '../contracts/path-safety.js';
@@ -27,6 +26,7 @@ import { canonicalJson, compareCodeUnits } from '../domain/prefix-stability.js';
 import type { ModelProfile } from '../domain/token-budget.js';
 import type { ContextProvider } from '../ports/context-provider.js';
 import type { HookStatePort } from '../ports/hook-state.js';
+import type { HostFiles } from '../ports/host-files.js';
 import {
   NEUTRAL_OUTPUT,
   type HookIo,
@@ -45,6 +45,7 @@ import {
   type ProviderFile,
   type ProviderFilesResult,
 } from './authorization-source.js';
+import { MANIFEST_SCHEMA, readManifestFile } from './host-manifest.js';
 import type { PostToolRuntime } from './hook-post-tool.js';
 
 export type { ProviderFile };
@@ -57,7 +58,6 @@ export const HOOK_MODEL_PROFILE: ModelProfile = {
 };
 
 const NATIVE_SESSION_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
-const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 /** Context files admission understands; one that fails its schema is skipped like a broken one. */
 const CONTEXT_SCHEMAS = new Set(['themis.TaskHandoff/v3', 'metis.Contribution/v1', 'logos.OntologyProjection/v1']);
 const LEASE_POLL_MS = 25;
@@ -73,6 +73,7 @@ export interface HookRuntime extends PostToolRuntime {
 }
 
 export interface HookRunDeps {
+  readonly files: HostFiles;
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
   readonly validator: () => Promise<ContractValidator>;
@@ -144,21 +145,17 @@ function nothing(reason: string, effect = 'observe'): Outcome {
   return { response: NONE, effect, reason };
 }
 
-function isDirectory(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
 /** The process cwd never takes part: the root is `--root` or the payload directory. */
-export function resolveHookRoot(rootFlag: string | null, payloadRoot: string | null): string | null {
+export function resolveHookRoot(
+  files: HostFiles,
+  rootFlag: string | null,
+  payloadRoot: string | null,
+): string | null {
   const raw = rootFlag ?? payloadRoot;
   if (raw === null || !isAbsolute(raw) || isUncPath(raw) || raw.includes('\0')) return null;
   const root = resolve(raw);
   const aetherDir = join(root, '.aether');
-  if (!isDirectory(aetherDir)) return null;
+  if (!files.isDirectory(aetherDir)) return null;
   assertNoSymlinkAncestors(aetherDir, 'hook root');
   return root;
 }
@@ -169,34 +166,24 @@ export const AETHER_GITIGNORE_LINES = ['/.gitignore', '/hosts/', '/aether.db*', 
  * Keeps local Aether state out of Git. Creates `<base>/.aether/.gitignore`, or appends only the
  * missing lines, leaving the user's bytes and line endings as they are.
  */
-export function ensureAetherGitignore(base: string): void {
+export function ensureAetherGitignore(files: HostFiles, base: string): void {
   const dir = join(base, '.aether');
   const path = join(dir, '.gitignore');
   assertNoSymlinkAncestors(path, '.aether/.gitignore');
-  mkdirSync(dir, { recursive: true });
-  const current = existsSync(path) ? readFileSync(path, 'utf8') : null;
+  files.makeDirs(dir);
+  const current = files.exists(path) ? files.read(path).toString('utf8') : null;
   const present = new Set((current ?? '').split('\n').map((line) => line.replace(/^\uFEFF/, '').trimEnd()));
   const missing = AETHER_GITIGNORE_LINES.filter((line) => !present.has(line));
   if (missing.length === 0) return;
   const eol = current?.includes('\r\n') ? '\r\n' : '\n';
   const block = missing.map((line) => `${line}${eol}`).join('');
-  if (current === null) writeFileSync(path, block);
-  else appendFileSync(path, current === '' || current.endsWith('\n') ? block : `${eol}${block}`);
+  if (current === null) files.writeText(path, block);
+  else files.appendText(path, current === '' || current.endsWith('\n') ? block : `${eol}${block}`);
 }
 
-/** One stat of the executable; null when it cannot be read. */
-export function binaryIdentity(path: string): HostBinaryIdentity | null {
-  try {
-    const stat = statSync(path);
-    return stat.isFile() ? { path, size: stat.size, mtime_ms: Math.trunc(stat.mtimeMs) } : null;
-  } catch {
-    return null;
-  }
-}
-
-export function isSameBinary(recorded: HostBinaryIdentity | null): boolean {
+export function isSameBinary(files: HostFiles, recorded: HostBinaryIdentity | null): boolean {
   if (recorded === null || isUncPath(recorded.path)) return false;
-  const now = binaryIdentity(recorded.path);
+  const now = files.binaryIdentity(recorded.path);
   return now !== null && now.size === recorded.size && now.mtime_ms === recorded.mtime_ms;
 }
 
@@ -208,21 +195,20 @@ function readBinary(value: unknown): HostBinaryIdentity | null {
 }
 
 /** Light read (no Ajv) of the facts the install wrote down. */
-export function readInstallFacts(base: string, host: HostId): HostInstallFacts | null {
+export function readInstallFacts(files: HostFiles, base: string, host: HostId): HostInstallFacts | null {
   const path = join(base, '.aether', 'hosts', `${host}.json`);
-  if (!existsSync(path)) return null;
+  if (!files.exists(path)) return null;
   assertNoSymlinkAncestors(path, 'host manifest');
-  if (statSync(path).size > MAX_MANIFEST_BYTES) return null;
-  let doc: Record<string, unknown>;
-  try {
-    doc = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-  } catch (err: unknown) {
-    throw new Error(`.aether/hosts/${host}.json: ${safeErrorMessage(err)}`);
+  const file = readManifestFile(files, path);
+  if (file.kind === 'invalid_json') {
+    throw new Error(`.aether/hosts/${host}.json: ${safeErrorMessage(file.error)}`);
   }
+  if (file.kind !== 'ok') return null;
+  const doc = file.document as Record<string, unknown>;
   const scope = doc['scope'] as Record<string, unknown> | undefined;
   const { workspace_id, project_id, role } = scope ?? {};
   if (
-    doc['schema'] !== 'aether.HostIntegrationManifest/v1' ||
+    doc['schema'] !== MANIFEST_SCHEMA ||
     doc['host'] !== host ||
     typeof doc['host_version'] !== 'string' ||
     typeof workspace_id !== 'string' ||
@@ -448,7 +434,7 @@ async function onInjectable(ctx: Context, runtime: HookRuntime): Promise<Outcome
 
   let delta: Delta = { changed: [], removed: [] };
   let blocked = false;
-  if (existsSync(ctx.providersDir)) {
+  if (ctx.input.deps.files.exists(ctx.providersDir)) {
     const sync = await syncProviders(ctx, runtime);
     blocked = sync.blocked;
     const session = runtime.store.getSession(sessionId);
@@ -613,9 +599,9 @@ export async function runHook(input: HookRunInput): Promise<HookRunResult> {
   let leased = false;
   let claimed = false;
   const resolveRoot = (payloadRoot: string | null): string | null => {
-    const found = resolveHookRoot(input.rootFlag, payloadRoot);
+    const found = resolveHookRoot(deps.files, input.rootFlag, payloadRoot);
     // Before any database, blob or telemetry write: a user-scope install never ran in this project.
-    if (found !== null) ensureAetherGitignore(found);
+    if (found !== null) ensureAetherGitignore(deps.files, found);
     return found;
   };
   const abandon = (): void => {
@@ -637,11 +623,11 @@ export async function runHook(input: HookRunInput): Promise<HookRunResult> {
     event = normalized.event;
     root = resolveRoot(event.payloadRoot);
     if (root === null) return silent('neutral', 'no_root');
-    const facts = readInstallFacts(input.rootFlag !== null ? root : io.homeDir, host);
+    const facts = readInstallFacts(deps.files, input.rootFlag !== null ? root : io.homeDir, host);
     if (!facts) return silent('neutral', 'not_installed');
     hostVersion =
       adapter.translator.runtimeVersion?.(io) ??
-      (isSameBinary(facts.hostBinary) ? facts.hostVersion : 'UNKNOWN');
+      (isSameBinary(deps.files, facts.hostBinary) ? facts.hostVersion : 'UNKNOWN');
     if (!NATIVE_SESSION_ID_RE.test(event.nativeSessionId)) return silent('neutral', 'invalid_session_id');
 
     const sessionId = `${host}:${event.nativeSessionId}`;

@@ -10,6 +10,7 @@ import {
   type ToolOutput,
 } from '../../../ports/host-bridge.js';
 import { asRecord, parseJsonObject, readString, readText, toIsoTimestamp } from '../shared/payload.js';
+import { REPEAT_WINDOW_MS, headOf, toolCallIdentity } from '../shared/translate.js';
 
 const EVENTS = {
   sessionStart: 'session.start',
@@ -26,8 +27,6 @@ const isNativeEvent = (name: string | null): name is NativeEvent =>
 
 /** The only tool whose long output is proven to be saved to a file and replaceable. */
 const SHELL_TOOL = 'powershell';
-const REPEAT_WINDOW_MS = 5000;
-const EXPECTED_HEAD_CHARS = 200;
 /** The host saves output only above this many bytes; a notice claiming less is not its own. */
 const SAVE_THRESHOLD_BYTES = 20_480;
 const MAX_NOTICE_AGE_MS = 10 * 60 * 1000;
@@ -54,9 +53,7 @@ function savedOutput(text: string, io: HookIo): ExternalOutput | null {
   const preview = PREVIEW_RE.exec(text);
   if (!preview) return null;
   const start = preview.index + preview[0].length;
-  const head = text
-    .slice(start, start + EXPECTED_HEAD_CHARS)
-    .replace(/[\r\uD800-\uDBFF]$/, '');
+  const head = headOf(text.slice(start));
   if (head === '') return null;
   return {
     path,
@@ -125,13 +122,11 @@ function normalize({ payload, nativeEventArg }: NativeInvocation, io: HookIo): N
   let dedupWindowMs: number | null = timestamp === null ? REPEAT_WINDOW_MS : null;
   let tool: NormalizedHookEvent['tool'] = null;
   if (event === 'pre.tool' || event === 'post.tool') {
-    const name = readString(payload, 'toolName');
-    if (name === null) return { ok: false, reason: 'missing_tool_name' };
-    const callId = readString(payload, 'toolCallId');
-    // Without an id a second, different call would be taken for a duplicate.
-    if (callId === null && event === 'post.tool') return { ok: false, reason: 'missing_tool_call_id' };
-    discriminator = callId ?? '';
-    dedupWindowMs = callId === null ? REPEAT_WINDOW_MS : null;
+    const keys = { name: 'toolName', id: 'toolCallId', missingId: 'missing_tool_call_id' };
+    const call = toolCallIdentity(payload, keys, event === 'post.tool');
+    if (!call.ok) return call;
+    const { name, callId } = call;
+    ({ discriminator, dedupWindowMs } = call);
     tool = { name, callId, output: event === 'post.tool' ? toolOutput(payload, name, io) : null };
   }
 

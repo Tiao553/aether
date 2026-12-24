@@ -157,6 +157,41 @@ function smokeCommand(root) {
   }
 }
 
+/**
+ * A third-party hook that only keeps the raw stdin the host hands to hooks and answers `{}` (no
+ * decision). It shares hooks.json with Aether, so it also proves that the two live together. It goes
+ * first, by position and by name: a hook that runs after Aether gets `result` already replaced.
+ */
+const RECORDER = '0-stdin-recorder';
+const RECORDER_SOURCE = `const fs = require('node:fs');
+const [event, dir] = process.argv.slice(2);
+const chunks = [];
+process.stdin.on('data', (chunk) => chunks.push(chunk)).on('end', () => {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(dir + '/' + Date.now() + '-' + process.pid + '.' + event + '.stdin.json', Buffer.concat(chunks));
+  process.stdout.write('{}');
+});
+`;
+
+function addRecorder(root, dir) {
+  const script = join(root, 'record-stdin.cjs');
+  writeFileSync(script, RECORDER_SOURCE);
+  const handler = (event) => ({
+    type: 'command',
+    command: `"${process.execPath}" "${script}" ${event} "${dir}"`,
+    timeout: 10,
+  });
+  const tools = (event) => [{ matcher: '*', hooks: [handler(event)] }];
+  const path = join(root, '.agents', 'hooks.json');
+  const config = JSON.parse(readFileSync(path, 'utf8'));
+  const recorder = {
+    ...Object.fromEntries(['SessionStart', 'PreInvocation', 'PostInvocation', 'Stop'].map((e) => [e, [handler(e)]])),
+    PreToolUse: tools('PreToolUse'),
+    PostToolUse: tools('PostToolUse'),
+  };
+  writeFileSync(path, `${JSON.stringify({ [RECORDER]: recorder, ...config }, null, 2)}\n`);
+}
+
 export function antigravityScenario() {
   const codes = {
     n1: nonce('N1'),
@@ -206,15 +241,19 @@ export function antigravityScenario() {
       ctx.scope = installed.scope;
       if (installed.host_version !== ctx.store.version) throw new Error(`installed for ${installed.host_version}`);
       smokeCommand(ctx.root);
+      addRecorder(ctx.root, join(ctx.logDir, 'raw-stdin'));
       writeHandoff(ctx.root, ctx.scope, { objective: objective(codes.n1) });
       writeAuthorization(ctx.root, ctx.scope, { status: 'revoked', id: revoked });
     },
     cleanup(ctx) {
       const report = hostUninstall(HOST, ctx.root);
       const config = join(ctx.root, '.agents', 'hooks.json');
-      if (report.action !== 'deleted' || existsSync(config)) {
-        throw new Error(`uninstall left hooks.json behind (${report.action})`);
+      // Only the recorder may be left: every Aether entry is gone and the other hook is intact.
+      const left = existsSync(config) ? Object.keys(JSON.parse(readFileSync(config, 'utf8'))) : [];
+      if (report.action !== 'edited' || left.join() !== RECORDER) {
+        throw new Error(`uninstall did not leave just the third-party hook (${report.action}: ${left.join()})`);
       }
+      rmSync(config);
     },
     steps: [
       {

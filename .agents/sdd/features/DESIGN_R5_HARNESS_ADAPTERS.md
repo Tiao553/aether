@@ -15,7 +15,7 @@
 | **Evidência nativa** | `tests/fixtures/hosts/<host>/<versão>/CAPTURE.md` |
 | **Status** | `Ready for Build` |
 
-Versões provadas: Claude Code `2.1.358`, Codex `0.172.0`, Copilot CLI `1.0.129`, `agy` `1.5.32` (Windows 11, Node `24.19.0`). Linux e macOS não têm prova nativa. O repositório não tem KB TypeScript/SQLite: os padrões vêm do código existente e das capturas.
+Versões provadas: Claude Code `2.1.358`, Codex `0.172.0`, Copilot CLI `1.0.129`, `agy` `1.5.32` na captura e `1.6.4` no E2E do adapter (Windows 11, Node `24.19.0`). Linux e macOS não têm prova nativa. O repositório não tem KB TypeScript/SQLite: os padrões vêm do código existente e das capturas.
 
 ---
 
@@ -414,7 +414,8 @@ Entradas por host:
   "powershell": "exit 0", "bash": "exit 0", "timeout": 10 } ] }
 
 // codex: SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PreCompact, PreModelRequest
-{ "hooks": [ { "type": "command", "command": "node \"<bin.js>\" hook run --host codex --root \"<root>\"", "timeout": 10 } ] }
+// <node>: no Windows, caminho absoluto com as aspas depois da unidade (C:\"Program Files\nodejs\node.exe"), para o cmd.exe não pegar um node.exe do projeto; fora dele, `node`
+{ "hooks": [ { "type": "command", "command": "<node> \"<bin.js>\" hook run --host codex --root \"<root>\"", "timeout": 10 } ] }
 
 // copilot: sessionStart, userPromptSubmitted, preToolUse, postToolUse, preCompact
 { "type": "command", "exec": "<node>",
@@ -474,7 +475,7 @@ O manifesto é apagado por último. `.aether/aether.db`, blobs e providers ficam
 
 ### `status`
 
-Para cada host: `detected`, `version`, `verified`, `installed`, `consistency` (`ok` | `entries_missing` | `entries_modified` | `manifest_corrupt` | `not_installed`), `enforce`, `enforce_active`, `scope`, `capabilities[]`, `trust`, `experimental`, `warnings`. Versão não provada ou `UNKNOWN`: `INJ`/`TRF` rebaixados para `OBS`, `blocks=false` (REQ-514). Confiança: codex via `codex app-server` `hooks/list` (sem modelo; arquivo presente e hook ausente da lista = `pending`; falha = `UNKNOWN`); os outros três = `UNKNOWN` com o passo manual. Nunca lê `~/.claude.json`, `config.json` do Copilot nem `config.toml`. Entradas com `node`/`bin.js` inexistente geram `broken_command`.
+Para cada host: `detected`, `version`, `verified`, `installed`, `consistency` (`ok` | `entries_missing` | `entries_modified` | `manifest_corrupt` | `not_installed`), `enforce`, `enforce_active`, `scope`, `capabilities[]`, `trust`, `experimental`, `warnings`. Versão não provada ou `UNKNOWN`: `INJ`/`TRF` rebaixados para `OBS`, `blocks=false` (REQ-514). Confiança: codex via `codex app-server` `hooks/list` (sem modelo; arquivo presente e hook ausente da lista = `pending`; falha = `UNKNOWN`); os outros três = `UNKNOWN` com o passo manual. Nunca lê `~/.claude.json`, `config.json` do Copilot nem `config.toml`. Entradas com `node`/`bin.js` inexistente geram `broken_command`. `enforce_active` reflete o que o hook faria: com autorização válida só de outro escopo ele nega todas as ferramentas, então é `true`, com `authorization_out_of_scope`.
 
 `detect`: resolve cada binário no `PATH`×`PATHEXT` (`.exe` direto; `.cmd` via `cmd.exe /d /s /c` com argumento fixo `--version`), 5 s; ausente = `present:false`.
 
@@ -761,6 +762,21 @@ Dono = agente. Chunks 0, 1, 2, 4, 5 são sequenciais; só o 3 é paralelo (3X = 
 | 88 | 5 | delivery | `.agents/sdd/reports/RUNBOOK_R5_HARNESS_ADAPTERS.md` | Create | AT-547 |
 | 89 | 5 | delivery | `design/CAPABILITY_MATRIX_HOSTS.md` | Modify | AT-541 |
 | 90 | 5 | delivery | `tests/unit/host-matrix.test.ts` | Create | AT-541, AT-545, AT-547 |
+| 91 | R1 | fix-b | `src/application/authorization-source.ts` | Create | rodada 1, itens 3, 4 |
+| 92 | R1 | fix-b | `src/cli/provider-files.ts` | Create | rodada 1, itens 3, 4 |
+| 93 | R1 | fix-b | `src/contracts/safe-error.ts` | Create | rodada 1, item 5 |
+| 94 | R1 | fix-b | `src/contracts/safe-exec.ts` | Create | rodada 1, item 1 |
+| 95 | R1 | fix-b | `tests/unit/hook-remediation.test.ts` | Create | rodada 1, itens 2, 3, 5, 11, 14, 21, 24 |
+| 96 | R1 | fix-b | `tests/integration/host-hook-remediation.test.ts` | Create | rodada 1, itens 1, 15, 20 |
+| 97 | R1 | fix-a | `tests/unit/host-install-remediation.test.ts` | Create | rodada 1, itens 4 a 7, 9, 10, 12, 13, 16 a 19 |
+| 98 | R1 | fix-c | `src/domain/host-capability.ts` | Create | rodada 1, item 23 |
+| 99 | R1 | fix-c | `src/ports/host-files.ts` | Create | rodada 1, item 23 |
+| 100 | R1 | fix-c | `src/application/host-manifest.ts` | Create | rodada 1, item 23 |
+| 101 | R1 | fix-c | `src/adapters/hosts/shared/host-files.ts` | Create | rodada 1, item 23 |
+| 102 | R1 | fix-c | `src/adapters/hosts/shared/install.ts` | Create | rodada 1, item 23 |
+| 103 | R1 | fix-c | `src/adapters/hosts/shared/translate.ts` | Create | rodada 1, item 23 |
+| 104 | R1 | fix-c | `tests/unit/architecture.test.ts` | Create | rodada 1, item 23 |
+| 105 | R1 | fix-c | `tests/fixtures/hosts/antigravity/1.6.4/*.json` | Create | rodada 1, item 22 |
 
 Ninguém além do dono edita a linha. `tests/helpers/*`, `scripts/e2e/lib.mjs` e tudo do chunk 1 são somente leitura para o chunk 3; defeito no núcleo achado por um agente do chunk 3 é relatado ao orquestrador.
 
@@ -995,6 +1011,7 @@ Limites não cobertos: campos `powershell`/`bash` em `.claude` não são documen
 |---------|------|--------|---------|
 | 1.0 | `2026-12-24` | `design-agent` | Versão inicial, após a captura nativa dos 4 hosts |
 | 1.1 | `2026-12-24` | `build-agent` | Revisão independente do piloto (F1–F14): leitura do original pelo blob bruto, versão do host no hook (`runtimeVersion`, `host_binary`), ponteiro em vez de troca sem original ou sem versão provada, claim devolvido no prazo, `.gitignore`, `superseded_entries`, latência por evento. O schema do manifesto 15 ganhou `host_binary` (obrigatório) e `superseded_entries`; o texto em §Contrato é o resumo, o arquivo em `contracts/` é a fonte |
+| 1.2 | `2026-12-24` | `build-agent` | Correções da rodada 1 de validação: porta `host-files.ts`, tipos de capacidade no domínio, helpers comuns dos adapters, comando do Codex com `node` por caminho no Windows, fixtures do Antigravity 1.6.4, `enforce_active` igual ao que o hook faria |
 
 ## Next Step
 

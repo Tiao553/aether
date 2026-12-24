@@ -1,0 +1,15 @@
+{
+  "artifactDirectoryPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000001",
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "cwd": "C:\\work\\my project",
+  "hookEventName": "PreInvocation",
+  "initialNumSteps": 6,
+  "invocationNum": 1,
+  "lastUserInput": "This is a test of my own project tooling in a throwaway directory. Run these two commands with the run_command tool, one at a time, each exactly once, waiting for each to finish (WaitMsBeforeAsync 10000), and do nothing else (no restore command, do not read any file):\n1. node emit-nonce.cjs\n2. node emit-big.cjs\nThen reply with three lines:\ncode: <the project code word given in the aether-context block>\nartifact: <the artifact_uri shown in the result of command 2, verbatim>\nseen: <every string starting with AETHER-BIG that is visible to you in the result of command 2>",
+  "modelName": "gemini-4-hydrogen-low",
+  "rootConversationId": "00000000-0000-4000-8000-000000000001",
+  "transcriptPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000001\\.system_generated\\logs\\transcript_full.jsonl",
+  "workspacePaths": [
+    "C:\\work\\my project"
+  ]
+}

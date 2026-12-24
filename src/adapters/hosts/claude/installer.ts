@@ -1,24 +1,14 @@
 /** Declarative install data for Claude Code. All file I/O lives in the host-install use case. */
-import { join, parse } from 'node:path';
-import { EXIT_CODES, ProcessError } from '../../../contracts/exit-codes.js';
+import { join } from 'node:path';
 import type { ConfigEntry, HostInstaller, InstallContext } from '../../../ports/host-bridge.js';
+import { HOOK_TIMEOUT_SECONDS, hookPath, hooksProblems } from '../shared/install.js';
 
 export const PROVEN_VERSION = '2.1.358';
 const EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PreCompact'] as const;
-const HOOK_TIMEOUT_SECONDS = 10;
 
-/** Claude expands `${...}` inside args, and a filesystem root is not a project. */
-function safePath(path: string, label: string): string {
-  const trimmed = path.replace(/(?<=[^\\/:])[\\/]+$/, '');
-  if (trimmed.includes('${') || trimmed === parse(trimmed).root || /^[A-Za-z]:[\\/]*$/.test(trimmed)) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Unsafe ${label} for a Claude Code hook: ${path}`,
-    );
-  }
-  return trimmed;
-}
+/** Claude expands `${...}` inside args. */
+const safePath = (path: string, label: string): string =>
+  hookPath(path, label, 'a Claude Code hook', (trimmed) => trimmed.includes('${'));
 
 function entries(context: InstallContext): readonly ConfigEntry[] {
   const args = [
@@ -59,12 +49,7 @@ export const installer: HostInstaller = {
     context.root !== null
       ? join(context.root, '.claude', 'settings.local.json')
       : join(context.env['CLAUDE_CONFIG_DIR'] || join(context.homeDir, '.claude'), 'settings.json'),
-  validateConfig: (document) => {
-    const hooks = (document as Record<string, unknown>)['hooks'];
-    if (hooks === undefined) return [];
-    if (hooks === null || typeof hooks !== 'object' || Array.isArray(hooks)) return ['hooks must be an object'];
-    return Object.values(hooks).every(Array.isArray) ? [] : ['every hooks.<event> must be an array'];
-  },
+  validateConfig: hooksProblems,
   entries,
   warnings: (context) => [
     ...(context.scope === 'project'

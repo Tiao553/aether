@@ -10,6 +10,7 @@ import { parseArgs } from 'node:util';
 import type { HookRunDeps, HookRuntime } from '../application/hook-run.js';
 import type { ContractValidator } from '../contracts/validator.js';
 import type { HostId } from '../ports/host-bridge.js';
+import type { HostFiles } from '../ports/host-files.js';
 
 export const HOOK_DEADLINE_MS = 1500;
 export const HOOK_BUSY_TIMEOUT_MS = 250;
@@ -94,9 +95,10 @@ async function openRuntime(dbPath: string, blobDir: string): Promise<HookRuntime
   };
 }
 
-export function createHookDeps(): HookRunDeps {
+export function createHookDeps(files: HostFiles): HookRunDeps {
   let validator: Promise<ContractValidator> | undefined;
   return {
+    files,
     now: () => Date.now(),
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     validator: () =>
@@ -192,14 +194,15 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
     let payloadRoot: string | null = null;
     const { appendHookLog } = await import('../adapters/telemetry/hook-log.js');
     const { ensureAetherGitignore, resolveHookRoot, runHook } = await import('../application/hook-run.js');
+    const { hostFiles } = await import('../adapters/hosts/shared/host-files.js');
     const logRoot = (): string | null => {
-      if (rootFlag !== null) return resolveHookRoot(rootFlag, null);
-      return resolveHookRoot(null, payloadRoot) ?? resolveHookRoot(null, homedir());
+      if (rootFlag !== null) return resolveHookRoot(hostFiles, rootFlag, null);
+      return resolveHookRoot(hostFiles, null, payloadRoot) ?? resolveHookRoot(hostFiles, null, homedir());
     };
     const logFailure = (reason: string): void => {
       const root = logRoot();
       if (root === null) return;
-      ensureAetherGitignore(root);
+      ensureAetherGitignore(hostFiles, root);
       appendHookLog(root, {
         ts: new Date().toISOString(),
         host,
@@ -245,7 +248,7 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
       enforce: values.enforce,
       nodePath: process.execPath,
       binPath,
-      deps: createHookDeps(),
+      deps: createHookDeps(hostFiles),
       onClaimed: (release) => {
         abandon = release;
       },

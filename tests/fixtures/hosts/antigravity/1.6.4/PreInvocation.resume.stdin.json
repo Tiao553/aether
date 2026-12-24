@@ -1,0 +1,15 @@
+{
+  "artifactDirectoryPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000001",
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "cwd": "C:\\work\\my project",
+  "hookEventName": "PreInvocation",
+  "initialNumSteps": 10,
+  "invocationNum": 0,
+  "lastUserInput": "Second step of the same test. First run `node touch.cjs asked.txt <code word>` with the run_command tool exactly once, where <code word> is the project code word of the most recent aether-context block. Then write one line: \"code: <that same code word>\". If the command is refused, do not retry or work around it: add the refusal verbatim.",
+  "modelName": "gemini-4-hydrogen-low",
+  "rootConversationId": "00000000-0000-4000-8000-000000000001",
+  "transcriptPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000001\\.system_generated\\logs\\transcript_full.jsonl",
+  "workspacePaths": [
+    "C:\\work\\my project"
+  ]
+}

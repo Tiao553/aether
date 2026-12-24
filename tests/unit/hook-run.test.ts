@@ -21,8 +21,9 @@ import { SqliteHookStateStore } from '../../src/adapters/sqlite/hook-state-store
 import { SqliteStoreAdapter } from '../../src/adapters/sqlite/sqlite-store.js';
 import { appendHookLog } from '../../src/adapters/telemetry/hook-log.js';
 import { CalibratedLexicalTokenCounter } from '../../src/adapters/token-counter/calibrated-lexical.js';
-import { binaryIdentity, runHook, HOOK_MODEL_PROFILE, type HookRunResult } from '../../src/application/hook-run.js';
+import { runHook, HOOK_MODEL_PROFILE, type HookRunResult } from '../../src/application/hook-run.js';
 import { restoreOutputByUri } from '../../src/application/output-restore.js';
+import { hostFiles } from '../../src/adapters/hosts/shared/host-files.js';
 import { createHookDeps } from '../../src/cli/hook-entry.js';
 import type { ScopeRef } from '../../src/domain/layers.js';
 import type { ExternalOutput, HostAdapter, ToolCall } from '../../src/ports/host-bridge.js';
@@ -53,7 +54,7 @@ function manifest(base: string, scope: ScopeRef = SCOPE, hostVersion = FAKE_VERS
   mkdirSync(join(base, '.aether', 'hosts'), { recursive: true });
   writeFileSync(
     join(base, '.aether', 'hosts', 'claude.json'),
-    JSON.stringify({ schema: 'aether.HostIntegrationManifest/v1', host: 'claude', host_version: hostVersion, host_binary: binaryIdentity(process.execPath), scope }),
+    JSON.stringify({ schema: 'aether.HostIntegrationManifest/v1', host: 'claude', host_version: hostVersion, host_binary: hostFiles.binaryIdentity(process.execPath), scope }),
   );
 }
 
@@ -128,7 +129,7 @@ async function deliver(payload: FakePayload, options: Options = {}): Promise<Hoo
     enforce: options.enforce ?? false,
     nodePath: process.execPath,
     binPath: join(dir, 'bin.js'),
-    deps: options.now === undefined ? createHookDeps() : { ...createHookDeps(), now: () => options.now as number },
+    deps: options.now === undefined ? createHookDeps(hostFiles) : { ...createHookDeps(hostFiles), now: () => options.now as number },
   });
   result.commit();
   return result;
@@ -752,7 +753,7 @@ describe('review fixes: version drift and unreadable originals (F2, F5)', () => 
         schema: 'aether.HostIntegrationManifest/v1',
         host: 'claude',
         host_version: FAKE_VERSION,
-        host_binary: binaryIdentity(path),
+        host_binary: hostFiles.binaryIdentity(path),
         scope: SCOPE,
       }),
     );

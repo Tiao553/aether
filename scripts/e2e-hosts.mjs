@@ -95,7 +95,7 @@ const SESSION_START = {
   claude: { fixture: 'claude/2.1.358/SessionStart.startup.stdin.json', extra: [] },
   codex: { fixture: 'codex/0.172.0/SessionStart.stdin.json', extra: [] },
   copilot: { fixture: 'copilot/1.0.129/sessionStart.stdin.json', extra: ['--event', 'sessionStart'] },
-  antigravity: { fixture: 'antigravity/1.5.32/SessionStart.stdin.json', extra: ['--event', 'SessionStart'] },
+  antigravity: { fixture: 'antigravity/1.6.4/SessionStart.stdin.json', extra: ['--event', 'SessionStart'] },
 };
 
 /**

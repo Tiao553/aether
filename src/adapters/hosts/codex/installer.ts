@@ -1,7 +1,6 @@
 /** Declarative install data for Codex CLI, plus the read-only trust probe. */
 import { existsSync, realpathSync } from 'node:fs';
-import { join, parse, resolve } from 'node:path';
-import { EXIT_CODES, ProcessError } from '../../../contracts/exit-codes.js';
+import { join, resolve } from 'node:path';
 import type {
   ConfigEntry,
   HostInstaller,
@@ -10,6 +9,7 @@ import type {
   ProcessRunner,
   TrustStatus,
 } from '../../../ports/host-bridge.js';
+import { HOOK_TIMEOUT_SECONDS, hookPath, hooksProblems } from '../shared/install.js';
 import { asRecord, parseJsonObject, readString } from '../shared/payload.js';
 
 export const PROVEN_VERSION = '0.172.0';
@@ -21,7 +21,6 @@ const EVENTS = [
   'PreCompact',
   'PreModelRequest',
 ] as const;
-const HOOK_TIMEOUT_SECONDS = 10;
 const TRUST_TIMEOUT_MS = 10_000;
 /** Any other top-level key makes Codex discard the whole file. */
 const TOP_LEVEL_KEYS = new Set(['description', 'hooks']);
@@ -35,26 +34,26 @@ const TOP_LEVEL_KEYS = new Set(['description', 'hooks']);
 const UNQUOTABLE_RE = /["“”„$`%\u0000-\u001f]/;
 
 function quoted(path: string, label: string): string {
-  const trimmed = path.replace(/(?<=[^\\/:])[\\/]+$/, '');
-  if (
-    UNQUOTABLE_RE.test(trimmed) ||
-    (trimmed.startsWith('/') && trimmed.includes('\\')) ||
-    trimmed === parse(trimmed).root ||
-    /^[A-Za-z]:[\\/]*$/.test(trimmed)
-  ) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Unsafe ${label} for a Codex hook command: ${path}`,
-    );
-  }
-  return `"${trimmed}"`;
+  const unsafe = (trimmed: string): boolean =>
+    UNQUOTABLE_RE.test(trimmed) || (trimmed.startsWith('/') && trimmed.includes('\\'));
+  return `"${hookPath(path, label, 'a Codex hook command', unsafe)}"`;
+}
+
+const DRIVE_PATH_RE = /^[A-Za-z]:[\\/]/;
+
+/**
+ * cmd.exe, Codex's fallback shell, takes a bare `node` from the current directory first, so a
+ * Windows install names the executable by its full path. The quotes open after the drive: a first
+ * token that starts with a quote is only a string to PowerShell. POSIX shells search PATH only.
+ */
+function nodeToken(nodePath: string): string {
+  if (!DRIVE_PATH_RE.test(nodePath)) return 'node';
+  return `${nodePath.slice(0, 3)}${quoted(nodePath.slice(3), 'node path')}`;
 }
 
 function entries(context: InstallContext): readonly ConfigEntry[] {
-  // `node` by name: a quoted executable as first token would need `&` in PowerShell and break cmd.
   const command = [
-    'node',
+    nodeToken(context.nodePath),
     quoted(context.binPath, 'bin.js path'),
     'hook run --host codex',
     ...(context.root !== null ? ['--root', quoted(context.root, 'project root')] : []),
@@ -77,14 +76,7 @@ function validateConfig(document: JsonValue): readonly string[] {
   const unknown = Object.keys(document as Record<string, unknown>)
     .filter((key) => !TOP_LEVEL_KEYS.has(key))
     .map((key) => `unknown top-level key "${key}": codex discards the whole file`);
-  const hooks = (document as Record<string, unknown>)['hooks'];
-  if (hooks === undefined) return unknown;
-  if (hooks === null || typeof hooks !== 'object' || Array.isArray(hooks)) {
-    return [...unknown, 'hooks must be an object'];
-  }
-  return Object.values(hooks).every(Array.isArray)
-    ? unknown
-    : [...unknown, 'every hooks.<event> must be an array'];
+  return [...unknown, ...hooksProblems(document)];
 }
 
 /** Codex reports absolute paths that may differ in casing, separators or 8.3 names. */
@@ -185,7 +177,9 @@ export const installer: HostInstaller = {
   warnings: (context) => [
     `codex runs these hooks only after you approve them: ${HOW_TO_APPROVE}; until then they are silently skipped`,
     'approval is tied to the file path, hook position and command: approve again after a reinstall, a move or a reorder',
-    'the hook command runs `node` from the PATH of the codex session',
+    ...(DRIVE_PATH_RE.test(context.nodePath)
+      ? []
+      : ['the hook command runs `node` from the PATH of the codex session']),
     ...(context.scope === 'project'
       ? ['.codex/hooks.json holds absolute paths of this machine: do not commit it']
       : []),

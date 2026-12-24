@@ -1,5 +1,14 @@
 /** Port between the host adapters and the hook / install use cases. Types and constants only. */
+import type {
+  CapabilityClass,
+  EventCapability,
+  InjectionLimit,
+  LogicalEvent,
+  ProofType,
+} from '../domain/host-capability.js';
 import type { ScopeRef } from '../domain/layers.js';
+
+export type { CapabilityClass, EventCapability, InjectionLimit, LogicalEvent, ProofType };
 
 export const HOST_IDS = ['claude', 'codex', 'copilot', 'antigravity'] as const;
 export type HostId = (typeof HOST_IDS)[number];
@@ -12,17 +21,7 @@ export const NEUTRAL_OUTPUT: Readonly<Record<HostId, string>> = {
   antigravity: '{}',
 };
 
-export type LogicalEvent =
-  | 'session.start'
-  | 'pre.prompt'
-  | 'pre.tool'
-  | 'post.tool'
-  | 'pre.model'
-  | 'compaction';
-
 export type InstallScope = 'project' | 'user';
-export type CapabilityClass = 'OBS' | 'INJ' | 'TRF' | 'N/D';
-export type ProofType = 'model' | 'host-stub' | 'host-no-model' | 'doc' | 'none';
 
 export type JsonValue =
   | null
@@ -101,12 +100,6 @@ export type HookResponse =
   | { readonly kind: 'inject'; readonly text: string }
   | { readonly kind: 'deny'; readonly reason: string }
   | { readonly kind: 'replace_output'; readonly text: string };
-
-export interface InjectionLimit {
-  readonly maxBytes?: number;
-  readonly maxChars?: number;
-  readonly maxTokens?: number;
-}
 
 export interface HostTranslator {
   readonly injectionLimit: InjectionLimit;
@@ -187,15 +180,6 @@ export interface HostInstaller {
   entries(context: InstallContext): readonly ConfigEntry[];
   warnings(context: InstallContext): readonly string[];
   trustStatus(context: InstallContext, run: ProcessRunner): Promise<TrustStatus>;
-}
-
-export interface EventCapability {
-  readonly event: LogicalEvent;
-  readonly nativeEvents: readonly string[];
-  readonly capability: CapabilityClass;
-  readonly blocks: boolean;
-  readonly proof: ProofType;
-  readonly note: string | null;
 }
 
 export interface HostAdapter {

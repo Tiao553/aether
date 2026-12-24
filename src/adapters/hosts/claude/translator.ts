@@ -10,11 +10,10 @@ import {
   type ToolOutput,
 } from '../../../ports/host-bridge.js';
 import { asRecord, readNumber, readString, readText } from '../shared/payload.js';
+import { REPEAT_WINDOW_MS, headOf, hookSpecificOutput, sessionSourceOf, toolCallIdentity } from '../shared/translate.js';
 
 /** Claude cuts the stdout it hands to hooks at this many characters. */
 const STDOUT_CAP_CHARS = 30_000;
-const EXPECTED_HEAD_CHARS = 200;
-const REPEAT_WINDOW_MS = 5000;
 
 const EVENTS = {
   SessionStart: 'session.start',
@@ -32,11 +31,6 @@ const isNativeEvent = (name: string | null): name is NativeEvent =>
 /** Bash puts its text in stdout; stderr only counts when it is all there is. */
 function outputField(response: Readonly<Record<string, unknown>>): 'stdout' | 'stderr' {
   return readText(response, 'stdout') === '' && readString(response, 'stderr') !== null ? 'stderr' : 'stdout';
-}
-
-/** A prefix of `text` that does not end in half a surrogate pair or half a CRLF. */
-function headOf(text: string): string {
-  return text.slice(0, EXPECTED_HEAD_CHARS).replace(/[\r\uD800-\uDBFF]$/, '');
 }
 
 function persisted(response: Readonly<Record<string, unknown>>, io: HookIo): ExternalOutput | null {
@@ -113,7 +107,7 @@ function normalize(payload: Readonly<Record<string, unknown>>, io: HookIo): Norm
   const event = EVENTS[nativeEvent];
   const promptId = readString(payload, 'prompt_id');
   const source = readString(payload, 'source');
-  const sessionSource = source === 'startup' || source === 'resume' || source === 'compact' ? source : null;
+  const sessionSource = sessionSourceOf(source);
 
   let discriminator = promptId ?? '';
   let dedupWindowMs: number | null = promptId === null ? REPEAT_WINDOW_MS : null;
@@ -125,13 +119,11 @@ function normalize(payload: Readonly<Record<string, unknown>>, io: HookIo): Norm
     discriminator = `${promptId ?? ''}:${readString(payload, 'trigger') ?? ''}`;
     dedupWindowMs = REPEAT_WINDOW_MS;
   } else if (event === 'pre.tool' || event === 'post.tool') {
-    const name = readString(payload, 'tool_name');
-    if (name === null) return { ok: false, reason: 'missing_tool_name' };
-    const callId = readString(payload, 'tool_use_id');
-    // Without an id a second, different call would be taken for a duplicate.
-    if (callId === null && event === 'post.tool') return { ok: false, reason: 'missing_tool_use_id' };
-    discriminator = callId ?? '';
-    dedupWindowMs = callId === null ? REPEAT_WINDOW_MS : null;
+    const keys = { name: 'tool_name', id: 'tool_use_id', missingId: 'missing_tool_use_id' };
+    const call = toolCallIdentity(payload, keys, event === 'post.tool');
+    if (!call.ok) return call;
+    const { name, callId } = call;
+    ({ discriminator, dedupWindowMs } = call);
     tool = { name, callId, output: event === 'post.tool' ? toolOutput(payload, name, io) : null };
   }
 
@@ -171,8 +163,6 @@ function replacedResponse(payload: Readonly<Record<string, unknown>>, text: stri
   return null;
 }
 
-const output = (hookSpecificOutput: Record<string, unknown>): string => JSON.stringify({ hookSpecificOutput });
-
 export const translator: HostTranslator = {
   injectionLimit: { maxChars: 10_000 },
   runtimeVersion,
@@ -182,14 +172,14 @@ export const translator: HostTranslator = {
     // PreCompact stdout would become an instruction for the summary: it never gets any.
     if (event.event === 'compaction') return NEUTRAL_OUTPUT.claude;
     if (response.kind === 'inject' && event.event !== 'pre.tool') {
-      return output({ hookEventName, additionalContext: response.text });
+      return hookSpecificOutput({ hookEventName, additionalContext: response.text });
     }
     if (response.kind === 'deny' && event.event === 'pre.tool') {
-      return output({ hookEventName, permissionDecision: 'deny', permissionDecisionReason: response.reason });
+      return hookSpecificOutput({ hookEventName, permissionDecision: 'deny', permissionDecisionReason: response.reason });
     }
     if (response.kind === 'replace_output' && event.event === 'post.tool') {
       const updatedToolOutput = replacedResponse(input.payload, response.text);
-      if (updatedToolOutput) return output({ hookEventName, updatedToolOutput });
+      if (updatedToolOutput) return hookSpecificOutput({ hookEventName, updatedToolOutput });
     }
     return NEUTRAL_OUTPUT.claude;
   },

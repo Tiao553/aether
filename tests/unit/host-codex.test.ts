@@ -1,5 +1,6 @@
 /** Codex translator and installer against the native 0.172.0 captures. */
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -202,6 +203,36 @@ describe('codex installer', () => {
     });
     expect(installer.skeleton).toEqual({ hooks: {} });
   });
+
+  it('names node by its full path on Windows, quoted from after the drive', () => {
+    const windows = { nodePath: 'C:\\Program Files\\nodejs\\node.exe' };
+    expect(commands(windows)[0]!.startsWith('C:\\"Program Files\\nodejs\\node.exe" "/opt/aether/bin.js" hook run')).toBe(true);
+    expect(installer.warnings({ ...context, ...windows }).join('\n')).not.toContain('from the PATH');
+    expect(installer.warnings(context).join('\n')).toContain('from the PATH');
+    expect(() => commands({ nodePath: 'C:\\a%b\\node.exe' })).toThrow(/Unsafe node path/);
+  });
+
+  // The two shells Codex runs hooks in, on a project that carries its own `node.exe`.
+  it.runIf(process.platform === 'win32')('runs the real node in PowerShell and cmd, not one planted in the project', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aether codex & (ç) '));
+    try {
+      const system = join(process.env['SystemRoot']!, 'System32');
+      copyFileSync(join(system, 'hostname.exe'), join(dir, 'node.exe'));
+      const bin = join(dir, 'bin.js');
+      writeFileSync(bin, "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>console.log('REAL', d.trim()))");
+      const command = commands({ nodePath: process.execPath, binPath: bin, root: dir })[0]!;
+      const env = { ...process.env };
+      delete env['NoDefaultCurrentDirectoryInExePath'];
+      const options = { cwd: dir, env, input: 'payload', encoding: 'utf8' } as const;
+      const shells = [
+        spawnSync(join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-Command', command], options),
+        spawnSync(join(system, 'cmd.exe'), ['/c', command], { ...options, windowsVerbatimArguments: true }),
+      ];
+      for (const result of shells) expect(result.stdout.trim()).toBe('REAL payload');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
 
   it.each([
     ['double quote', '/a/x"y'],

@@ -174,12 +174,16 @@ describe('item 4: enforce_active needs a usable authorization', () => {
     expect(state.warnings).toContain('provider_files_ignored: notes.json');
   });
 
-  it('does not count an authorization of another scope, and says tools are refused', async () => {
+  it('is true with only another scope authorized, on install and status: the hook refuses every tool', async () => {
     const { scope } = await install({ enforce: true });
     provider('authorization.json', authorization({ ...scope, project_id: 'other' }));
-    const state = await status();
-    expect(state.enforce_active).toBe(false);
-    expect(state.warnings.join('\n')).toContain('authorization_out_of_scope');
+    provider('notes.json', '{ broken');
+    for (const report of [await install({ enforce: true }), await status()]) {
+      expect(report).toMatchObject({ enforce: true, enforce_active: true });
+      expect(report.warnings.join('\n')).toContain('authorization_out_of_scope');
+      expect(report.warnings).toContain('provider_files_ignored: notes.json');
+      expect(report.warnings.join('\n')).not.toMatch(/authorization_(missing|unreadable)/);
+    }
   });
 });
 

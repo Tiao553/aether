@@ -7,8 +7,8 @@ import {
   type ToolOutput,
 } from '../../../ports/host-bridge.js';
 import { readString, readText } from '../shared/payload.js';
+import { REPEAT_WINDOW_MS, hookSpecificOutput, sessionSourceOf, toolCallIdentity } from '../shared/translate.js';
 
-const REPEAT_WINDOW_MS = 5000;
 /** Codex cuts long tool output before the hook sees it and says so inside the text. */
 const TRUNCATION_RE = /^Warning: truncated output \(original token count: \d+\)|…\d+ (?:tokens|chars) truncated…/m;
 
@@ -51,7 +51,7 @@ function normalize(payload: Readonly<Record<string, unknown>>): NormalizeResult 
   const event = EVENTS[nativeEvent];
   const turnId = readString(payload, 'turn_id');
   const source = readString(payload, 'source');
-  const sessionSource = source === 'startup' || source === 'resume' || source === 'compact' ? source : null;
+  const sessionSource = sessionSourceOf(source);
 
   let discriminator = turnId ?? '';
   let dedupWindowMs: number | null = turnId === null ? REPEAT_WINDOW_MS : null;
@@ -68,13 +68,11 @@ function normalize(payload: Readonly<Record<string, unknown>>): NormalizeResult 
     discriminator = requestId ?? turnId ?? '';
     dedupWindowMs = requestId === null ? REPEAT_WINDOW_MS : null;
   } else if (event === 'pre.tool' || event === 'post.tool') {
-    const name = readString(payload, 'tool_name');
-    if (name === null) return { ok: false, reason: 'missing_tool_name' };
-    const callId = readString(payload, 'tool_use_id');
-    // Without an id a second, different call would be taken for a duplicate.
-    if (callId === null && event === 'post.tool') return { ok: false, reason: 'missing_tool_use_id' };
-    discriminator = callId ?? '';
-    dedupWindowMs = callId === null ? REPEAT_WINDOW_MS : null;
+    const keys = { name: 'tool_name', id: 'tool_use_id', missingId: 'missing_tool_use_id' };
+    const call = toolCallIdentity(payload, keys, event === 'post.tool');
+    if (!call.ok) return call;
+    const { name, callId } = call;
+    ({ discriminator, dedupWindowMs } = call);
     tool = { name, callId, output: event === 'post.tool' ? toolOutput(payload, name) : null };
   }
 
@@ -97,8 +95,6 @@ function normalize(payload: Readonly<Record<string, unknown>>): NormalizeResult 
   };
 }
 
-const output = (hookSpecificOutput: Record<string, unknown>): string => JSON.stringify({ hookSpecificOutput });
-
 export const translator: HostTranslator = {
   // Codex spills additionalContext above 2 500 tokens (documented, not tested).
   injectionLimit: { maxTokens: 2300 },
@@ -107,11 +103,11 @@ export const translator: HostTranslator = {
   render(response, _input, event) {
     const hookEventName = event.nativeEvent;
     if (response.kind === 'inject' && event.canInject) {
-      return output({ hookEventName, additionalContext: response.text });
+      return hookSpecificOutput({ hookEventName, additionalContext: response.text });
     }
     // Only JSON blocks: under `pwsh -Command` an exit 2 reaches Codex as 1 and the tool runs.
     if (response.kind === 'deny' && event.event === 'pre.tool') {
-      return output({ hookEventName, permissionDecision: 'deny', permissionDecisionReason: response.reason });
+      return hookSpecificOutput({ hookEventName, permissionDecision: 'deny', permissionDecisionReason: response.reason });
     }
     return NEUTRAL_OUTPUT.codex;
   },

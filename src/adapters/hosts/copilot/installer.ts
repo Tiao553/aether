@@ -1,11 +1,10 @@
 /** Declarative install data for GitHub Copilot CLI. All file I/O lives in the host-install use case. */
-import { join, parse } from 'node:path';
-import { EXIT_CODES, ProcessError } from '../../../contracts/exit-codes.js';
+import { join } from 'node:path';
 import type { ConfigEntry, HostInstaller, InstallContext, JsonValue } from '../../../ports/host-bridge.js';
+import { HOOK_TIMEOUT_SECONDS, hookPath, hooksProblems } from '../shared/install.js';
 
 export const PROVEN_VERSION = '1.0.129';
 export const EVENTS = ['sessionStart', 'userPromptSubmitted', 'preToolUse', 'postToolUse', 'preCompact'] as const;
-const HOOK_TIMEOUT_SECONDS = 10;
 
 /**
  * Any non-zero exit of a `preToolUse` hook denies the tool. `bin.js` is therefore imported instead
@@ -14,17 +13,8 @@ const HOOK_TIMEOUT_SECONDS = 10;
 export const LOADER = "import(require('node:url').pathToFileURL(process.argv[1]).href).catch(()=>{})";
 
 /** `exec` + `args` involve no shell, so only paths that are no file or project at all are refused. */
-function safePath(path: string, label: string): string {
-  const trimmed = path.replace(/(?<=[^\\/:])[\\/]+$/, '');
-  if (/[\0\r\n]/.test(trimmed) || trimmed === parse(trimmed).root || /^[A-Za-z]:[\\/]*$/.test(trimmed)) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Unsafe ${label} for a Copilot CLI hook: ${path}`,
-    );
-  }
-  return trimmed;
-}
+const safePath = (path: string, label: string): string =>
+  hookPath(path, label, 'a Copilot CLI hook', (trimmed) => /[\0\r\n]/.test(trimmed));
 
 function entries(context: InstallContext): readonly ConfigEntry[] {
   const exec = safePath(context.nodePath, 'node path');
@@ -57,12 +47,10 @@ function entries(context: InstallContext): readonly ConfigEntry[] {
 }
 
 function validateConfig(document: JsonValue): readonly string[] {
-  const { version, hooks } = document as Record<string, unknown>;
+  const { version } = document as Record<string, unknown>;
   // Copilot rejects a file with any other version, so entries added to it would never run.
   if (version !== undefined && version !== 1) return ['version must be 1'];
-  if (hooks === undefined) return [];
-  if (hooks === null || typeof hooks !== 'object' || Array.isArray(hooks)) return ['hooks must be an object'];
-  return Object.values(hooks).every(Array.isArray) ? [] : ['every hooks.<event> must be an array'];
+  return hooksProblems(document);
 }
 
 export const installer: HostInstaller = {

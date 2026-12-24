@@ -22,7 +22,7 @@ import { DatabaseSync } from 'node:sqlite';
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HOOK_DEADLINE_MS } from '../../src/cli/hook-entry.js';
-import { binaryIdentity } from '../../src/application/hook-run.js';
+import { hostFiles } from '../../src/adapters/hosts/shared/host-files.js';
 import { resolvePackageRoot } from '../../src/contracts/registry.js';
 import { FAKE_VERSION } from '../helpers/fake-host-adapter.js';
 
@@ -62,7 +62,7 @@ function project(options: { handoff?: string } = {}): string {
   for (const host of HOSTS) {
     writeFileSync(
       join(root, '.aether', 'hosts', `${host}.json`),
-      JSON.stringify({ schema: 'aether.HostIntegrationManifest/v1', host, host_version: FAKE_VERSION, host_binary: binaryIdentity(process.execPath), scope }),
+      JSON.stringify({ schema: 'aether.HostIntegrationManifest/v1', host, host_version: FAKE_VERSION, host_binary: hostFiles.binaryIdentity(process.execPath), scope }),
     );
   }
   if (options.handoff !== undefined) {

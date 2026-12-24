@@ -186,6 +186,7 @@ The entries also carry `powershell` and `bash` fields that do nothing. They stop
 
 - **File:** `.codex/hooks.json`. It holds paths of your machine: do not commit it.
 - **Trust is required.** Open `codex` in the project, accept the folder trust prompt, then approve the hooks in `/hooks`. Until then Codex skips them silently. `aether host status --host codex` shows `trust: pending` or `trusted`. Approve again after a reinstall or a move.
+- **The command:** on Windows it names `node.exe` by full path, written `C:\"Program Files\nodejs\node.exe"`. The quote after the drive is intended: PowerShell and `cmd.exe` both run it. On Linux and macOS it is plain `node`, found on `PATH`.
 - **Large output:** Codex cuts long output (about 10,000 tokens) before the hook sees it. Aether stores what it received and marks `original_complete: false`. The model keeps the original answer plus a pointer.
 
 ```bash

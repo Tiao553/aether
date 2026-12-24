@@ -19,13 +19,13 @@ O Aether admite contexto, descarrega saídas e grava checkpoints, mas nenhum hos
 2. **Um handler, um port, quatro tradutores.** `aether hook run --host <id>` normaliza para `aether.HookEnvelope/v1` e chama os casos de uso existentes. Adapters só traduzem e declaram entradas de instalação.
 3. **Falha aberta.** `hook run` sai `0` sempre; bloqueio é resposta JSON explícita, nunca exit code.
 4. **Instalação reversível** com o 15º contrato, `aether.HostIntegrationManifest/v1`, que guarda o original para rollback byte a byte; edição por splice de JSON.
-5. **Formas de comando:** Claude `command`+`args` com `powershell`/`bash` = `exit 0` mais guarda `COPILOT_CLI`; Copilot `exec`+`args` com loader `node -e`; Codex `node "<script>"` em `.codex/hooks.json`; Antigravity linha `cmd` entre aspas sob a chave `aether`.
+5. **Formas de comando:** Claude `command`+`args` com `powershell`/`bash` = `exit 0` mais guarda `COPILOT_CLI`; Copilot `exec`+`args` com loader `node -e`; Codex `<node> "<script>"` em `.codex/hooks.json` (no Windows, `<node>` é o caminho absoluto com as aspas abertas depois da unidade, `C:\"Program Files\nodejs\node.exe"`; fora dele, `node`); Antigravity linha `cmd` entre aspas sob a chave `aether`.
 6. **Configuração por convenção** em `.aether/providers/` (inclui `themis.TaskAuthorization/v3`). Nenhum schema novo além do manifesto.
 7. **Anunciar só o provado**, por versão exata; o resto é rebaixado.
 8. **Sem daemon, sem LLM, sem dependência nova.**
 9. **Em `pre.model` o Aether só observa, em todos os hosts.** Nota e reinjeção pendentes ficam guardadas para o próximo `pre.prompt` ou `session.start`.
 10. **Arquivos de provider são lidos um a um.** Um arquivo quebrado é ignorado e nomeado na telemetria; qualquer autorização legível e válida decide; enquanto algum arquivo está ignorado, nenhuma remoção é anunciada.
-11. **Nenhum executável vem do diretório atual:** `taskkill` e `cmd.exe` por caminho em `System32`, demais binários resolvidos no `PATH`, filhos com `NoDefaultCurrentDirectoryInExePath=1`.
+11. **Nenhum executável vem do diretório atual:** `taskkill` e `cmd.exe` por caminho em `System32`, demais binários resolvidos no `PATH`, filhos com `NoDefaultCurrentDirectoryInExePath=1`. No comando instalado, Claude, Copilot e Antigravity já usavam o node por caminho absoluto; o Codex passa a usar também no Windows, porque o `cmd.exe` (fallback dele) pega um `node.exe` do diretório atual antes do `PATH`. Provado localmente em `powershell` 5.1, `pwsh` 7 e `cmd` com a linha literal; se o `cmd` receber a linha reescapada (`\"`), nem a forma antiga nem a nova rodam. **O E2E nativo do Codex precisa confirmar a forma nova.** Risco residual: o comando de restauração no ponteiro continua `node "<bin.js>"` (o shell do modelo é desconhecido; em Git Bash a forma absoluta quebraria).
 
 ## Alternativas Rejeitadas
 
@@ -56,7 +56,7 @@ O Aether admite contexto, descarrega saídas e grava checkpoints, mas nenhum hos
 | Claude Code | `2.1.358` | `PASS` (a primeira execução falhou numa checagem do próprio teste sobre `PreCompact`) | `clear`, `fork` e compactação automática não provados |
 | Codex | `0.172.0` | `PASS` | `post.tool` = `INJ` (ponteiro), `original_complete=false` em saída longa |
 | Copilot CLI | `1.0.129` | `PASS` (a primeira execução foi `INCONCLUSIVE`: o modelo recusou os scripts) | Compactação e reinjeção só com `host-stub`; troca de saída só entre 16 e 20 KiB |
-| Antigravity | `1.6.4` | `PASS` (a primeira execução falhou numa checagem: o teste não controlava o modo Auto do headless; causa provável, não provada) | `compaction` = `N/D`; payloads versionados são da `1.5.32` |
+| Antigravity | `1.6.4` | `PASS` (a primeira execução falhou numa checagem: o teste não controlava o modo Auto do headless; causa provável, não provada) | `compaction` = `N/D`; payloads versionados das duas versões (`1.5.32` e `1.6.4`, mesmas chaves) |
 
 - **Antigravity e `{}`:** o risco de auto-aprovação do design foi testado. Em sessão `strict` com regra `ask`, o hook respondeu `{}` e o host recusou a ferramenta pela própria checagem de permissão. `PreToolUse` continua instalado só com `--enforce`.
 - **Copilot, reinjeção:** promovida de `N/D` para `INJ` com prova `[S]` (stub local), não `[M]`.

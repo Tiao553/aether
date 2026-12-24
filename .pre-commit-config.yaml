@@ -14,6 +14,8 @@ repos:
         args: [--fix=lf]
         exclude: ^(tests/fixtures/outputs/.*\.log|tests/fixtures/token-corpus/samples/.*\.txt|assets/benchmarks/outputs/.*\.log)$
       - id: check-yaml
+        # mkdocs.yml usa a tag !!python/name; é validado por `mkdocs build --strict`.
+        exclude: ^mkdocs\.yml$
       - id: check-json
       - id: check-merge-conflict
       - id: check-added-large-files

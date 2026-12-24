@@ -1,327 +1,171 @@
-<p align="center">
-  <img src="docs/assets/aether-hero.jpg" alt="Aether CLI — Olimpo Context Control Plane" width="100%" />
-</p>
-
-<h1 align="center">Aether CLI (<code>@olimpo/aether</code>)</h1>
-
-<p align="center">
-  CLI determinística (<strong>D3</strong>) de <em>Context Engineering</em> do ecossistema <strong>Olimpo</strong>.<br />
-  Camadas <code>L0–L3</code> invioláveis, estabilidade byte/ordem de prefixo para KV Cache e persistência transacional SQLite WAL + CAS — <em>local-first</em>, sem daemon e sem addons nativos.
-</p>
+<h1 align="center">Aether</h1>
 
 <p align="center">
   <a href="https://github.com/Tiao553/aether/actions/workflows/ci.yml"><img src="https://github.com/Tiao553/aether/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/Tiao553/aether/actions/workflows/docs.yml"><img src="https://github.com/Tiao553/aether/actions/workflows/docs.yml/badge.svg" alt="Docs (GitHub Pages)" /></a>
-  <img src="https://img.shields.io/badge/version-0.5.0--r3-22d3ee?style=flat" alt="Version 0.5.0-r3" />
+  <a href="https://github.com/Tiao553/aether/actions/workflows/docs.yml"><img src="https://github.com/Tiao553/aether/actions/workflows/docs.yml/badge.svg" alt="Docs" /></a>
+  <img src="https://img.shields.io/badge/version-0.5.0-22d3ee?style=flat" alt="Version 0.5.0" />
   <img src="https://img.shields.io/badge/node-%3E%3D24.0.0-10b981?style=flat&logo=node.js&logoColor=white" alt="Node.js >= 24.0.0" />
-  <img src="https://img.shields.io/badge/determinism-D3-f59e0b?style=flat" alt="Determinism D3" />
-  <img src="https://img.shields.io/badge/tests-150%2F150%20pass-10b981?style=flat" alt="Tests 150/150 pass" />
-  <img src="https://img.shields.io/badge/su%C3%ADtes-36%2F36-10b981?style=flat" alt="36/36 suítes" />
 </p>
 
----
+Aether is a local command-line tool that decides what goes into an AI coding agent's context window, and keeps those decisions stable from one turn to the next.
 
-> **Status atual:** **Onda 1 (MVP F1-A), Onda 1.5 (`R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT`, `98.63/100 PASS`) e `R3-CTX-DATA-PLANE` (`AE-03`, `96.61/100 PASS`) SHIPPED (`v0.5.0-r3`)!** Round 0 (`96.91/100`), Round 1 (`96.00/100`), Round 2 (`97.08/100`), Round 4 (`96.93/100`), Round 4.1 (`98.63/100`) e Round 3 (`96.61/100`, `150/150` testes, `36/36` suítes, `14` schemas, `verify:pack` `13/13` grupos CLI + `6` `.wasm`) estão entregues. Próximo opcional na Onda 2: **`R5-HARNESS-ADAPTERS`** (`DEFERRED` / `READY_FOR_DEFINE`).
-> **Documentação completa:** [docs/index.md](docs/index.md) · **Site GitHub Pages:** [tiao553.github.io/aether](https://tiao553.github.io/aether/) *(ilustrações geradas com **Nano Banana**, catalogadas em [docs/assets/ASSETS.md](docs/assets/ASSETS.md))*.
+Aether is not an agent. It does not call an LLM and it does not send prompts anywhere. It works on JSON files and a local SQLite database, and the same input always leads to the same decision. The project calls this fully deterministic processing **D3**.
 
----
-
-## O que é o Aether CLI e o que ele faz
-
-Quando agentes de código montam janelas de contexto de forma *ad-hoc*, quatro falhas se repetem: **perda silenciosa de requisitos obrigatórios (`L0`)**, **invalidação frequente de KV Cache**, ***lost updates* em escritas concorrentes** e **vazamento *cross-project* / *prompt injection***.
-
-O **Aether CLI** entrega um **plano de controle 100% determinístico (`D3`)** em TypeScript strict ESM sobre **Node.js `>= 24.0.0`** e **`node:sqlite` embutido** (`DatabaseSync`, SQLite `3.53.3` + FTS5):
-
-- **Camadas `L0–L3`, reconciliação e orçamento adaptativo (`AE-01` / `R4.1`):** calcula `available_b`, `lacuna_target`, `soft_ceiling` e orçamento proporcional (`32k–1M`), reconcilia revisões/revogações em 7 estados (`reconciliation.ts`), impõe `effectiveL3Budget = min(cwnd_l3, soft_ceiling - fixedTokens)` + ranking determinístico `relevance-d3-v1`, garante `L0` inviolável (`mode: "full"`; overflow retorna **exit `3`**) e formaliza 3 níveis de estabilidade de prefixo (`Internal`, `Materialized`, `Provider Cache: "UNKNOWN"`).
-- **Persistência SQLite WAL `STRICT` + writer único CAS (`AE-06`):** `SqliteStorePort` com `SessionMutex` FIFO unificado em `session_id`, `BEGIN IMMEDIATE`, `expected_revision` (conflito retorna **exit `4`**), migração aditiva idempotente (`PRAGMA table_info`) e abertura *lazy* (zero `.db` órfão em exit `2/3/4/5`).
-- **Providers isolados e contenção *untrusted* (`AE-04`):** consome e valida `themis.TaskHandoff/v3`, `metis.Contribution/v1`, `logos.OntologyProjection/v1` e candidatos opcionais via flags explícitas (`--providers-dir` / `--candidates`), forçando `untrusted_data: true`, rejeitando `revoked` (inclusive invalidando itens previamente persistidos + dependentes transitivos) e isolando `(workspace_id, project_id)`.
-- **`TokenCounter` determinístico `D3` calibrado ([`ADR-003`](design/ADR-003-deterministic-token-counter.md)):** `CalibratedLexicalTokenCounter` (`calibrated-lexical-v2`, single-pass UTF-16) calibrado offline contra `js-tiktoken`/`gpt-tokenizer` em 18 domínios (`0/36` subestimações `> 15%`, `< 1ms` em `100 KB`, zero dependências BPE no runtime).
-- **Plano de dados `CTX` e MCP read-only (`AE-03` / `R3` — [`ADR-009`](design/ADR-009-ctx-data-plane-wasm-treesitter-and-mcp-readonly.md)):** `aether ctx read <uri> --json` sobre o port congelado `CodeProvider` usando `web-tree-sitter` WASM *lazy-loaded* (`6` gramáticas ABI-15 MIT em `dist/grammars/`, zero `node-gyp`) para TS/JS, Python, SQL e Rust com fallback estrutural puro, busca lexical `ripgrep` + fallback Node puro, frescor Git integrado a `reconciliation.ts`, servidor MCP read-only *opt-in* via `stdio` (`aether mcp serve --read-only`, apenas `ctx_read` e `output_restore`) e garbage collection `aether output gc [--dry-run]`.
-- **Isolamento total (Gate V9):** zero imports de CLIs irmãs do ecossistema Olimpo (`atlas`, `themis`, `metis`, `logos`).
+Not everything in a context window deserves the same treatment. Aether splits the window into four layers, so that required items are never dropped silently and the volatile ones can change without disturbing the rest.
 
 <p align="center">
-  <img src="docs/assets/aether-layers-budget.jpg" alt="Janela de contexto L0-L3 e orçamento de tokens do Aether" width="100%" />
+  <img src="docs/assets/aether-hero.jpg" alt="Aether banner: four stacked context layers feeding one deterministic core" width="100%" />
 </p>
 
-<p align="center">
-  <img src="docs/assets/aether-architecture-hexagonal.jpg" alt="Aether Hexagonal Architecture D3 (v0.5.0-r3)" width="100%" />
-</p>
+Look at the top layer first. L0, with the lock, holds the items the agent must always see. The three layers below hold stable knowledge, structured material, and a volatile tail. All four feed the same core, which stores each session in SQLite and checks every write.
 
-<p align="center">
-  <img src="docs/assets/aether-adaptive-aimd-cache.jpg" alt="Adaptive Context Control Plane & 3-Level KV Cache (R2 / R4.1)" width="100%" />
-</p>
+## The problem
 
-<p align="center">
-  <img src="docs/assets/aether-ctx-wasm-mcp.jpg" alt="R3 CTX Data Plane (Zero node-gyp WASM) & Read-Only MCP" width="100%" />
-</p>
+When an agent assembles its context by hand, four failures repeat:
 
----
+- Required context disappears without an error. Aether marks some items as mandatory (L0). If they do not fit, the command stops with exit code 3 instead of dropping them.
+- Small edits change the start of the prompt. Providers cache the work for an unchanged prompt prefix in a **KV cache**. Any change near the top throws that cache away.
+- Two processes overwrite each other. Aether uses **compare-and-swap (CAS)**: a write succeeds only if the session is still at the revision you read. Otherwise the command exits with code 4.
+- Text from another project, or from an untrusted tool, reaches the prompt. Aether isolates each workspace and project, and it marks external candidate items as untrusted.
 
-## Quick Start
+## Where it fits
 
-### Pré-requisitos e Verificação
+Aether belongs to **Olimpo**, a set of command-line tools. Themis supplies task handoffs and authorizations, Metis contributes knowledge, and Logos supplies ontology projections. Aether never imports their code. It reads their JSON files.
 
-- **Node.js LTS `>= 24.0.0`** (com `node:sqlite` + FTS5 embutidos, conforme [ADR-002](design/ADR-002-sqlite-driver-windows-node-lts.md))
-- **npm `>= 11`**
+## Quick start
+
+Aether is not published to npm. Install it from the repository. You need Node.js 24.0.0 or newer and npm 11 or newer.
 
 ```bash
-node -v
+git clone https://github.com/Tiao553/aether.git
+cd aether
 npm ci
-npm run verify
-npm run verify:pack
-npm run calibrate:tokens
-```
-
-O `npm run verify` executa em sequência: `typecheck` (`src/` + `tests/`), `build` (`dist/` + `copy-wasm-grammars`), `vitest run` (`36/36` suítes, `150/150` testes), `doctor --json --strict-compile` (`14` schemas, `stderr === ''`), o smoke gate sequencial `context admit --json` (`< 500ms`), os 5 smokes R2 NTFS (`output offload|filter|restore`, `window inspect|maintain`, `stderr === ''` e `< 500ms`), os 3 smokes R4 (`session checkpoint|restore < 500ms`, `benchmark run`, `stderr === ''`) e os smokes R3 (`ctx read < 500ms` e `mcp serve --read-only`, `stderr === ''`). O `npm run verify:pack` valida o tarball `npm pack` em diretório isolado `--omit=dev` (`13/13` grupos CLI, `24` smokes, `14` schemas, `6` `.wasm`, `0` `.node`, `10/10` `assets/benchmarks/`, `0` `tests/fixtures/`, `0` imports BPE/`tree-sitter-wasm` em `dist/`).
-
-### Comandos Principais (Onda 1 + Onda 1.5 + R3 — R0 + R1 + R2 + R4 + R4.1 + R3)
-
-```bash
-# Ajuda geral, versão e ajuda por subcomando
-aether --help
-aether --version
-aether help context admit
-
-# Health check do ambiente (com ou sem compilação strict completa dos 14 schemas)
+npm run build
 node dist/cli/bin.js doctor --json
-node dist/cli/bin.js doctor --json --strict-compile
-
-# Autodescrição da CLI e listagem/validação dos 14 contratos Draft 2020-12 (9 congelados R0 + 4 R4.1 + 1 R3)
-node dist/cli/bin.js describe --json
-node dist/cli/bin.js contracts list
-node dist/cli/bin.js contracts validate tests/fixtures/contracts/valid/r05.envelope.v1.valid.json --schema r05.Envelope/v1 --json
-
-# Admissão determinística L0–L3 em SQLite WAL + CAS (exige --providers-dir ou --candidates explícito)
-node dist/cli/bin.js context admit assets/benchmarks/request-valid.json --providers-dir assets/benchmarks/contracts --db .aether/aether.db --json
-node dist/cli/bin.js context admit tests/fixtures/r1/request-turn2.json --providers-dir tests/fixtures/contracts/valid --candidates tests/fixtures/r1/candidates-l3.json --db .aether/aether.db --json
-
-# Plano de outputs imutável (Blob Store SHA-256 + OutputFilter Snip XOR RTK + FTS5 + GC — R2 / R3)
-node dist/cli/bin.js output offload assets/benchmarks/outputs/pytest-fail.log --workspace ws-01 --project proj-a --session sess-1 --json
-node dist/cli/bin.js output filter assets/benchmarks/outputs/pytest-fail.log --engine snip --workspace ws-01 --project proj-a --session sess-1 --json
-node dist/cli/bin.js output restore --query PermissionError --workspace ws-01 --project proj-a --json
-node dist/cli/bin.js output gc --dry-run --db .aether/aether.db --blob-dir .aether/blobs --json
-
-# Plano de dados CTX (web-tree-sitter WASM + frescor Git) e servidor MCP read-only opt-in via stdio (R3)
-node dist/cli/bin.js ctx read ctx://src/app.ts#OrderService --root ./repo --json
-node dist/cli/bin.js ctx read ctx://docs/guide.md#L1-L40 --root ./repo --max-tokens 512 --json
-node dist/cli/bin.js mcp serve --read-only --workspace ws-01 --project proj-a --role builder --root ./repo --db .aether/aether.db --blob-dir .aether/blobs
-
-# Controlador dinâmico TCP/AIMD + Lacuna com histerese (D3 — R2 / R4.1)
-node dist/cli/bin.js window inspect --session sess-r1-01 --workspace ws-01 --project proj-a --db .aether/aether.db --json
-node dist/cli/bin.js window maintain --session sess-r1-01 --expected-revision 1 --workspace ws-01 --project proj-a --db .aether/aether.db --json
-
-# Continuidade determinística (checkpoint/restore + TaskAuthorization/v3) e benchmarks F1-A / comparativo 4x12 (R4 / R4.1)
-node dist/cli/bin.js session checkpoint <payload.json> --db .aether/aether.db --telemetry-path .aether/metrics.ndjson --json
-node dist/cli/bin.js session restore <payload.json> --db .aether/aether.db --telemetry-path .aether/metrics.ndjson --json
-node dist/cli/bin.js benchmark run --now 2026-12-23T12:00:00.000Z --json
-node dist/cli/bin.js benchmark run --comparative --now 2026-12-23T12:00:00.000Z --json
-
-# Entrada via stdin (usa o argumento posicional "-", limite <= 10 MiB)
-cat assets/benchmarks/request-valid.json | node dist/cli/bin.js context admit - --providers-dir assets/benchmarks/contracts --db .aether/stdin.db --json
+node dist/cli/bin.js context admit assets/benchmarks/r1/request-valid.json --providers-dir assets/benchmarks/contracts/valid --json
 ```
 
-> Em Windows PowerShell 5.1, use: `Get-Content -Raw assets/benchmarks/request-valid.json | node dist/cli/bin.js context admit - --providers-dir assets/benchmarks/contracts --db .aether/stdin.db --json`. Após `npm link`, os comandos podem ser chamados diretamente como `aether ...`.
+The last command prints a projection. This is the output of the sample run, reformatted and with a few identifiers left out:
 
----
+```json
+{
+  "status": "ok",
+  "revision": 1,
+  "window_state": "FLOW_NORMAL",
+  "budget": { "available_b": 191808, "used_tokens": 263, "lacuna_free_tokens": 191545, "cache_prefix_intact": true },
+  "admitted_items": [
+    { "layer": "L0", "ref": "handoff:T-20261222-r0", "tokens": 105, "mode": "full" },
+    { "layer": "L1", "ref": "contribution:mc-001", "tokens": 78, "mode": "full" },
+    { "layer": "L1", "ref": "ontology:lp-001", "tokens": 80, "mode": "full" }
+  ],
+  "omissions": []
+}
+```
 
-## Fluxo de Admissão (`aether context admit --json`)
+The command read a request and the provider files in the directory you passed, and saved the result in `.aether/aether.db` in the current directory. The projection lists what was admitted, the layer and token estimate of each item, and anything omitted with a reason. It does not contain the assembled prompt. The step-by-step tutorial is in [docs/getting-started/first-admission.md](docs/getting-started/first-admission.md).
+
+## How it works
+
+### Layers and budget
+
+A token budget only helps if everyone knows what gives way when it runs out. In Aether, required context never gives way: the volatile tail shrinks first, and part of the window stays empty on purpose.
 
 <p align="center">
-  <img src="docs/assets/aether-admit-flow.jpg" alt="Fluxo end-to-end de aether context admit --json" width="100%" />
+  <img src="docs/assets/aether-layers-budget.jpg" alt="Aether L0-L3 context window and token budget" width="100%" />
 </p>
 
-```mermaid
-flowchart LR
-  REQ["ContextRequest/v1 (file ou -)"] --> AJV{"Ajv2020 strict"}
-  AJV -- "Inválido" --> E2["Exit 2 (stderr)"]
-  AJV -- "OK" --> MTX["SessionMutex FIFO"]
-  MTX --> PRV{"Providers & Escopo"}
-  PRV -- "Obrig. offline" --> E5["Exit 5 (stderr)"]
-  PRV -- "OK" --> CMP{"L0-L3 & Prefixo"}
-  CMP -- "L0 > B / ref ausente" --> E3["Exit 3 (stdout blocked)"]
-  CMP -- "OK" --> CAS{"SQLite WAL + CAS"}
-  CAS -- "Rev. divergente" --> E4["Exit 4 (stdout conflict)"]
-  CAS -- "Erro I/O" --> E6["Exit 6 (stderr)"]
-  CAS -- "Commit OK" --> E0["Exit 0 (stdout ok)"]
-```
+Read the picture from left to right. L0 holds required items; it must fit whole, or the command stops with exit code 3. L0 and L1 together form the prefix that the KV cache can reuse, so Aether keeps their content and order stable. L2 and L3 take what is left, and L3 is the volatile tail. The dashed line is the soft ceiling. The hatched block is the **lacuna**, headroom left empty on purpose. The output reserve sits outside the input budget.
 
-Veja os **5 diagramas detalhados** (sequência end-to-end, árvore *lazy DB*, concorrência CAS, multi-turno `L0+L1` e contenção *untrusted*) em [docs/flows.md](docs/flows.md).
+### Admission
 
----
+A half-applied context is worse than none. Admission either commits the whole result or stops with an exit code that says why.
 
-## Documentação Detalhada (`docs/`)
+<p align="center">
+  <img src="docs/assets/aether-admit-flow.jpg" alt="End-to-end flow of aether context admit --json" width="100%" />
+</p>
 
-| Documento | Conteúdo |
-| :--- | :--- |
-| [docs/index.md](docs/index.md) | Página inicial, mapa da documentação e índice visual (Nano Banana) |
-| [docs/overview.md](docs/overview.md) | Problemas resolvidos, princípios `D3`, camadas `L0–L3`, orçamento e ondas `R0–R5` |
-| [docs/usage.md](docs/usage.md) | Guia completo de instalação, flags, exemplos Bash/PowerShell (`-`), exit codes e troubleshooting |
-| [docs/architecture.md](docs/architecture.md) | Arquitetura hexagonal, fórmulas matemáticas, SQLite WAL `STRICT`, `ADR-003` e registro de ADRs |
-| [docs/flows.md](docs/flows.md) | 5 diagramas Mermaid cobrindo admissão, exit codes, CAS/mutex FIFO, prefixo multi-turno e segurança |
-| [docs/contracts-and-security.md](docs/contracts-and-security.md) | Os `14` schemas JSON Schema `2020-12` (`9` congelados R0 + `4` R4.1 + `1` R3), modelo de ameaças, *redaction* e Gate V9 |
-| [docs/assets/ASSETS.md](docs/assets/ASSETS.md) | Catálogo dos diagramas visuais gerados com **Nano Banana** |
+Follow the arrows from left to right. Each branch pointing down ends in an exit code: 2 for invalid input, 5 for a required provider that is unavailable, 3 for context that does not fit, 4 for a revision conflict, and 6 for an I/O failure. Only a successful commit reaches exit 0. The picture also says that no database file is created when a command stops early. The sample runs confirm this for exit 2 and exit 3. The exit 5 branch is part of the contract, but the bundled file-based providers do not trigger it from the command line.
 
----
+### Adaptive window
 
-## Contrato de Exit Codes e Pureza de Canal (`ADR-001`)
+Across turns, Aether tracks how full the window is and adjusts the budget for volatile content. It grows that budget slowly and cuts it fast. This is **AIMD** (additive increase, multiplicative decrease), the rule TCP uses for network congestion.
 
-| Exit Code | Símbolo | `stdout` | `stderr` | Semântica |
-| :---: | :--- | :---: | :---: | :--- |
-| `0` | `OK` | 1 JSON | vazio | Sucesso (incluindo degradação de provider opcional em `omissions[]`) |
-| `2` | `INVALID_SCHEMA_OR_ARGS` | vazio | 1 JSON | Erro de processo: schema/versão incompatível, payload inválido, entrada `> 10 MiB` ou argumentos inválidos |
-| `3` | `BLOCKED_REQUIRED_CONTEXT` | 1 JSON | vazio | Decisão de domínio: `L0` excede `available_b` ou referência obrigatória ausente/expulsa |
-| `4` | `CAS_REVISION_CONFLICT` | 1 JSON | vazio | Decisão de domínio: `expected_revision` divergente |
-| `5` | `PROVIDER_UNAVAILABLE` | vazio | 1 JSON | Erro de processo: provider obrigatório indisponível |
-| `6` | `OPERATIONAL_FAILURE` | vazio | 1 JSON | Erro de processo: Node `< 24.0.0`, `manifest.yaml` inválido, erro de I/O ou falha interna |
+<p align="center">
+  <img src="docs/assets/aether-adaptive-aimd-cache.jpg" alt="Adaptive context control plane and three-level KV cache stability" width="100%" />
+</p>
 
----
+Read the four columns from left to right. The first column lists the reconciliation actions that decide what happens to an item that is new, duplicated, newer, obsolete, revoked or in conflict. The second column covers proportional budgets, relevance ranking and the large-artifact policy. These run only in `benchmark run`, not in `context admit`. The third column shows the window states and the enforced L3 budget. The fourth column shows three levels of cache stability. Level 1, the internal prefix digest, is checked on every admission. Level 2, the materialized payload check, runs only in the benchmark. Level 3, what the provider actually cached, is reported as `UNKNOWN`, because Aether cannot observe it.
 
-## Contratos JSON Schema Draft `2020-12` (`contracts/` — `14` schemas)
+### Reading code
 
-`9` contratos R0 congelados + `4` R4.1 (byte-a-byte intactos) + `1` contrato aditivo publicado na `R3`:
+An agent usually needs one function, not the whole file, and never the parser's syntax tree. Aether returns a slice of a source file, selected by symbol or by line range, and keeps the tree out of the context.
 
-| ID Canônico | Arquivo | Produtor → Consumidor | Origem |
-| :--- | :--- | :--- | :---: |
-| `r05.Envelope/v1` | `contracts/r05.envelope.v1.schema.json` | `any` → `olimpo` | `R0` (congelado) |
-| `aether.ContextRequest/v1` | `contracts/aether.context-request.v1.schema.json` | `harness` → `aether` | `R0` (congelado) |
-| `aether.ContextProjection/v1` | `contracts/aether.context-projection.v1.schema.json` | `aether` → `harness` | `R0` (congelado) |
-| `aether.HookEnvelope/v1` | `contracts/aether.hook-envelope.v1.schema.json` | `harness` → `aether` | `R0` (congelado) |
-| `aether.MetricEvent/v1` | `contracts/aether.metric-event.v1.schema.json` | `aether` → `telemetry` | `R0` (congelado) |
-| `themis.TaskHandoff/v3` | `contracts/external/themis.task-handoff.v3.schema.json` | `themis` → `aether` | `R0` (congelado) |
-| `themis.TaskAuthorization/v3` | `contracts/external/themis.task-authorization.v3.schema.json` | `themis` → `aether` | `R0` (congelado) |
-| `metis.Contribution/v1` | `contracts/external/metis.contribution.v1.schema.json` | `metis` → `aether` | `R0` (congelado) |
-| `logos.OntologyProjection/v1` | `contracts/external/logos.ontology-projection.v1.schema.json` | `logos` → `aether` | `R0` (congelado) |
-| `aether.ChunkDescriptor/v1` | `contracts/aether.chunk-descriptor.v1.schema.json` | `aether` → `planner` | `R4.1` (aditivo) |
-| `aether.ArtifactAdmissionPlan/v1` | `contracts/aether.artifact-admission-plan.v1.schema.json` | `aether` → `harness` | `R4.1` (aditivo) |
-| `aether.MaterializedContext/v1` | `contracts/aether.materialized-context.v1.schema.json` | `aether` → `harness` | `R4.1` (aditivo) |
-| `aether.ComparativeBenchmarkReport/v1` | `contracts/aether.comparative-benchmark-report.v1.schema.json` | `aether` → `telemetry` | `R4.1` (aditivo) |
-| `aether.CtxReadResult/v1` | `contracts/aether.ctx-read-result.v1.schema.json` | `aether` → `harness` | `R3` (aditivo) |
+<p align="center">
+  <img src="docs/assets/aether-ctx-wasm-mcp.jpg" alt="CTX data plane with WASM parsing and read-only MCP server" width="100%" />
+</p>
 
----
+The left column shows three inputs: URI resolution with WASM parsers, a search block with a fallback, and a Git freshness check. The red line marks the boundary. Syntax indexes stay outside the L0–L3 window. Only a bounded chunk, described by a `ChunkDescriptor`, crosses the line to the `ctx read` command or to the read-only MCP server. The picture shows search as active, but no command or MCP tool exposes it yet, and `ctx read` does not use it. Parsers exist for TypeScript, TSX, JavaScript, Python, Rust and SQL. Other files get a plain structural fallback.
 
-## Roadmap da CLI (`R0–R5`)
+### Architecture
 
-| Onda | Round | Comandos / Escopo | Status |
-| :--- | :--- | :--- | :--- |
-| Onda 1 (MVP F1-A) | **R0** (`R0-CONTRACTS-CLI-FOUNDATION`) | `doctor`, `describe`, `contracts validate`, 9 schemas `2020-12`/`R05`, fixtures | **SHIPPED** (`v0.1.0-r0`, `96.91/100 PASS`) |
-| Onda 1 (MVP F1-A) | **R1** (`R1-CONTROL-PLANE-CORE`) | `context admit` (`AE-01`, `AE-04`, `AE-06` — `L0–L3`, estabilidade de prefixo, SQLite WAL + CAS, `ADR-003`) | **SHIPPED** (`v0.2.0-r1`, `96.00/100 PASS`) |
-| Onda 1 (MVP F1-A) | **R2** (`R2-TCP-AIMD-OUTPUT-PLANE`) | `output filter\|offload\|restore`, `window inspect\|maintain` (`AE-02`, `AE-05` — Blob SHA-256, FTS5, TCP/AIMD) | **SHIPPED** (`v0.3.0-r2`, `97.08/100 PASS`) |
-| Onda 1 (MVP F1-A) | **R4** (`R4-CONTINUITY-TELEMETRY`) | `session checkpoint\|restore`, `benchmark run` (`AE-07`, `AE-08` — revogação, NDJSON/OTel, `"UNKNOWN"`) | **SHIPPED** (`v0.4.0-r4`, `96.93/100 PASS`) |
-| Onda 1.5 (Hardening) | **R4.1** (`R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT`) | `GAP-01..06`, reconciliação 7 estados, AIMD efetivo + replay 5 turnos, calibração `ADR-003`, 3 níveis KV Cache, `verify:pack`, motor adaptativo `D3`, `benchmark run --comparative` | **SHIPPED** (`v0.4.1-r4.1`, `98.63/100 PASS`) |
-| Onda 2 | **R3** (`R3-CTX-DATA-PLANE`) | `ctx read`, `mcp serve --read-only`, `output gc` (`AE-03` — `web-tree-sitter` WASM + `ripgrep`/fallback Node + frescor Git + `18/18` backlog) | **SHIPPED** (`v0.5.0-r3`, `96.61/100 PASS`) |
-| Onda 2 | **R5** (`R5-HARNESS-ADAPTERS`) | `LifecycleBridge` para hosts reais (`GitHub Copilot`, `Antigravity`, `Codex`, `Claude`; `OpenCode` diferido) | `DEFERRED / READY_FOR_DEFINE` |
+Decisions are only reproducible if the code that makes them cannot touch the outside world. The code is organized in rings, dependencies point inward, and the pure domain does not know about SQLite, the file system or the CLI.
 
----
+<p align="center">
+  <img src="docs/assets/aether-architecture-hexagonal.jpg" alt="Aether hexagonal architecture, D3" width="100%" />
+</p>
 
-## Estrutura do Repositório
+The center holds the pure domain: layers, reconciliation, budget math and the AIMD rule. The application ring runs use cases such as admit, checkpoint and restore. Ports describe what the core needs, such as a token counter or a SQLite store. Adapters implement those ports: the SQLite store, the blob store that uses SHA-256, the token counter, the output filters, and the read-only MCP server. The CLI sits in the outer ring. The simulated materializer shown at the bottom of the picture is used only by the benchmark.
 
-```text
-aether/
-├── .github/workflows/          # CI Linux/Windows (Node 24) e deploy de docs (GitHub Pages)
-├── assets/benchmarks/          # Bundle autossuficiente (< 500 KB) empacotado no tarball npm
-├── contracts/                  # 14 schemas JSON Schema Draft 2020-12 (9 congelados R0 + 4 R4.1 + 1 R3)
-├── docs/                       # Suite de documentação MkDocs + assets visuais (Nano Banana)
-│   └── assets/                 # Imagens otimizadas (<= 480 KB) e catálogo ASSETS.md
-├── src/
-│   ├── domain/                 # Núcleo puro D3 (layers, reconciliation, ctx-uri, proportional-budget, relevance, large-artifact, structural-chunker, tcp-aimd)
-│   ├── ports/                  # Ports hexagonais (TokenCounter, ContextProvider, SqliteStorePort, CodeProvider, ContextMaterializer)
-│   ├── adapters/               # token-counter (ADR-003 v2), sqlite (WAL/STRICT/FTS5), blob, output-filter, telemetry, materializer, ctx (WASM/rg), mcp, fixture-providers
-│   ├── application/            # Casos de uso (admit, compose, discover, ctx-read, output-gc, micro-fold, window-control, checkpoint, restore, benchmark, context-materializer)
-│   ├── cli/                    # Entrypoint argv (bin.ts, index.ts) e comandos ativos (13 grupos)
-│   └── contracts/              # Exit codes/redaction, path-safety, sanitizers, SchemaRegistry/manifest e validator Ajv2020
-├── tests/
-│   ├── conformance/            # Conformidade Ajv2020 strict (14 schemas) e prova SHA-256 dos 9 R0 congelados
-│   ├── fixtures/               # Fixtures R0/R1/R3/R4.1 (ctx-repo, token-corpus 18 domínios, cache-stability 9 cenários, large-artifacts)
-│   ├── integration/            # Fluxos end-to-end (admit, CAS, ctx-cli, mcp-readonly, continuity, benchmark, comparativo 4x12, UNC)
-│   ├── negative/               # Testes negativos obrigatórios (ctx segurança/frescor, revogação, revisão, redaction, UNKNOWN)
-│   ├── property/               # Testes property-based com fast-check (numRuns: 100)
-│   └── unit/                   # Testes de domínio, ctx-treesitter, backlog R3, reconciliação, AIMD, calibração, materializador, adaptativo, CLI e V9
-├── design/                     # ROUND_CONTROL.md, ADR-001..009, CAPABILITY_MATRIX_HOSTS.md, SCIENTIFIC_REFERENCES_ASSESSMENT.md
-├── .agents/sdd/                # Artefatos SDD (features/, reports/, archive/, templates/)
-├── mkdocs.yml                  # Configuração do site de documentação (Material + Mermaid)
-├── manifest.yaml               # Manifesto único de runtime, comandos, contratos e exit codes
-├── tsconfig.json               # TypeScript strict ESM (NodeNext) para src/
-├── tsconfig.test.json          # Typecheck strict para tests/
-└── vitest.config.ts            # Configuração do runner Vitest
-```
+## Commands
 
----
+Every command starts with `node dist/cli/bin.js`, runs from the repository root, and most accept `--json`. The full flag tables are in [docs/reference/cli.md](docs/reference/cli.md).
 
-## Framework de Qualidade (`pre-commit`, `CHANGELOG.md` e GitHub Actions)
+| Group | Commands | What it does |
+| :--- | :--- | :--- |
+| Setup | `doctor`, `describe`, `contracts list`, `contracts validate` | Checks the environment, describes the CLI, lists the 14 JSON Schema contracts, and validates a file against one |
+| Context | `context admit` | Admits a request into a session and prints a projection |
+| Outputs | `output offload`, `output filter`, `output restore`, `output gc` | Stores command output in a blob store, filters it, restores it byte for byte, and removes unreferenced blobs |
+| Code | `ctx read` | Returns a bounded slice of a file, by symbol or line range |
+| MCP | `mcp serve --read-only` | Serves two read-only tools over stdio |
+| Window | `window inspect`, `window maintain` | Shows the budget and pressure state, and applies one maintenance step |
+| Continuity | `session checkpoint`, `session restore` | Saves a snapshot of a session, and checks later that it is safe to resume from it |
+| Benchmarks | `benchmark run` | Runs the benchmark on bundled sample fixtures |
 
-- **`pre-commit.com` (`.pre-commit-config.yaml`):** higiene de arquivos, `check-yaml`, `check-json`, `check-added-large-files` (`<= 500 KB`), `detect-private-key`, `aether-secret-scan`, `aether-changelog-check`, `aether-typecheck` (`src/` + `tests/`), `aether-conformance` (Ajv `2020-12`), `conventional-pre-commit` (`commit-msg`) e `aether-verify-push` (`pre-push`).
-- **GitHub Actions (`.github/workflows/ci.yml`):** verifica cada `push`/`PR`/tag em **Ubuntu** e **Windows** com Node.js 24 LTS.
-- **GitHub Pages (`.github/workflows/docs.yml`):** compila `mkdocs build --strict` e publica automaticamente a documentação a partir de `docs/` e `mkdocs.yml`.
+## Exit codes
 
-```bash
-uv tool install pre-commit
-npm run hooks:install
-npm run hooks:run
-npm run changelog:check
-```
+Exit codes tell you what happened without parsing the output. Codes 3 and 4 are decisions, so their result goes to stdout. Other failures go to stderr. The full table, with channels and troubleshooting, is in [docs/reference/exit-codes.md](docs/reference/exit-codes.md).
 
----
+| Code | Name | Meaning |
+| :---: | :--- | :--- |
+| `0` | OK | The command succeeded |
+| `2` | INVALID_SCHEMA_OR_ARGS | Invalid input or arguments |
+| `3` | BLOCKED_REQUIRED_CONTEXT | Required context does not fit, or a required reference is missing |
+| `4` | CAS_REVISION_CONFLICT | `expected_revision` does not match the session |
+| `5` | PROVIDER_UNAVAILABLE | A required provider is unavailable (part of the contract; not triggered by the bundled providers) |
+| `6` | OPERATIONAL_FAILURE | Internal or I/O failure, or an unknown session |
 
-### Configuração de Runtime (`eagerCompile` & Adapters)
+## Current limits
 
-| Opção | Default | Finalidade |
-| :--- | :---: | :--- |
-| `ContractValidator({ eagerCompile })` | `true` (`doctor --strict-compile` / testes); `false` nos comandos CLI operacionais | Evita compilar os 14 schemas Draft `2020-12` na partida de comandos efêmeros, mantendo cold start `< 500ms` no Windows 11. |
-| `SqliteStoreAdapter({ lazy })` | `false` (`true` nos comandos CLI) | Evita criar `.db`/diretórios quando validação/CAS/bloqueio encerra sem mutação. |
-| `AtomicBlobStore({ maxRetries, retryDelaysMs })` | `5`, `[15, 30, 60, 120, 240]` | Retry curto bounded exclusivamente para `EPERM`/`EBUSY` transitórios no NTFS. |
+- Aether is not on npm. Install it from the repository.
+- CI runs on Ubuntu and Windows with Node.js 24. macOS is not tested.
+- CLI help and error messages are in Portuguese. JSON field names are in English.
+- Token counts are estimates from a built-in lexical counter, not provider counts.
+- Aether does not summarize. When a window needs compaction, it sets `checkpoint_renew_required` to `true` and leaves the summary to the caller.
+- Provider cache effects are not observable. Aether reports `cache_read` and `cache_write` as `UNKNOWN`.
+- Proportional budgets, relevance ranking, the large-artifact policy and the materializer run only in `benchmark run`. `context admit` keeps the order it receives and does not rank.
+- Code search exists in the code base, but no command or MCP tool exposes it yet.
+- Benchmark numbers come from bundled sample fixtures. They are not measurements of real work.
 
-## Scripts `npm`
+## Documentation
 
-| Script | Finalidade |
-| :--- | :--- |
-| `npm run build` | Compila `src/` para `dist/` via `tsc` e copia 6 gramáticas `.wasm` para `dist/grammars/` |
-| `npm run copy:grammars` | Copia as 6 gramáticas ABI-15 MIT `.wasm` + `LICENSE.tree-sitter-wasm` para `dist/grammars/` |
-| `npm run typecheck` | Executa `tsc --noEmit` em `src/` e `tests/` |
-| `npm run test` | Executa todas as suítes Vitest (`36/36`, `150/150`) |
-| `npm run test:conformance` | Executa apenas `tests/conformance` |
-| `npm run test:unit` | Executa apenas `tests/unit` |
-| `npm run test:property` | Executa apenas `tests/property` |
-| `npm run fixtures:generate` | Regenera os logs determinísticos em `tests/fixtures/outputs/` |
-| `npm run calibrate:tokens` | Executa calibração offline do `TokenCounter` (18 domínios × 9 métricas vs `js-tiktoken`/`gpt-tokenizer`) |
-| `npm run verify:r0` | Gate completo do Round 0 (`typecheck && build && test`) |
-| `npm run verify:r1` | Gate completo do Round 1 (`typecheck && build && test`) |
-| `npm run verify:r2` | Gate completo do Round 2 (`typecheck && build && test`) |
-| `npm run verify:r3` | Gate completo do Round 3 (`typecheck && build && test`) |
-| `npm run verify:r4` | Gate completo do Round 4 (`typecheck && build && test`) |
-| `npm run verify` | Gate portável completo (`typecheck`, `build`, `vitest`, `doctor --json --strict-compile`, `context admit`, smokes R2/R3/R4) |
-| `npm run verify:pack` | Empacota `npm pack` e valida instalação isolada `--omit=dev` (`13/13` grupos CLI, `24` smokes, `14` schemas, `6` `.wasm`, `0` `.node`, `10/10` assets, `0` `tests/fixtures/`, `0` BPE/`tree-sitter-wasm` em `dist/`) |
-| `npm run changelog:check` | Valida `CHANGELOG.md` (Keep a Changelog 1.1.0 + SemVer 2.0.0) |
-| `npm run changelog:draft` | Gera rascunho de changelog a partir dos commits desde a última tag |
-| `npm run hooks:install` | Instala os hooks `pre-commit`, `commit-msg` e `pre-push` |
-| `npm run hooks:run` | Executa todos os hooks do `pre-commit` sobre todos os arquivos |
+- Site: [tiao553.github.io/aether](https://tiao553.github.io/aether/)
+- Start here: [docs/index.md](docs/index.md)
+- Install and first run: [docs/getting-started/installation.md](docs/getting-started/installation.md)
+- Concepts: [layers and budget](docs/concepts/layers-and-budget.md), [admission](docs/concepts/admission.md), [adaptive window](docs/concepts/adaptive-window.md), [CTX data plane](docs/concepts/ctx-data-plane.md), [architecture](docs/concepts/architecture.md)
+- Reference: [CLI](docs/reference/cli.md), [contracts](docs/reference/contracts.md), [security](docs/reference/security.md)
+- Project: [decisions](docs/project/decisions.md), [roadmap](docs/project/roadmap.md), [contributing](docs/project/contributing.md)
+- [CHANGELOG.md](CHANGELOG.md). The changelog, the design records in `design/` and the workflow files in `.agents/` are written in Portuguese.
 
----
+## Contributing
 
-## Documentação e Governança
-
-- [Changelog (`CHANGELOG.md`)](CHANGELOG.md)
-- [Configuração `pre-commit` (`.pre-commit-config.yaml`)](.pre-commit-config.yaml)
-- [Round Control (R0–R5)](design/ROUND_CONTROL.md)
-- [ADR-001 — Envelope `R05` local e tabela de exit codes](design/ADR-001-r05-envelope-and-exit-codes.md)
-- [ADR-002 — Driver SQLite WAL + FTS5 em Windows 11 / Node LTS](design/ADR-002-sqlite-driver-windows-node-lts.md)
-- [ADR-003 — `TokenCounter` determinístico por perfil de modelo](design/ADR-003-deterministic-token-counter.md)
-- [ADR-004 — `OutputFilter` (`Snip` XOR `RTK`) e Blob Store atômico NTFS/POSIX](design/ADR-004-output-filter-and-atomic-blob-store.md)
-- [ADR-005 — `COMPACTION` `D3` puro no MVP vs. extensão `D2` futura](design/ADR-005-d3-compaction-seam.md)
-- [ADR-007 — Reconciliação, Invalidação Transacional e Estabilidade Materializada](design/ADR-007-reconciliation-invalidation-and-materialized-stability.md)
-- [ADR-008 — Orçamento Proporcional, Relevância Determinística e Política de Artefatos Extensos](design/ADR-008-proportional-budget-relevance-and-large-artifacts.md)
-- [ADR-009 — Plano de Dados `CTX` Zero-`node-gyp` (`web-tree-sitter` WASM + `rg`/Node fallback + MCP read-only)](design/ADR-009-ctx-data-plane-wasm-treesitter-and-mcp-readonly.md)
-- [Capability Matrix — Lifecycle Hosts & Observabilidade](design/CAPABILITY_MATRIX_HOSTS.md)
-- [Avaliação Crítica de Referências Científicas e Implementações](design/SCIENTIFIC_REFERENCES_ASSESSMENT.md)
-- [Runbook operacional do Round 0](.agents/sdd/archive/R0-CONTRACTS-CLI-FOUNDATION/RUNBOOK_R0_CONTRACTS_CLI_FOUNDATION.md)
-- [Relatório de Ship do Round 0](.agents/sdd/archive/R0-CONTRACTS-CLI-FOUNDATION/SHIPPED_2026-12-22.md)
-- [Runbook operacional do Round 1](.agents/sdd/archive/R1-CONTROL-PLANE-CORE/RUNBOOK_R1_CONTROL_PLANE_CORE.md)
-- [Relatório de Ship do Round 1](.agents/sdd/archive/R1-CONTROL-PLANE-CORE/SHIPPED_2026-12-22.md)
-- [Runbook operacional do Round 2](.agents/sdd/archive/R2-TCP-AIMD-OUTPUT-PLANE/RUNBOOK_R2_TCP_AIMD_OUTPUT_PLANE.md)
-- [Relatório de Ship do Round 2](.agents/sdd/archive/R2-TCP-AIMD-OUTPUT-PLANE/SHIPPED_2026-12-23.md)
-- [Runbook operacional do Round 4](.agents/sdd/archive/R4-CONTINUITY-TELEMETRY/RUNBOOK_R4_CONTINUITY_TELEMETRY.md)
-- [Relatório de Ship do Round 4 (MVP F1-A)](.agents/sdd/archive/R4-CONTINUITY-TELEMETRY/SHIPPED_2026-12-23.md)
-- [Runbook operacional do Round 4.1](.agents/sdd/archive/R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT/RUNBOOK_R4_1_CORE_HARDENING_ADAPTIVE_CONTEXT.md)
-- [Relatório de Ship do Round 4.1](.agents/sdd/archive/R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT/SHIPPED_2026-12-23.md)
-- [Relatório Consolidado do Round 4.1 (10 Entregáveis)](.agents/sdd/archive/R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT/CONSOLIDATED_REPORT_R4_1.md)
-- [Runbook operacional do Round 3](.agents/sdd/archive/R3-CTX-DATA-PLANE/RUNBOOK_R3_CTX_DATA_PLANE.md)
-- [Relatório de Ship do Round 3](.agents/sdd/archive/R3-CTX-DATA-PLANE/SHIPPED_2026-12-24.md)
+The repository layout, npm scripts, and pre-commit setup are described in [docs/project/contributing.md](docs/project/contributing.md).

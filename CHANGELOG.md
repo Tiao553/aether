@@ -6,6 +6,17 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 ## [Unreleased]
 
+### Changed
+
+- README e documentação em `docs/` reescritos em inglês e reorganizados por seções (conceitos, primeiros passos, referência, guias e projeto), com definições dos termos no primeiro uso.
+- Plugin `mermaid2` substituído pelo suporte nativo a Mermaid do Material for MkDocs.
+
+### Fixed
+
+- Caminhos de exemplo incorretos corrigidos nos comandos da documentação (requisição, providers e fixtures).
+- Diagramas que não renderizavam no site do GitHub Pages corrigidos.
+- Afirmações que atribuíam ao `context admit` funcionalidades exclusivas do `benchmark run` (orçamento proporcional, ranking de relevância, política de artefatos extensos e materializador) corrigidas.
+
 ## [0.5.0-r3] - 2026-12-24
 
 ### Added

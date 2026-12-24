@@ -1,5 +1,5 @@
 site_name: Aether CLI
-site_description: CLI determinística (D3) de Context Engineering do ecossistema Olimpo — camadas L0–L3, estabilidade de prefixo KV Cache e SQLite WAL + CAS.
+site_description: Deterministic, local-first CLI that decides what enters an AI coding agent's context window.
 site_url: https://tiao553.github.io/aether/
 repo_url: https://github.com/Tiao553/aether
 repo_name: Tiao553/aether
@@ -7,20 +7,20 @@ edit_uri: edit/master/docs/
 
 theme:
   name: material
-  language: pt-BR
+  language: en
   palette:
     - scheme: slate
       primary: cyan
       accent: amber
       toggle:
         icon: material/brightness-7
-        name: Alternar para tema claro
+        name: Switch to light theme
     - scheme: default
       primary: cyan
       accent: amber
       toggle:
         icon: material/brightness-4
-        name: Alternar para tema escuro
+        name: Switch to dark theme
   features:
     - navigation.tabs
     - navigation.sections
@@ -33,26 +33,49 @@ theme:
 
 plugins:
   - search
-  - mermaid2
 
 markdown_extensions:
   - admonition
+  - attr_list
   - tables
   - fenced_code
   - toc:
       permalink: true
   - pymdownx.details
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.inlinehilite
   - pymdownx.snippets
   - pymdownx.tabbed:
       alternate_style: true
 
 nav:
-  - Início: index.md
-  - Visão Geral: overview.md
-  - Guia de Uso: usage.md
-  - Arquitetura: architecture.md
-  - Fluxos e Concorrência: flows.md
-  - Contratos e Segurança: contracts-and-security.md
-  - Assets Visuais: assets/ASSETS.md
+  - Home: index.md
+  - Getting started:
+      - Installation: getting-started/installation.md
+      - Your first admission: getting-started/first-admission.md
+  - Guides:
+      - Tool output: guides/tool-output.md
+      - Context window: guides/context-window.md
+      - Sessions: guides/sessions.md
+      - Reading code: guides/reading-code.md
+      - MCP server: guides/mcp-server.md
+      - Benchmarks: guides/benchmarks.md
+  - Concepts:
+      - Layers and budget: concepts/layers-and-budget.md
+      - Admission: concepts/admission.md
+      - Adaptive window: concepts/adaptive-window.md
+      - CTX data plane: concepts/ctx-data-plane.md
+      - Architecture: concepts/architecture.md
+  - Reference:
+      - CLI: reference/cli.md
+      - Exit codes: reference/exit-codes.md
+      - Contracts: reference/contracts.md
+      - Security: reference/security.md
+  - Project:
+      - Decisions: project/decisions.md
+      - Roadmap: project/roadmap.md
+      - Contributing: project/contributing.md

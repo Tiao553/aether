@@ -1,0 +1,500 @@
+# benchmark: git-diff.log
+cwd: C:/workspace/sample-project
+command: git diff --unified=3 origin/main...HEAD
+exit_code: 0
+
+diff --git a/src/modules/module_001.ts b/src/modules/module_001.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_001.ts
++++ b/src/modules/module_001.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_001(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 001.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_002.ts b/src/modules/module_002.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_002.ts
++++ b/src/modules/module_002.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_002(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 002.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_003.ts b/src/modules/module_003.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_003.ts
++++ b/src/modules/module_003.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_003(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 003.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_004.ts b/src/modules/module_004.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_004.ts
++++ b/src/modules/module_004.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_004(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 004.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_005.ts b/src/modules/module_005.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_005.ts
++++ b/src/modules/module_005.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_005(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 005.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_006.ts b/src/modules/module_006.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_006.ts
++++ b/src/modules/module_006.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_006(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 006.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_007.ts b/src/modules/module_007.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_007.ts
++++ b/src/modules/module_007.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_007(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 007.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_008.ts b/src/modules/module_008.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_008.ts
++++ b/src/modules/module_008.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_008(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 008.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_009.ts b/src/modules/module_009.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_009.ts
++++ b/src/modules/module_009.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_009(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 009.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_010.ts b/src/modules/module_010.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_010.ts
++++ b/src/modules/module_010.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_010(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 010.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_011.ts b/src/modules/module_011.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_011.ts
++++ b/src/modules/module_011.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_011(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 011.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_012.ts b/src/modules/module_012.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_012.ts
++++ b/src/modules/module_012.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_012(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 012.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_013.ts b/src/modules/module_013.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_013.ts
++++ b/src/modules/module_013.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_013(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 013.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_014.ts b/src/modules/module_014.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_014.ts
++++ b/src/modules/module_014.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_014(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 014.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_015.ts b/src/modules/module_015.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_015.ts
++++ b/src/modules/module_015.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_015(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 015.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_016.ts b/src/modules/module_016.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_016.ts
++++ b/src/modules/module_016.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_016(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 016.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_017.ts b/src/modules/module_017.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_017.ts
++++ b/src/modules/module_017.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_017(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 017.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_018.ts b/src/modules/module_018.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_018.ts
++++ b/src/modules/module_018.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_018(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 018.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_019.ts b/src/modules/module_019.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_019.ts
++++ b/src/modules/module_019.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_019(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 019.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_020.ts b/src/modules/module_020.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_020.ts
++++ b/src/modules/module_020.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_020(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 020.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_021.ts b/src/modules/module_021.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_021.ts
++++ b/src/modules/module_021.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_021(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 021.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_022.ts b/src/modules/module_022.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_022.ts
++++ b/src/modules/module_022.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_022(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 022.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_023.ts b/src/modules/module_023.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_023.ts
++++ b/src/modules/module_023.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_023(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 023.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_024.ts b/src/modules/module_024.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_024.ts
++++ b/src/modules/module_024.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_024(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 024.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_025.ts b/src/modules/module_025.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_025.ts
++++ b/src/modules/module_025.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_025(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 025.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_026.ts b/src/modules/module_026.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_026.ts
++++ b/src/modules/module_026.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_026(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 026.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_027.ts b/src/modules/module_027.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_027.ts
++++ b/src/modules/module_027.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_027(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 027.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_028.ts b/src/modules/module_028.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_028.ts
++++ b/src/modules/module_028.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_028(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 028.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_029.ts b/src/modules/module_029.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_029.ts
++++ b/src/modules/module_029.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_029(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 029.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_030.ts b/src/modules/module_030.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_030.ts
++++ b/src/modules/module_030.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_030(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 030.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_031.ts b/src/modules/module_031.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_031.ts
++++ b/src/modules/module_031.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_031(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 031.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_032.ts b/src/modules/module_032.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_032.ts
++++ b/src/modules/module_032.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_032(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 032.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_033.ts b/src/modules/module_033.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_033.ts
++++ b/src/modules/module_033.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_033(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 033.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_034.ts b/src/modules/module_034.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_034.ts
++++ b/src/modules/module_034.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_034(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 034.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_035.ts b/src/modules/module_035.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_035.ts
++++ b/src/modules/module_035.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_035(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 035.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_036.ts b/src/modules/module_036.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_036.ts
++++ b/src/modules/module_036.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_036(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 036.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_037.ts b/src/modules/module_037.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_037.ts
++++ b/src/modules/module_037.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_037(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 037.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_038.ts b/src/modules/module_038.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_038.ts
++++ b/src/modules/module_038.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_038(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 038.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_039.ts b/src/modules/module_039.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_039.ts
++++ b/src/modules/module_039.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_039(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 039.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_040.ts b/src/modules/module_040.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_040.ts
++++ b/src/modules/module_040.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_040(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 040.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_041.ts b/src/modules/module_041.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_041.ts
++++ b/src/modules/module_041.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_041(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 041.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_042.ts b/src/modules/module_042.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_042.ts
++++ b/src/modules/module_042.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_042(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 042.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_043.ts b/src/modules/module_043.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_043.ts
++++ b/src/modules/module_043.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_043(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 043.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_044.ts b/src/modules/module_044.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_044.ts
++++ b/src/modules/module_044.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_044(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 044.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }
+diff --git a/src/modules/module_045.ts b/src/modules/module_045.ts
+index 1111111..2222222 100644
+--- a/src/modules/module_045.ts
++++ b/src/modules/module_045.ts
+@@ -10,6 +10,9 @@ export function computeWindowBudget_045(availableTokens: number): number {
+   const lacunaRatio = 0.30;
+-  return availableTokens;
++  const reservedLacuna = Math.floor(availableTokens * lacunaRatio);
++  // Maintain deterministic TCP/AIMD headroom across revision 045.
++  return Math.max(0, availableTokens - reservedLacuna);
+ }

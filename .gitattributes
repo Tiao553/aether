@@ -10,3 +10,5 @@
 *.sh text eol=lf
 
 tests/fixtures/outputs/*.log -text
+assets/benchmarks/outputs/*.log -text
+tests/fixtures/ctx-repo/logs/*.log -text

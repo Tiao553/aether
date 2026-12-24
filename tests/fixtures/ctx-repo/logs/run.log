@@ -1,0 +1,4 @@
+2026-12-23T10:00:00Z INFO startup initialized ctx-fixture service
+2026-12-23T10:00:01Z WARN cache_miss key=orders:v1 fallback=structural
+2026-12-23T10:00:02Z ERROR timeout module=worker duration_ms=2150
+2026-12-23T10:00:03Z INFO recovery completed status=ok

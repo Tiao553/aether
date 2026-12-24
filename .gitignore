@@ -10,5 +10,7 @@ coverage/
 .env.*
 *.log
 !tests/fixtures/outputs/*.log
+!assets/benchmarks/outputs/*.log
+!tests/fixtures/ctx-repo/logs/*.log
 .DS_Store
 Thumbs.db

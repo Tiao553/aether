@@ -6,17 +6,6 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 ## [Unreleased]
 
-### Added
-
-- Suite de documentação em `docs/` (`index.md`, `overview.md`, `usage.md`, `architecture.md`, `flows.md`, `contracts-and-security.md`) e catálogo de assets em `docs/assets/ASSETS.md`.
-- `6` diagramas arquiteturais gerados com **Nano Banana** em `docs/assets/` (`aether-hero.jpg`, `aether-layers-budget.jpg`, `aether-architecture-hexagonal.jpg`, `aether-admit-flow.jpg`, `aether-adaptive-aimd-cache.jpg`, `aether-ctx-wasm-mcp.jpg`), todos otimizados abaixo de `480 KB`.
-- Configuração `mkdocs.yml` (Material + Mermaid) e workflows do GitHub Actions em `.github/workflows/ci.yml` (Linux/Windows Node 24) e `.github/workflows/docs.yml` (GitHub Pages).
-
-### Changed
-
-- `README.md` reformulado como página principal pública com hero banner, badges de CI/Docs/versão/testes, diagramas embutidos (incluindo `aether-adaptive-aimd-cache.jpg` e `aether-ctx-wasm-mcp.jpg`), índice de documentação e correção do exemplo de `stdin` em `aether context admit` (argumento posicional `-` no lugar de `--stdin`).
-- Diagrama `docs/assets/aether-architecture-hexagonal.jpg` atualizado para a arquitetura hexagonal completa `v0.5.0-r3` (`157.7 KB`) e toda a suíte MkDocs em `docs/` sincronizada para **`v0.5.0-r3`** (`R0–R4 + R4.1 + R3`, `13` grupos CLI, `14` schemas Draft `2020-12`, `36/36` suítes / `150/150` testes, `ADR-001..ADR-009` e `6` Runbooks).
-
 ## [0.5.0-r3] - 2026-12-24
 
 ### Added
@@ -29,6 +18,9 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 - **Servidor MCP read-only *opt-in* (`src/adapters/mcp/mcp-readonly-server.ts`, `src/cli/commands/mcp.ts`):** servidor zero-dependências JSON-RPC 2.0 sobre `stdio` (`aether mcp serve --read-only`), expondo apenas `ctx_read` e `output_restore` (`readOnlyHint: true`, `output_restore` `limit <= 50`), escopo/raiz fixados no startup e cap de `1 MiB`/linha.
 - **Garbage Collection de blobs (`src/application/output-gc.ts`, `aether output gc` — `BL-R2-11`):** mark-and-sweep determinístico com `--dry-run` e `--max-temp-age-ms`, preservando 100% dos blobs referenciados no SQLite.
 - **Módulos compartilhados de segurança e fixtures (`src/contracts/path-safety.ts`, `src/contracts/sanitizers.ts`, `tests/fixtures/ctx-repo/`, `design/ADR-009-ctx-data-plane-wasm-treesitter-and-mcp-readonly.md`):** `36/36` suítes e `150/150` testes Vitest (`AT-301..AT-320` + negativos `DEL-R3-01`/`BL-R4-08`), `RUNBOOK_R3_CTX_DATA_PLANE.md` e `SHIPPED_2026-12-24.md` em `.agents/sdd/archive/R3-CTX-DATA-PLANE/`.
+- Suite de documentação em `docs/` (`index.md`, `overview.md`, `usage.md`, `architecture.md`, `flows.md`, `contracts-and-security.md`) e catálogo de assets em `docs/assets/ASSETS.md`.
+- `6` diagramas arquiteturais gerados com **Nano Banana** em `docs/assets/` (`aether-hero.jpg`, `aether-layers-budget.jpg`, `aether-architecture-hexagonal.jpg`, `aether-admit-flow.jpg`, `aether-adaptive-aimd-cache.jpg`, `aether-ctx-wasm-mcp.jpg`), todos otimizados abaixo de `480 KB`.
+- Configuração `mkdocs.yml` (Material + Mermaid) e workflows do GitHub Actions em `.github/workflows/ci.yml` (Linux/Windows Node 24) e `.github/workflows/docs.yml` (GitHub Pages).
 
 ### Changed
 
@@ -36,6 +28,12 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 - Fechados todos os `18/18` itens residuais de backlog (`BL-R2-06, 11..15`, `BL-R4-03..11, 13..14`, `BL-R41-01`): `BlobStorePort.getStats()` obrigatório, `BenchmarkFixtureLoader` DI (zero `node:fs`/`node:path` em `src/application/benchmark.ts`), escrita atômica em `--output`, lockfile cooperativo `.rollback.lock`, `isExactScopeEqual` em `window`, streaming em lotes em `seedSeenTelemetryEvents` (`20 MiB`), contagem `{ written }` de telemetria, deduplicação de `verify:r4` em `.github/workflows/ci.yml`, regexes compartilhadas em `metadata-extractor.ts`, `maxBytes` (10 MiB) em `AtomicBlobStore`, helper `parseIntFlag` em `output restore --limit` e `engines` unificado.
 - `scripts/run-gate.mjs` e `scripts/verify-pack.mjs` atualizados para validar `14` contratos, `6` `.wasm` + `LICENSE.tree-sitter-wasm`, `0` `.node`, `0` BPE/`tree-sitter-wasm` em `dist/`, `13/13` grupos CLI e `24` smokes reais em instalação limpa `--omit=dev`.
 - `README.md` e `design/ROUND_CONTROL.md` atualizados refletindo `R3 SHIPPED` (`v0.5.0-r3`) e `R5` como próximo passo opcional.
+- `README.md` reformulado como página principal pública com hero banner, badges de CI/Docs/versão/testes, diagramas embutidos (incluindo `aether-adaptive-aimd-cache.jpg` e `aether-ctx-wasm-mcp.jpg`), índice de documentação e correção do exemplo de `stdin` em `aether context admit` (argumento posicional `-` no lugar de `--stdin`).
+- Diagrama `docs/assets/aether-architecture-hexagonal.jpg` atualizado para a arquitetura hexagonal completa `v0.5.0-r3` (`157.7 KB`) e toda a suíte MkDocs em `docs/` sincronizada para **`v0.5.0-r3`** (`R0–R4 + R4.1 + R3`, `13` grupos CLI, `14` schemas Draft `2020-12`, `36/36` suítes / `150/150` testes, `ADR-001..ADR-009` e `6` Runbooks).
+
+### Fixed
+
+- Liberados `!assets/benchmarks/outputs/*.log` e `!tests/fixtures/ctx-repo/logs/*.log` no `.gitignore` e `.gitattributes` para garantir que os 4 fixtures de log necessários (`git-diff.log`, `pytest-fail.log`, `tsc-fail.log`, `run.log`) sejam versionados e estejam presentes no checkout limpo do CI Linux/Windows.
 
 ### Security
 

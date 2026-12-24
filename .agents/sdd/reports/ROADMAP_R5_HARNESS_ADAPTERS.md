@@ -6,16 +6,46 @@
 |-----------|-------|
 | Feature | R5-HARNESS-ADAPTERS |
 | Generated At | 2026-12-24 |
-| Current Score | 79,70/100 (cinco dimensões); 80,40 (três crews) |
-| Target Score | 5 dimensões >= 90 |
-| Current Verdict | BLOCKED |
+| Current Score | 95,23/100 (cinco dimensões); 94,80 (três crews), SHA `7e7b6d7` |
+| Target Score | 5 dimensões >= 90, zero MEDIUM |
+| Current Verdict | CONDITIONAL (rodada 2) |
 | Related Validation | `VALIDATION_REPORT_R5_HARNESS_ADAPTERS.md` |
 
-## Decisão registrada
+## Rodada 2
+
+14 achados abertos: 2 MEDIUM, 12 LOW. Ordem: MEDIUM; depois os LOW de segurança, requisito, robustez, texto e testes. Itens 3 e 5 mexem em `isGitTracked` (junto com o 14); 4, 6 e 14 no leitor de providers; 2 e 9 na mesma linha de `enforce_active`: não paralelizar esses grupos.
+
+| # | Pri. | Achado | Arquivos | Comportamento exigido | Teste que tem de falhar em `7e7b6d7` |
+|---|------|--------|----------|-----------------------|--------------------------------------|
+| 1 | P2 | CODE-R5-13 | `src/application/hook-run.ts` (linha 447 e `SyncResult.partial`); DESIGN linha 538; `docs/guides/agent-hosts.md:110`; `tests/unit/hook-remediation.test.ts` | Apagar a supressão: a admissão já mantém o item do arquivo quebrado ou apagado. Revogação sai como `removed:` mesmo com outro arquivo quebrado; arquivo quebrado não vira `removed:`. Corrigir os textos. | Contribuição L1 injetada, `notes.json` = `{ broken`, contribuição passa a `revoked`: o prompt seguinte traz `removed: contribution:mc-001`. Hoje vazio. O teste "neither hides..." continua verde. |
+| 2 | P2 | DEL-R5-13 | `src/application/host-install.ts` (status e relatório do install); `docs/reference/cli.md`; guia | `trust.state = pending` dá `enforce_active: false` e aviso `enforce_pending_trust`; com `UNKNOWN`, avisar que a confiança não foi conferida. | Codex falso cujo `hooks/list` não lista os hooks, `--enforce`, autorização revogada: `enforce_active` = `false`. Hoje `true`. |
+| 3 | P3 | DEL-R5-14 | `src/cli/commands/host.ts` (`isGitTracked`); `docs/reference/security.md` | Havendo `.git` em algum ancestral, git ausente ou erro diferente de "não rastreado" (exit 1) conta como não confiável. Recusar `/proc/`. Documentar que sem `.git` (ZIP) a origem do manifesto não é verificável. | Manifesto hostil rastreado, PATH sem git, `uninstall`: exit 6 e arquivo intacto. Hoje `restored`. |
+| 4 | P3 | DEL-R5-15 | `src/cli/shared.ts:352` | Erro de JSON informa arquivo e posição (`safeErrorMessage`), nunca o conteúdo. | `contracts validate` de `{"password": Pa55w0rd}`: a saída não contém `Pa55`. Hoje contém. |
+| 5 | P3 | SPEC-R5-07 (REQ-555) | `src/cli/commands/host.ts`, runner de processo | `GIT_OPTIONAL_LOCKS=0` no ambiente do `ls-files`. | `git.cmd` falso que grava o ambiente, `host status` com manifesto: a variável é `0`. Hoje vazia. |
+| 6 | P3 | DEL-R5-17 | `src/cli/provider-files.ts`; guia | O teto de 100 arquivos não esconde a autorização: ela continua sendo lida (a injeção pode seguir neutra). | Autorização revogada + 101 `n*.json`, `--enforce`: `deny`. Hoje vazio. |
+| 7 | P3 | CODE-R5-14 | `src/adapters/hosts/shared/host-files.ts` | Falha ao apagar ou criar o claim (`ENOENT`, `EPERM`, `EACCES`) vira "Another host operation", sem erro cru. | Lock velho e `.takeover` velho criado como diretório: `lock()` responde a mensagem de ocupado. Hoje lança `EPERM`. |
+| 8 | P3 | CODE-R5-15 | `src/domain/hook-policy.ts` | Item que não cabe é anunciado mesmo sem outro incluído; remoções que estouram viram `removed: N item(s)` e o estado avança. | Um item de 20000 caracteres, limite 10000: há `omitted (limit)`. 400 remoções + 1 item: entrega. Hoje `null` nos dois. |
+| 9 | P3 | SPEC-R5-09 | `src/application/host-install.ts` (`checkHost`); `cli.md` | `enforce_active` igual ao que o hook faz; com `runtimeVersion` no adapter, não exigir `binaryKept` (ou documentar a diferença). | Binário do claude com mtime alterado, `--enforce`, revogada: `status` e `PreToolUse` concordam. Hoje `false` e `deny`. |
+| 10 | P3 | SPEC-R5-08 | `docs/guides/agent-hosts.md` | Troubleshooting cobre projeto movido (`manifest_corrupt: root mismatch`): `uninstall` e `install`. | Teste de documentação: o guia cita `root mismatch`. Hoje não cita. |
+| 11 | P3 | DEL-R5-16 | `RUNBOOK_R5_HARNESS_ADAPTERS.md` §3 | Linhas para `provider_skipped`, `authorization_unreadable`, `payload_too_complex`, `payload_too_large`, `invalid_json`; comando com `--schema <id>`. | Teste de documentação: as cinco razões aparecem no runbook. Hoje zero. |
+| 12 | P3 | SPEC-R5-10 | `DESIGN` seção `status` | Listar `proven_versions` e `consistency: UNKNOWN`. | Teste de documentação sobre essa seção. Falha hoje. |
+| 13 | P3 | CODE-R5-16 | `tests/unit/` | (a) terceiro item muda e o aviso do item gigante não se repete; (b) revogação com arquivo quebrado (item 1); (c) retomada com o `.takeover` já tomado. | (b) falha em `7e7b6d7`. (a) e (c) são lacuna de teste: o código atual passa; têm de falhar com o mutante (nunca gravar `omitted:`; tirar o claim). |
+| 14 | P3 | CODE-R5-17 | `src/cli/provider-files.ts`, `src/adapters/fixture-providers/`, `src/cli/commands/host.ts` | Um leitor em `adapters/` com política de erro injetada; consulta ao Git em um adapter. Sem mudar comportamento. | Teste de arquitetura: nem `provider-files.ts` importa `node:fs` nem `commands/host.ts` monta argumentos do git. Falha hoje. |
+
+### Antes da rodada 3 (a última)
+
+- [ ] Itens 1 e 2 corrigidos, com teste vermelho antes e verde depois (bastam para tirar os MEDIUM).
+- [ ] LOW: corrigir ou levar ao backlog do SHIPPED, dizendo qual.
+- [ ] `npm run verify`, `npm run verify:pack` e `npm run e2e:hosts` no mesmo SHA, um depois do outro.
+- [ ] BUILD_REPORT atualizado.
+
+## Rodada 1 (histórico: os 24 itens estão fechados)
+
+### Decisão registrada
 
 **SPEC-R5-02:** vale a decisão fechada da seção 3 do GOAL. Em `pre.model` o Aether só observa; nota e reinjeção pendentes ficam guardadas para o próximo `pre.prompt` ou `session.start`.
 
-## Correções, na ordem
+### Correções, na ordem
 
 P1 = CRITICAL/HIGH; P2 = MEDIUM; P3 = LOW (podem ir para o backlog do SHIPPED). Os itens 3 e 4 compartilham o leitor de autorização; 4 a 7, 9, 10, 12, 13 e 16 a 19 tocam `host-install.ts`: não paralelizar.
 
@@ -46,7 +76,7 @@ P1 = CRITICAL/HIGH; P2 = MEDIUM; P3 = LOW (podem ir para o backlog do SHIPPED). 
 | 23 | P3 | CODE-R5-09, CODE-R5-10 | `src/domain/hook-policy.ts`, `src/adapters/hosts/shared/`, instaladores | Tipos no domínio; helpers comuns. Refatoração sem mudar comportamento. | Teste de arquitetura: `src/domain` não importa de `ports/`. Falha hoje. |
 | 24 | P3 | CODE-R5-11 | `tests/unit/` (store de estado do hook) | Cobrir `consumeNote` (nota nova sobrevive) e a disputa entre duas conexões. | Lacuna de teste: tem de falhar com o mutante (apagar todas as notas; `DEFERRED`), não no código atual. |
 
-## Antes da rodada 2
+### Antes da rodada 2
 
 - [ ] Itens 1 a 14 corrigidos, cada um com o teste vermelho antes e verde depois.
 - [ ] `npm run verify` e `npm run verify:pack` sozinhos, um depois do outro, no mesmo SHA.

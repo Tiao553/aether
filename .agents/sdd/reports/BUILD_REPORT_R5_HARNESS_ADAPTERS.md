@@ -24,7 +24,7 @@
 | Chunk 3 Codex, Copilot, Antigravity | PASS | E2E nativo `PASS` nos 3 hosts (tabela abaixo). `npm run verify` exit 0, 52 arquivos, 567 testes | ver `git log` |
 | Chunk 4 Convivência | PASS | 14 testes em `host-coexistence.test.ts`, com processos reais do `dist/cli/bin.js`; 6 mutações numa cópia do pacote fizeram os testes falhar. Nenhum defeito em `src/` | ver `git log` |
 | Chunk 5 Entrega | PASS | `npm run verify` exit 0, 55 arquivos, 601 testes; `npm run verify:pack` exit 0, 15/15 grupos; `--install-proof` PASS nos 4 hosts | ver `git log` |
-| Fase 3.5 Validate | EM CURSO | Rodada 1 (`01a24c5`): `BLOCKED`, 79,70 nas cinco dimensões, 1 CRITICAL, 1 HIGH, 12 MEDIUM, 12 LOW. Correções em `ROADMAP_R5_HARNESS_ADAPTERS.md` | `VALIDATION_REPORT_R5_HARNESS_ADAPTERS.md` |
+| Fase 3.5 Validate | EM CURSO | Rodada 1 (`01a24c5`): `BLOCKED`, 79,70. Rodada 2 (`7e7b6d7`): `CONDITIONAL`, 95,23 nas cinco dimensões, todas acima de 90, 26 achados anteriores fechados, 2 MEDIUM e 12 LOW novos | `VALIDATION_REPORT_R5_HARNESS_ADAPTERS.md` |
 | Fase 4 Ship | PENDING | | |
 
 ## Itens herdados do R3
@@ -98,6 +98,7 @@ Revisor Sonnet que não escreveu o código: 1 HIGH, 6 MEDIUM, 7 LOW. Os 14 foram
 - `~/.codex/config.toml` mudou às 17:00:56, antes desta execução, no mesmo intervalo em que o app do Codex aberto na máquina gravava o próprio estado. O arquivo não cita projeto temporário do Aether. `~/.codex/hooks.json` não mudou.
 - **Execução 2**, commit `3f19df8`, exit `1`: Claude Code 32/32, Codex 32/32 e Copilot 48/48 `PASS`. Antigravity `INCONCLUSIVE`: na chamada 3 o modelo escreveu a linha pedida e encerrou o turno sem chamar a ferramenta. O prompt passou a pedir o comando primeiro; as checagens não mudaram. Repetido só o cenário do Antigravity (3 chamadas): `PASS` nas 3.
 - **Execução 3**, commit `126d604`, exit `1`: Claude Code 32/32, Copilot 48/48 e Antigravity 32/32 `PASS`. Codex `FAIL` em 4 das 32 checagens, todas da compactação: o modelo limitou a saída do primeiro comando da chamada 3, o contexto não chegou ao limite de 18.000 tokens e o host não compactou (nenhum `PreCompact` na telemetria). A chamada 1 já pedia para não usar `max_output_tokens`; a chamada 3 passou a pedir também. As checagens não mudaram. O novo comando do hook, com caminho completo do `node`, funcionou no host real.
+- **Execução 4**, commit `7e7b6d7`, exit `0`: os 4 hosts `PASS` na mesma execução (Claude Code 32/32, Codex 32/32, Copilot 48/48, Antigravity 32/32), até 3 chamadas por host, digests globais iguais.
 - **Limite do método:** os cenários dependem de o modelo executar o que foi pedido. Uma execução `INCONCLUSIVE` por escolha do modelo não prova nem desmente o adapter.
 
 ## Correções da rodada 1

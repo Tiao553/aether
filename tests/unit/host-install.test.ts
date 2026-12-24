@@ -248,7 +248,23 @@ describe('host detect, plan, install', () => {
 
   it('AT-507: status reports consistency, capabilities, trust and experimental cause', async () => {
     expect((await status()).consistency).toBe('not_installed');
-    await install({ enforce: true });
+    const { scope } = await install({ enforce: true });
+    // Blocking is only announced with a usable authorization of this scope (DEL-R5-05).
+    const providers = join(project, '.aether', 'providers');
+    mkdirSync(providers, { recursive: true });
+    writeFileSync(
+      join(providers, 'authorization.json'),
+      JSON.stringify({
+        schema: 'themis.TaskAuthorization/v3',
+        authorization_id: 'auth-1',
+        task_id: 'T-1',
+        task_revision_digest: `sha256:${'1'.repeat(64)}`,
+        scope,
+        status: 'active',
+        issued_at: '2020-01-01T00:00:00.000Z',
+        expires_at: '2999-01-01T00:00:00.000Z',
+      }),
+    );
     const installed = await status();
     expect(installed).toMatchObject({
       installed: true,

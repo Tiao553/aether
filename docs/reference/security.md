@@ -40,11 +40,16 @@ SQL always uses bound parameters, and `git` runs without a shell. A pre-commit h
 
 | If this happens | Aether |
 | :--- | :--- |
-| A hook payload is huge, malformed or hostile | Caps stdin at 10 MiB, accepts only a JSON object, validates ids, never turns a payload value into a command, and exits `0` without a decision |
+| A hook payload is huge, malformed or hostile | Caps stdin at 10 MiB and 200,000 JSON values, accepts only a JSON object, validates ids, never turns a payload value into a command, and exits `0` without a decision |
 | A host settings file holds hooks of others | Edits only its own entries, byte for byte reversible; invalid JSON, links and network shares are refused before any write |
-| A tool output points at a file outside the host's output folder | Does not read it; keeps the native output |
+| A tool output points at a file outside the host's output folder | Does not read it; keeps the native output. Network (UNC) and device paths are refused before any file access |
+| A project plants `taskkill.exe`, `node.exe`, `git.exe` or `rg.exe` | Never runs a program from the current directory: system tools are called by full path, others are found on `PATH`, and child processes get `NoDefaultCurrentDirectoryInExePath=1` |
+| A provider or settings file is broken | Reports the file name and position, never its content |
 | Injected context tries to close its own block | Escapes the delimiter and labels the block as untrusted data |
 | A secret is in a prompt, argument or output | Keeps prompts out of telemetry and redacts known patterns in it |
+
+!!! warning "A cloned repository brings its own context"
+    The hooks use whatever is already in `.aether/providers/` and `.aether/aether.db`, also when they came with a clone. Those files are injected into the prompt, and an authorization file committed there, with a newer `issued_at`, wins over yours. Before you install in a repository you did not create, look at its `.aether/` folder.
 
 What the hooks do **not** do:
 

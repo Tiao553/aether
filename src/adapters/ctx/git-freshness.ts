@@ -5,6 +5,7 @@ import {
   EXIT_CODES,
   ProcessError,
 } from '../../contracts/exit-codes.js';
+import { childEnv, resolveTool } from '../../contracts/safe-exec.js';
 
 export interface GitFreshnessResult {
   readonly sourceRevision: string;
@@ -23,7 +24,7 @@ const EXPECTED_GIT_HEX_RE = /^git:([0-9a-f]{7,40})$/;
 
 /** REQ-555: a read killed by timeout must not leave .git/index.lock behind. */
 function gitEnv(): NodeJS.ProcessEnv {
-  return { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
+  return childEnv({ ...process.env, GIT_OPTIONAL_LOCKS: '0' });
 }
 
 function runGitAsync(
@@ -33,8 +34,10 @@ function runGitAsync(
   gitBin: string,
 ): Promise<{ ok: boolean; stdout: string }> {
   return new Promise((resolvePromise) => {
+    const file = resolveTool(gitBin);
+    if (file === null) return resolvePromise({ ok: false, stdout: '' });
     execFile(
-      gitBin,
+      file,
       args,
       {
         cwd: rootReal,
@@ -233,8 +236,10 @@ export function isGitAncestorSync(
     return false;
   }
   const gitBin = options.gitBin ?? 'git';
+  const file = resolveTool(gitBin);
+  if (file === null) return false;
   try {
-    execFileSync(gitBin, ['merge-base', '--is-ancestor', ancestorSha, descendantSha], {
+    execFileSync(file, ['merge-base', '--is-ancestor', ancestorSha, descendantSha], {
       cwd: rootReal,
       env: gitEnv(),
       shell: false,

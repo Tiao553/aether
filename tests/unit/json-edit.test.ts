@@ -138,3 +138,37 @@ describe('json-edit splice (AT-504, AT-505, AT-506, AT-512)', () => {
     );
   });
 });
+
+describe('json-edit errors report the position, never the content (DEL-R5-03)', () => {
+  const message = (text: string): string => {
+    try {
+      parseJsonDocument(text);
+    } catch (err: unknown) {
+      return (err as Error).message;
+    }
+    return 'no error';
+  };
+
+  it.each([
+    ['{"env":{"DB_PASSWORD": Pa55w0rd}}', 'invalid JSON at line 1 column 24'],
+    ['{\n  "a": 1,\n}', 'invalid JSON at line 3 column 1'],
+    ['{"a":"sk-SECRET', 'invalid JSON at line 1 column 6'],
+    ['{"a":1} SECRET', 'invalid JSON at line 1 column 9'],
+    ['[1,2', 'invalid JSON at line 1 column 5'],
+    ['', 'invalid JSON at line 1 column 1'],
+    ['{\r\n  "SECRET":1,\r\n  "SECRET":2}', 'duplicate key at line 3 column 3'],
+  ])('%j', (text, expected) => {
+    expect(message(text)).toBe(expected);
+  });
+
+  it('property: every rejected text gets a bare position', () => {
+    const piece = fc.constantFrom('{', '}', '[', ']', ':', ',', '"', '\\', ' ', '\n', '1', '-', '.', 'e', 'true', 'nul', 'x');
+    fc.assert(
+      fc.property(fc.array(piece, { maxLength: 24 }), (pieces) => {
+        const text = pieces.join('');
+        expect(message(text)).toMatch(/^(no error|(invalid JSON|duplicate key) at line \d+ column \d+)$/);
+      }),
+      { numRuns: 2000 },
+    );
+  });
+});

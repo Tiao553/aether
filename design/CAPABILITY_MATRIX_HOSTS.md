@@ -59,19 +59,19 @@ Caminhos de fixture relativos a `tests/fixtures/hosts/`.
 | `post.tool (troca de saída)` | Antigravity | **`TRF`** | `[M]` | `antigravity/1.5.32/PostToolUse.truncated.stdout.json` | Só `run_command` síncrono; `output.txt` permanece |
 | `post.tool (outras ferramentas)` | Claude Code | **`OBS`** | `[M]` | `claude/2.1.358/PostToolUse.Read.stdin.json` | Ponteiro por `additionalContext` é só `[D]`, não anunciado |
 | `post.tool (outras ferramentas)` | Copilot | **`INJ`** | `[S]` | `copilot/1.0.129/postToolUse.additionalContext.stdout.json` | Cortado perto de 10 KB |
-| `post.tool (outras ferramentas)` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.5.32/PostToolUse.read_file.stdin.json` | Ponteiro adiado ao próximo `PreInvocation`; injeção no meio do turno não provada |
+| `post.tool (outras ferramentas)` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.5.32/PostToolUse.read_file.stdin.json` | Ponteiro adiado ao próximo `pre.prompt`; nada é injetado no meio do turno |
 | `compaction` | Claude Code | **`OBS`** | `[M]` | `claude/2.1.358/PreCompact.stdin.json` | `manual`; `auto` não testado |
 | `compaction` | Codex | **`OBS`** | `[M]` | `codex/0.172.0/PreCompact.stdin.json` | `auto`; `manual` não testado |
 | `compaction` | Copilot | **`OBS`** | `[S]` | `copilot/1.0.129/preCompact.stdin.json` | `auto` e `manual` |
-| `compaction` | Antigravity | **`N/D`** | `[M]` | — | Compacta sem evento; o contexto injetado se perde |
+| `compaction` | Antigravity | **`N/D`** | `[M]` | — | Compacta sem evento; o contexto injetado sai do histórico e só volta no próximo prompt, se o marcador do transcript for achado (heurística não provada) |
 | `reinjeção após compactação` | Claude Code | **`INJ`** | `[M]` | `claude/2.1.358/SessionStart.compact.stdout.json` | No mesmo ponto |
 | `reinjeção após compactação` | Codex | **`INJ`** | `[M]` | `codex/0.172.0/SessionStart.compact.stdout.json` | No mesmo ponto |
 | `reinjeção após compactação` | Copilot | **`INJ`** | `[S]` | `copilot/1.0.129/userPromptSubmitted.stdout.json` | No próximo prompt, não no mesmo turno. Só com provedor stub, nunca com modelo |
-| `reinjeção após compactação` | Antigravity | **`N/D`** | — | — | Heurística pelo transcript, sem prova nativa |
+| `reinjeção após compactação` | Antigravity | **`N/D`** | — | — | Heurística pelo transcript, sem prova nativa; só no próximo `PreInvocation(0)`, nunca no meio do turno |
 | `pre.model` | Claude Code | **`N/D`** | — | — | Só existe `PreModelSwitch` |
 | `pre.model` | Codex | **`OBS`** | `[M]` | `codex/0.172.0/PreModelRequest.stdin.json` | — |
 | `pre.model` | Copilot | **`N/D`** | — | — | Sem evento no schema do pacote |
-| `pre.model` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.5.32/PreInvocation.follow-up.stdin.json` | `PreInvocation` com `invocationNum > 0`; injeção de nota pendente não provada |
+| `pre.model` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.5.32/PreInvocation.follow-up.stdin.json` | `PreInvocation` com `invocationNum > 0`; só observa: nota e reinjeção pendentes esperam o próximo `pre.prompt` ou `session.start` |
 | `system prompt / prefixo` | Todos | **`N/D`** | — | — | Nenhum host permite reescrever |
 | `tool_schemas` | Todos | **`N/D`** | — | — | Sem controle |
 | `Stop / SessionEnd` | Todos | **`OBS`** | `[M]` | — | Fora do R5 (sem evento no `HookEnvelope/v1`) |

@@ -160,7 +160,7 @@ const HOST_TOPICS = {
   ),
   'host status': hostTopic(
     'status',
-    'Relata instalação, versão, capacidades por evento e confiança.',
+    'Relata instalação, versão detectada e versões provadas, capacidades por evento, confiança e bloqueio ativo.',
     [HOST_OPTION, ROOT_OPTION],
     'aether host status --json',
   ),

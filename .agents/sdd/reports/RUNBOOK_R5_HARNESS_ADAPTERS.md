@@ -32,6 +32,10 @@ No PowerShell: `Get-Content .aether/telemetry/hooks.ndjson -Tail 20`.
 | :--- | :--- | :--- |
 | Nenhuma linha na telemetria | O host não executou o hook: confiança pendente, sessão aberta fora da pasta do projeto, `disableAllHooks` | Ver `trust` em `status`; no Codex aprovar em `/hooks`; abrir o host na raiz |
 | `not_installed` | `--root` aponta para outro diretório, ou o manifesto sumiu | `aether host install --host <id>` |
+| `install` diz para usar `--scope user` | `--root` é o home, ou `CODEX_HOME`/`CLAUDE_CONFIG_DIR`/`COPILOT_HOME` aponta para dentro do projeto | `--scope user`, ou rodar na pasta do projeto |
+| `manifest_corrupt: root mismatch` | Projeto movido, renomeado ou copiado | §6 |
+| `manifest_corrupt: tracked by Git` | O manifesto veio versionado (de um clone) | Não confiar nele: `git rm --cached .aether/hosts/<host>.json`, conferir o arquivo do host, apagar o manifesto e reinstalar |
+| `consistency: UNKNOWN` | O host não pôde ser verificado | Ler o aviso `status_failed` |
 | `no_root` | Instalação de usuário em projeto sem `.aether/` | Criar `.aether/` (ou instalar no projeto) |
 | Nada é injetado (`nothing_new`, `nothing_pending`) | Sem providers, escopo diferente do impresso no `install`, ou nada mudou | Conferir escopo com `status`; validar o arquivo com `aether contracts validate`; subir `revision` |
 | `provider_unavailable` | Arquivo de provider inválido ou ilegível | Corrigir o arquivo; o evento seguinte volta a admitir |
@@ -57,14 +61,23 @@ O hook espera 250 ms pelo lock. Se não conseguir, responde neutro (exit `0`) e 
 Versão nova = não verificada: o hook continua injetando e somando ponteiros, mas não nega nem troca saída.
 
 1. `aether host status --host <id> --json` (avisos `host_version_changed`, `host_binary_changed`).
-2. `aether host install --host <id>` atualiza o manifesto.
+2. `aether host install --host <id>` atualiza o manifesto. **Repetir as mesmas flags de antes, inclusive `--enforce`**: sem ela o bloqueio sai (aviso `enforce_removed`).
 3. Para promover a versão nova é preciso rodar o E2E nativo (`npm run e2e:hosts -- --host <id>`, gasta cota) e atualizar `provenVersions`, a matriz e o `CAPTURE.md`.
 
 O `agy` se atualiza sozinho.
 
 ## 6. Atualização do Aether ou do Node
 
-Os hooks guardam o caminho absoluto de `node` e de `bin.js`. Depois de mover o repositório, atualizar o Node ou trocar de versão: `aether host install --host <id>` (mesmas flags de antes, inclusive `--enforce`). No Codex, aprovar de novo em `/hooks`.
+Os hooks guardam o caminho absoluto de `node` e de `bin.js`. Depois de mover o Aether, atualizar o Node ou trocar de versão: `aether host install --host <id>` (mesmas flags de antes, inclusive `--enforce`). No Codex, aprovar de novo em `/hooks`.
+
+**Projeto movido, renomeado ou copiado:** o manifesto guarda a raiz antiga e deixa de ser confiável (`install` sai com `6`). Na pasta nova:
+
+```bash
+aether host uninstall --host <id> --json
+aether host install --host <id>
+```
+
+O `uninstall` retira só as entradas que o próprio Aether escreveria (aviso `manifest_root_mismatch`), sem restaurar nada do manifesto. Entrada editada por você fica (`modified_entry_kept`): apagar à mão. Se nenhuma for reconhecida, ele sai com `6`: seguir o passo 1 da §8 e apagar o manifesto.
 
 ## 7. Rollback
 
@@ -95,17 +108,17 @@ Apenas desligar o bloqueio: `aether host install --host <id>` sem `--enforce`.
 | Copilot | `.github/hooks/aether.json` | o arquivo inteiro |
 | Antigravity | `.agents/hooks.json` | a chave de topo `aether` |
 
-2. Se o arquivo não foi editado desde a instalação, ele pode ser restaurado do manifesto (troque `claude` pelo host):
+2. Se o arquivo não foi editado desde a instalação, ele pode ser restaurado do manifesto (troque `claude` pelo host). Antes, confirme que o manifesto é seu: `git ls-files .aether` não pode listar nada e `config.path` tem de apontar para o arquivo da tabela **nesta** pasta.
 
 ```bash
-node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('.aether/hosts/claude.json','utf8')).config;if(c.existed_before)fs.writeFileSync(c.path,Buffer.from(c.previous_content_base64,'base64'));else fs.rmSync(c.path,{force:true})"
+node -e "const fs=require('fs'),p=require('path');const c=JSON.parse(fs.readFileSync('.aether/hosts/claude.json','utf8')).config;const r=p.relative(process.cwd(),c.path);if(!p.isAbsolute(c.path)||r.startsWith('..')||p.isAbsolute(r))throw new Error('manifesto de outra pasta: '+c.path);if(c.existed_before)fs.writeFileSync(c.path,Buffer.from(c.previous_content_base64,'base64'));else fs.rmSync(c.path,{force:true})"
 ```
 
-Este comando **sobrescreve** o arquivo: edições feitas depois do `install` se perdem.
+Este comando **sobrescreve** o arquivo: edições feitas depois do `install` se perdem. Projeto movido: ele recusa; use só o passo 1.
 
 3. Apagar `.aether/hosts/<host>.json`.
 
-Instalação com `--scope user`: os mesmos passos sobre os arquivos globais do host; o manifesto fica em `~/.aether/hosts/`.
+Instalação com `--scope user`: os mesmos passos sobre os arquivos globais do host, rodando no home; o manifesto fica em `~/.aether/hosts/`.
 
 ## 9. Verificação sem host e sem modelo
 

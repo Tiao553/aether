@@ -89,7 +89,7 @@ export function fitsLimit(
 
 export interface Projection {
   readonly text: string;
-  /** Injected-state rows to store: delivered digests, or `omitted:` so they are not retried. */
+  /** Injected-state rows to store: delivered digests, or `omitted:` for what can never fit. */
   readonly upserts: readonly (readonly [string, string])[];
 }
 
@@ -112,6 +112,8 @@ export function renderProjection(input: {
   const omittedLine = (index: number): string => `omitted (limit): ${oneLine(delta.changed[index]!.ref)}`;
   const included: number[] = [];
   const omitted: number[] = [];
+  /** Too big even for a block of its own: retrying would repeat the notice forever. */
+  const neverFits = (i: number): boolean => !fitsLimit(renderBlock([blocks[i] as string]), limit, countTokens);
   const compose = (inc: readonly number[], omit: readonly number[], summarize: boolean): string =>
     renderBlock([
       ...inc.map((i) => blocks[i] as string),
@@ -125,7 +127,11 @@ export function renderProjection(input: {
 
   for (let i = 0; i < blocks.length; i += 1) {
     const remaining = blocks.map((_, j) => j).slice(i + 1);
-    if (fitsLimit(compose([...included, i], [...omitted, ...remaining], true), limit, countTokens)) {
+    // The first item may take the room of the omission notice: every turn then delivers something.
+    if (
+      fitsLimit(compose([...included, i], [...omitted, ...remaining], true), limit, countTokens) ||
+      (included.length === 0 && fitsLimit(compose([i], [], true), limit, countTokens))
+    ) {
       included.push(i);
     } else {
       omitted.push(i);
@@ -135,11 +141,13 @@ export function renderProjection(input: {
 
   let text = compose(included, omitted, false);
   if (!fitsLimit(text, limit, countTokens)) text = compose(included, omitted, true);
+  if (!fitsLimit(text, limit, countTokens)) text = compose(included, [], false);
   if (!fitsLimit(text, limit, countTokens)) return null;
-  const upserts = delta.changed.map((item, i): [string, string] => [
-    item.ref,
-    included.includes(i) ? itemDigest(item) : OMITTED_PREFIX + itemDigest(item),
-  ]);
+  // Whatever was left for later gets no row, so it stays in the delta of the next turn.
+  const upserts = delta.changed.flatMap((item, i): [string, string][] => {
+    if (included.includes(i)) return [[item.ref, itemDigest(item)]];
+    return neverFits(i) ? [[item.ref, OMITTED_PREFIX + itemDigest(item)]] : [];
+  });
   return { text, upserts };
 }
 

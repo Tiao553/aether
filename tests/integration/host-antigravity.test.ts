@@ -230,8 +230,10 @@ describe('antigravity: installed hooks, executed as the host would', () => {
     const path = String(common(box, 'PreInvocation')['transcriptPath']);
     mkdirSync(join(path, '..'), { recursive: true });
     writeFileSync(path, `${JSON.stringify({ step_index: 8, type: 'CHECKPOINT' })}\n`);
-    expect(injected(await fire('PreInvocation', invocation(box, 1, 9)))).toContain('NONCE-compact');
-    expect((await fire('PreInvocation', invocation(box, 0, 12))).stdout).toBe('{}');
+    // Mid-turn the hook only observes; the context comes back with the next prompt.
+    expect((await fire('PreInvocation', invocation(box, 1, 9))).stdout).toBe('{}');
+    expect(injected(await fire('PreInvocation', invocation(box, 0, 12)))).toContain('NONCE-compact');
+    expect((await fire('PreInvocation', invocation(box, 0, 15))).stdout).toBe('{}');
   });
 
   it('AT-528: with --enforce, a revoked authorization is denied; a valid one answers {}', async () => {

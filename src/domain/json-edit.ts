@@ -41,10 +41,57 @@ export function parseJsonDocument(text: string): { value: unknown; root: JsonNod
   let value: unknown;
   try {
     value = JSON.parse(body) as unknown;
-  } catch (err: unknown) {
-    throw new JsonEditError(`invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
+  } catch {
+    // The engine's message quotes the file, which may hold secrets: only the position is reported.
+    throw new JsonEditError(`invalid JSON at ${position(body, errorOffset(body))}`);
   }
   return { value, root: scan(body), body, bom };
+}
+
+function position(body: string, offset: number): string {
+  const before = body.slice(0, offset);
+  return `line ${before.split('\n').length} column ${offset - before.lastIndexOf('\n')}`;
+}
+
+/** One JSON token after optional blanks; the token is absent where the text stops being JSON. */
+const TOKEN =
+  /[ \t\r\n]*([{}[\]:,]|"[^"\\\u0000-\u001f]*(?:\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})[^"\\\u0000-\u001f]*)*"|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|true|false|null)?/y;
+
+/** Offset of the first character a JSON parser cannot accept. */
+function errorOffset(body: string): number {
+  const open: string[] = [];
+  let expect: 'value' | 'first value' | 'key' | 'first key' | 'colon' | 'next' = 'value';
+  TOKEN.lastIndex = 0;
+  for (;;) {
+    const token = TOKEN.exec(body)?.[1];
+    if (token === undefined) return TOKEN.lastIndex;
+    const at = TOKEN.lastIndex - token.length;
+    const close = open[open.length - 1] === '{' ? '}' : ']';
+    const wantsValue: boolean = expect === 'value' || expect === 'first value';
+    if (token === '{' || token === '[') {
+      if (!wantsValue) return at;
+      open.push(token);
+      expect = token === '{' ? 'first key' : 'first value';
+    } else if (token === '}' || token === ']') {
+      const closable: boolean = expect === 'next' || expect === 'first key' || expect === 'first value';
+      if (open.length === 0 || token !== close || !closable) return at;
+      open.pop();
+      expect = 'next';
+    } else if (token === ':') {
+      if (expect !== 'colon') return at;
+      expect = 'value';
+    } else if (token === ',') {
+      if (expect !== 'next' || open.length === 0) return at;
+      expect = close === '}' ? 'key' : 'value';
+    } else if (expect === 'key' || expect === 'first key') {
+      if (!token.startsWith('"')) return at;
+      expect = 'colon';
+    } else if (wantsValue) {
+      expect = 'next';
+    } else {
+      return at;
+    }
+  }
 }
 
 /** Spans of an already validated document. */
@@ -73,7 +120,7 @@ function scan(body: string): JsonNode {
         const keyStart = pos;
         skipString();
         const key = JSON.parse(body.slice(keyStart, pos)) as string;
-        if (seen.has(key)) throw new JsonEditError(`duplicate key: ${key}`);
+        if (seen.has(key)) throw new JsonEditError(`duplicate key at ${position(body, keyStart)}`);
         seen.add(key);
         skip();
         pos += 1; // ':'

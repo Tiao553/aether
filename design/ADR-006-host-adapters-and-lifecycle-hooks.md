@@ -23,6 +23,9 @@ O Aether admite contexto, descarrega saídas e grava checkpoints, mas nenhum hos
 6. **Configuração por convenção** em `.aether/providers/` (inclui `themis.TaskAuthorization/v3`). Nenhum schema novo além do manifesto.
 7. **Anunciar só o provado**, por versão exata; o resto é rebaixado.
 8. **Sem daemon, sem LLM, sem dependência nova.**
+9. **Em `pre.model` o Aether só observa, em todos os hosts.** Nota e reinjeção pendentes ficam guardadas para o próximo `pre.prompt` ou `session.start`.
+10. **Arquivos de provider são lidos um a um.** Um arquivo quebrado é ignorado e nomeado na telemetria; qualquer autorização legível e válida decide; enquanto algum arquivo está ignorado, nenhuma remoção é anunciada.
+11. **Nenhum executável vem do diretório atual:** `taskkill` e `cmd.exe` por caminho em `System32`, demais binários resolvidos no `PATH`, filhos com `NoDefaultCurrentDirectoryInExePath=1`.
 
 ## Alternativas Rejeitadas
 
@@ -43,7 +46,7 @@ O Aether admite contexto, descarrega saídas e grava checkpoints, mas nenhum hos
 ## Consequências
 
 - **Benefícios:** uma implementação de regra e de rollback para os quatro; host nunca travado por erro tratável do Aether; capacidades verificáveis por fixture.
-- **Trade-offs:** caminhos absolutos nos arquivos de hook (mover o Node ou o pacote exige reinstalar); com `--enforce` e autorização inválida todas as ferramentas são negadas; autorização ilegível não bloqueia; o Copilot paga ~300 ms de `pwsh` por entrada `.claude` casada; o manifesto duplica conteúdo de configuração (mitigado com `0600` e `.gitignore`); offload não redige segredos.
+- **Trade-offs:** caminhos absolutos nos arquivos de hook (mover o Node ou o pacote exige reinstalar); com `--enforce` e autorização inválida todas as ferramentas são negadas; sem nenhuma autorização legível nada é bloqueado; no Antigravity, depois de uma compactação no meio do turno o contexto só volta no próximo prompt do usuário; payload com mais de 200 000 valores JSON recebe resposta neutra; o Copilot paga ~300 ms de `pwsh` por entrada `.claude` casada; o manifesto duplica conteúdo de configuração (mitigado com `0600` e `.gitignore`); offload não redige segredos.
 - **Riscos abertos:** campos `powershell`/`bash` não documentados no Claude Code; precedência do Copilot fora do Windows não testada; falha de spawn do `node` no Copilot não testada; o `agy` se atualiza sozinho e uma versão nova cai para não verificada.
 
 ## Resultado do build (2026-12-24, Windows 11, headless)

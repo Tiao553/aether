@@ -75,8 +75,15 @@ async function openRuntime(dbPath: string, blobDir: string): Promise<HookRuntime
     createOutputFilter: () => new snip.SnipOutputFilter(),
     extractMetadata: metadata.extractOutputMetadata,
     readExternalOutput: source.readExternalOutput,
-    createProviders: (dir: string, validator: ContractValidator) =>
-      providers.createFixtureProviders({ fixturesDir: dir, validator }),
+    createProviders: (files, validator: ContractValidator) => {
+      // The files were already read and filtered one by one: the providers must not reread the directory.
+      const options = { fixturesDir: '', validator, loadFiles: () => files };
+      return [
+        new providers.FixtureThemisProvider(options),
+        new providers.FixtureMetisProvider(options),
+        new providers.FixtureLogosProvider(options),
+      ];
+    },
     close: () => {
       try {
         state.close();
@@ -100,10 +107,7 @@ export function createHookDeps(): HookRunDeps {
         ([registry, contracts]) =>
           new contracts.ContractValidator(registry.loadSchemaRegistry(), { eagerCompile: false }),
       )),
-    loadProviderFiles: async (dir) => {
-      const { loadJsonFiles } = await import('../adapters/fixture-providers/fixture-providers.js');
-      return loadJsonFiles(dir);
-    },
+    loadProviderFiles: async (dir) => (await import('./provider-files.js')).loadProviderFiles(dir),
     openRuntime,
   };
 }
@@ -142,7 +146,9 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
     }
     finish(neutral);
   };
-  const failWith = (err: unknown): void => fail(err instanceof Error ? err.message : String(err));
+  // Not imported: it must work when nothing else loads. A parser message quotes the text it read.
+  const failWith = (err: unknown): void =>
+    fail(err instanceof SyntaxError ? 'invalid JSON' : err instanceof Error ? err.message : String(err));
 
   try {
     process.stderr.on('error', () => {});
@@ -180,13 +186,18 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
     neutral = bridge.NEUTRAL_OUTPUT[host];
     const rootFlag = values.root ?? null;
 
-    // Failures from here on are also logged in the project named by --root.
+    // Failures from here on are also logged: in the project named by --root, and for a user-scope
+    // install in the project of the payload, else in the home that holds the install.
     const toStderr = report;
+    let payloadRoot: string | null = null;
     const { appendHookLog } = await import('../adapters/telemetry/hook-log.js');
     const { ensureAetherGitignore, resolveHookRoot, runHook } = await import('../application/hook-run.js');
-    report = (reason) => {
-      toStderr(reason);
-      const root = resolveHookRoot(rootFlag, null);
+    const logRoot = (): string | null => {
+      if (rootFlag !== null) return resolveHookRoot(rootFlag, null);
+      return resolveHookRoot(null, payloadRoot) ?? resolveHookRoot(null, homedir());
+    };
+    const logFailure = (reason: string): void => {
+      const root = logRoot();
       if (root === null) return;
       ensureAetherGitignore(root);
       appendHookLog(root, {
@@ -200,14 +211,21 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
         cache_write: 'UNKNOWN',
       });
     };
+    report = (reason) => {
+      toStderr(reason);
+      logFailure(reason);
+    };
 
     const raw = await readStdin();
     if (raw === null) return fail('payload_too_large');
-    const { parseJsonObject } = await import('../adapters/hosts/shared/payload.js');
+    const { hasTooManyValues, parseJsonObject } = await import('../adapters/hosts/shared/payload.js');
     const text = raw.toString('utf8');
     if (text.trim() === '') return fail('empty_payload');
     const payload = parseJsonObject(text);
-    if (!payload) return fail('invalid_json');
+    if (!payload) return fail(hasTooManyValues(text) ? 'payload_too_complex' : 'invalid_json');
+    const workspaces = payload['workspacePaths'];
+    const named: unknown = payload['cwd'] ?? (Array.isArray(workspaces) ? workspaces[0] : null);
+    payloadRoot = typeof named === 'string' ? named : null;
 
     let adapter;
     try {
@@ -238,7 +256,7 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
     try {
       result.commit();
     } catch (err: unknown) {
-      const reason = `commit_failed: ${err instanceof Error ? err.message : String(err)}`;
+      const reason = `commit_failed: ${err instanceof SyntaxError ? 'invalid JSON' : err instanceof Error ? err.message : String(err)}`;
       toStderr(reason);
       const last = records.at(-1);
       if (last) records.push({ ...last, effect: 'neutral', reason: redaction.redactMessage(reason) });
@@ -247,12 +265,12 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
       if (record.effect === 'error' || (record.effect === 'neutral' && !record.reason.startsWith('commit_failed'))) {
         toStderr(record.reason);
       }
-      if (result.root !== null) {
-        try {
-          appendHookLog(result.root, { ...record, latency_ms: Date.now() - startMs });
-        } catch {
-          // Telemetry never changes the answer.
-        }
+      try {
+        // A user-scope failure before the root is known still has to be diagnosable.
+        const root = result.root ?? (record.effect === 'error' ? logRoot() : null);
+        if (root !== null) appendHookLog(root, { ...record, latency_ms: Date.now() - startMs });
+      } catch {
+        // Telemetry never changes the answer.
       }
     }
     finish(result.output);

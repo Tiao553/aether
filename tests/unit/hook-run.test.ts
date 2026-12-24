@@ -267,13 +267,13 @@ describe('projection (AT-524, AT-525, AT-526)', () => {
       for (const payload of [start({ id: `s${typeof content}` }), prompt(`p${typeof content}`)]) {
         const result = await deliver(payload);
         expect(result.output).toBe('');
-        expect(last(result)).toMatchObject({ effect: 'error' });
-        expect(last(result).reason).toContain('provider_unavailable');
+        expect(result.records.map((r) => `${r.effect}:${r.reason}`)).toContain(
+          'provider_skipped:unreadable_file: handoff.json',
+        );
       }
     }
-    // The failed claim was released: the same delivery succeeds once the provider is fixed.
     handoff('NONCE');
-    expect(text(await deliver(start({ id: 'sobject' })))).toContain('NONCE');
+    expect(text(await deliver(prompt('fixed')))).toContain('NONCE');
   });
 });
 
@@ -408,7 +408,7 @@ describe('post.tool (AT-529, AT-530)', () => {
 
     const truncated = BIG.slice(0, 40_000);
     const fallback = await deliver(
-      post('t2', { inlineText: truncated, external: { ...external, path: join(dir, 'missing') }, inlineComplete: false }),
+      post('t2', { inlineText: truncated, external: { ...external, path: join(allowed, 'missing') }, inlineComplete: false }),
     );
     expect(last(fallback)).toMatchObject({ original_complete: false, reason: 'external_unreadable' });
     expect(text(fallback)).toContain('original_complete: false');
@@ -446,10 +446,9 @@ describe('post.tool (AT-529, AT-530)', () => {
     const result = await deliver(post('t1', { delivery: 'defer' }));
     expect(result.output).toBe('');
     expect(last(result).effect).toBe('deferred');
-    const next = text(await deliver({ event: 'pre.model', id: 'm1' }));
-    expect(next).toContain(last(result).artifact_uri!);
-    expect((await deliver({ event: 'pre.model', id: 'm2' })).output).toBe('');
-    expect((await deliver(prompt('p1'))).output).toBe('');
+    expect((await deliver({ event: 'pre.model', id: 'm1' })).output).toBe('');
+    expect(text(await deliver(prompt('p1')))).toContain(last(result).artifact_uri!);
+    expect((await deliver(prompt('p2'))).output).toBe('');
   });
 });
 
@@ -557,14 +556,20 @@ describe('compaction and continuity (AT-531, AT-532, AT-533)', () => {
     expect(text(after)).toContain('NONCE');
   });
 
-  it('AT-533: pre.model stays silent unless something is pending or the marker moved', async () => {
+  it('AT-533: pre.model only observes; pending note and reinjection go on the next prompt', async () => {
     handoff('NONCE');
     await deliver(prompt('p1'));
     expect(last(await deliver({ event: 'pre.model', id: 'm1' }))).toMatchObject({ reason: 'nothing_pending' });
-    expect(text(await deliver({ event: 'pre.model', id: 'm2', marker: '7' }))).toContain('NONCE');
-    expect((await deliver({ event: 'pre.model', id: 'm3', marker: '7' })).output).toBe('');
-    expect((await deliver(prompt('p2', { marker: '7' }))).output).toBe('');
-    expect(text(await deliver(prompt('p3', { marker: '12' })))).toContain('NONCE');
+    const pointer = await deliver(post('t1', { delivery: 'defer' }));
+    const marked = await deliver({ event: 'pre.model', id: 'm2', marker: '7' });
+    expect(marked.output).toBe('');
+    expect(last(marked)).toMatchObject({ effect: 'observe', reason: 'deferred_to_prompt' });
+    // The marker is gone by the next prompt: the reinjection was remembered.
+    const next = text(await deliver(prompt('p2')));
+    expect(next).toContain('NONCE');
+    expect(next).toContain(last(pointer).artifact_uri!);
+    expect((await deliver(prompt('p3', { marker: '7' }))).output).toBe('');
+    expect(text(await deliver(prompt('p4', { marker: '12' })))).toContain('NONCE');
   });
 });
 
@@ -790,7 +795,8 @@ describe('review fixes: version drift and unreadable originals (F2, F5)', () => 
     const result = await deliver(post('p'), { adapter });
     expect(result.output).toBe('');
     expect(last(result).effect).toBe('deferred');
-    expect(text(await deliver({ event: 'pre.model', id: 'm' }))).toContain(last(result).artifact_uri!);
+    expect((await deliver({ event: 'pre.model', id: 'm' })).output).toBe('');
+    expect(text(await deliver(prompt('p')))).toContain(last(result).artifact_uri!);
   });
 
   it('F5: a declared external file that cannot be read never replaces the native output', async () => {

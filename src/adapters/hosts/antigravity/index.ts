@@ -41,7 +41,7 @@ const capabilities: readonly EventCapability[] = [
     capability: 'N/D',
     blocks: false,
     proof: 'none',
-    note: 'no event and no checkpoint; a CHECKPOINT step in the transcript triggers reinjection (not proven)',
+    note: 'no event and no checkpoint; a CHECKPOINT step in the transcript triggers reinjection at the next prompt (not proven)',
   },
   {
     event: 'pre.model',
@@ -49,7 +49,7 @@ const capabilities: readonly EventCapability[] = [
     capability: 'OBS',
     blocks: false,
     proof: 'model',
-    note: 'invocationNum above 0; only pending notes are injected, which is not proven',
+    note: 'invocationNum above 0; observe only: pending notes and reinjection wait for the next prompt',
   },
 ];
 

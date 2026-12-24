@@ -1,7 +1,7 @@
-/** Resolves host binaries on PATH and runs them without a shell (except for `.cmd` shims). */
+/** Runs host binaries without a shell (except for `.cmd` shims), never from the current directory. */
 import { spawn, spawnSync } from 'node:child_process';
-import { statSync } from 'node:fs';
-import { delimiter, isAbsolute, join } from 'node:path';
+import { isAbsolute } from 'node:path';
+import { childEnv, resolveBinary, systemBinary } from '../../../contracts/safe-exec.js';
 import type { ProcessResult, ProcessRunner } from '../../../ports/host-bridge.js';
 
 const MAX_STDOUT_CHARS = 1024 * 1024;
@@ -9,39 +9,15 @@ const CMD_UNSAFE_RE = /[&|<>^%!"\r\n]/;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-function isFile(path: string): boolean {
-  try {
-    return statSync(path).isFile();
-  } catch {
-    return false;
-  }
-}
+export { resolveBinary };
 
-/** First match on PATH (×PATHEXT on Windows); relative PATH entries are ignored. */
-export function resolveBinary(
-  names: readonly string[],
-  env: Env,
-  platform: NodeJS.Platform = process.platform,
-): string | null {
-  const pathValue = env['PATH'] ?? env['Path'] ?? '';
-  const extensions =
-    platform === 'win32' ? (env['PATHEXT'] ?? '.EXE;.CMD;.BAT').split(';').filter(Boolean) : [''];
-  for (const name of names) {
-    for (const dir of pathValue.split(delimiter)) {
-      if (!isAbsolute(dir)) continue;
-      for (const extension of extensions) {
-        const candidate = join(dir, name + extension.toLowerCase());
-        if (isFile(candidate)) return candidate;
-      }
-    }
-  }
-  return null;
-}
-
-function killTree(pid: number | undefined): void {
+function killTree(pid: number | undefined, env: Env): void {
   if (pid === undefined) return;
   if (process.platform === 'win32') {
-    spawnSync('taskkill', ['/pid', String(pid), '/t', '/f'], { stdio: 'ignore' });
+    spawnSync(systemBinary('taskkill.exe', env), ['/pid', String(pid), '/t', '/f'], {
+      env: childEnv(env),
+      stdio: 'ignore',
+    });
     return;
   }
   try {
@@ -67,15 +43,15 @@ export function createProcessRunner(env: Env): ProcessRunner {
       let child: ReturnType<typeof spawn>;
       try {
         const spawnOptions = {
-          env: env as NodeJS.ProcessEnv,
+          env: childEnv(env),
           ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
           stdio: ['pipe', 'pipe', 'ignore'] as ['pipe', 'pipe', 'ignore'],
           windowsHide: true,
         };
         child = isShim
           ? spawn(
-              // process.env is case-insensitive on Windows, a copied env is not.
-              env['ComSpec'] ?? process.env['ComSpec'] ?? 'cmd.exe',
+              // Not %ComSpec%: it may hold a bare name.
+              systemBinary('cmd.exe', env),
               ['/d', '/s', '/c', `""${file}" ${args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ')}"`],
               { ...spawnOptions, windowsVerbatimArguments: true },
             )
@@ -92,7 +68,7 @@ export function createProcessRunner(env: Env): ProcessRunner {
         done({ status, stdout, timedOut });
       };
       const timer = setTimeout(() => {
-        killTree(child.pid);
+        killTree(child.pid, env);
         finish(null, true);
       }, options.timeoutMs);
       child.on('error', () => finish(null, false));
@@ -102,7 +78,7 @@ export function createProcessRunner(env: Env): ProcessRunner {
       child.stdout?.on('data', (chunk: string) => {
         if (stdout.length < MAX_STDOUT_CHARS) stdout += chunk;
         if (options.until?.(stdout)) {
-          killTree(child.pid);
+          killTree(child.pid, env);
           finish(null, false);
         }
       });

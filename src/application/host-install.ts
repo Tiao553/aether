@@ -2,7 +2,7 @@
  * host detect | plan | install | status | uninstall. Every byte of host configuration is read and
  * written here; adapters only declare which entries exist and where.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   existsSync,
   lstatSync,
@@ -11,15 +11,17 @@ import {
   closeSync,
   readFileSync,
   realpathSync,
-  renameSync,
   rmdirSync,
   statSync,
   unlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { EXIT_CODES, ProcessError } from '../contracts/exit-codes.js';
-import { assertNoSymlinkAncestors, assertNotUncPath, isWithinRealRoot } from '../contracts/path-safety.js';
-import { effectiveCapabilities } from '../domain/hook-policy.js';
+import { assertNoSymlinkAncestors, assertNotUncPath, isUncPath, isWithinRealRoot } from '../contracts/path-safety.js';
+import { safeErrorMessage } from '../contracts/safe-error.js';
+import type { ContractValidator } from '../contracts/validator.js';
+import { effectiveCapabilities, selectAuthorization } from '../domain/hook-policy.js';
 import {
   JsonEditError,
   hasEntry,
@@ -42,6 +44,7 @@ import type {
   ProcessRunner,
   TrustStatus,
 } from '../ports/host-bridge.js';
+import { readAuthorizations, type ProviderFilesResult } from './authorization-source.js';
 import { binaryIdentity, ensureAetherGitignore, isSameBinary } from './hook-run.js';
 
 export const MAX_HOST_CONFIG_BYTES = 1024 * 1024;
@@ -94,6 +97,10 @@ export interface HostInstallDeps {
   readonly preserveMode: (path: string, mode: number) => void;
   /** Problems of a manifest against its schema; empty = valid. */
   readonly validateManifest: (manifest: unknown) => readonly string[];
+  /** True when Git tracks the file: it came with the repository, not from an install here. */
+  readonly isGitTracked: (path: string) => Promise<boolean>;
+  readonly loadProviderFiles: (dir: string) => Promise<ProviderFilesResult>;
+  readonly validator: () => Promise<ContractValidator>;
 }
 
 export interface HostTarget {
@@ -162,6 +169,45 @@ function layoutFor(target: HostTarget, deps: HostInstallDeps, enforce: boolean):
   return { context, base, configPath: resolve(configPath), hostsDir, manifestPath };
 }
 
+/** Real path of the nearest existing ancestor plus the rest; case-folded on Windows. */
+function canonicalPath(path: string): string {
+  let cursor = resolve(path);
+  const missing: string[] = [];
+  for (;;) {
+    try {
+      cursor = realpathSync.native(cursor);
+      break;
+    } catch {
+      const parent = dirname(cursor);
+      if (parent === cursor) break;
+      missing.unshift(basename(cursor));
+      cursor = parent;
+    }
+  }
+  const full = join(cursor, ...missing);
+  return process.platform === 'win32' ? full.toLowerCase() : full;
+}
+
+function samePath(a: string, b: string): boolean {
+  return canonicalPath(a) === canonicalPath(b);
+}
+
+/** A "project" that is really the user's global configuration: the home, or the same target file. */
+function isUserTarget(layout: Layout, adapter: HostAdapter, deps: HostInstallDeps): boolean {
+  if (layout.context.root === null) return false;
+  if (samePath(layout.base, deps.homeDir)) return true;
+  const userConfig = adapter.installer.configPath({ ...layout.context, scope: 'user', root: null });
+  return !isUncPath(userConfig) && samePath(userConfig, layout.configPath);
+}
+
+function assertNotUserTarget(layout: Layout, adapter: HostAdapter, deps: HostInstallDeps): void {
+  if (!isUserTarget(layout, adapter, deps)) return;
+  throw usage(
+    `${layout.configPath} under --root ${layout.base} is the user-wide configuration of ${adapter.id}; ` +
+      'use --scope user, or run the command in a project directory.',
+  );
+}
+
 interface ConfigFile {
   readonly bytes: Buffer;
   readonly text: string;
@@ -199,11 +245,15 @@ function readConfig(path: string, adapter: HostAdapter): ConfigFile | null {
 
 type ManifestState =
   | { readonly kind: 'absent' }
-  | { readonly kind: 'corrupt'; readonly reason: string }
+  /** `moved` is set when only the recorded project root differs; it is never written anywhere. */
+  | { readonly kind: 'corrupt'; readonly reason: string; readonly moved?: HostInstallManifest }
   | { readonly kind: 'ok'; readonly manifest: HostInstallManifest; readonly bytes: Buffer };
 
-/** A manifest that points anywhere but where this install would write is not trusted. */
-function readManifest(layout: Layout, adapter: HostAdapter, deps: HostInstallDeps): ManifestState {
+/**
+ * A manifest may have arrived with a clone. Trusted only when it is not tracked by Git, every path
+ * in it is absolute and local, and it points exactly where this install would write.
+ */
+async function readManifest(layout: Layout, adapter: HostAdapter, deps: HostInstallDeps): Promise<ManifestState> {
   if (!existsSync(layout.manifestPath)) return { kind: 'absent' };
   const corrupt = (reason: string): ManifestState => ({ kind: 'corrupt', reason });
   let bytes: Buffer;
@@ -219,7 +269,15 @@ function readManifest(layout: Layout, adapter: HostAdapter, deps: HostInstallDep
   if (manifest.host !== adapter.id || manifest.install_scope !== layout.context.scope) {
     return corrupt('host or scope mismatch');
   }
-  if (resolve(manifest.config.path) !== layout.configPath) return corrupt('configuration path mismatch');
+  const { root, command, config } = manifest;
+  const paths = [config.path, command.node_path, command.bin_path, ...config.created_dirs, ...(root === null ? [] : [root])];
+  if (paths.some((path) => !isAbsolute(path) || isUncPath(path) || path.includes('\0'))) {
+    return corrupt('relative or UNC path');
+  }
+  if (await deps.isGitTracked(layout.manifestPath)) return corrupt('tracked by Git');
+  if ((root === null) !== (layout.context.root === null)) return corrupt('root mismatch');
+  if (root !== null && !samePath(root, layout.base)) return { kind: 'corrupt', reason: 'root mismatch', moved: manifest };
+  if (!samePath(config.path, layout.configPath)) return corrupt('configuration path mismatch');
   const foreignDir = manifest.config.created_dirs.some(
     (dir) =>
       !isWithinRealRoot(layout.base, resolve(dir)) || !isWithinRealRoot(resolve(dir), layout.configPath),
@@ -244,8 +302,11 @@ export function hasAetherMarker(document: unknown, host: HostId): boolean {
   );
 }
 
+/** Looks only where hooks live: permissions or notes that quote the command are not hooks. */
 function markerIn(text: string, host: HostId): boolean {
-  return hasAetherMarker(parseJsonDocument(text).value, host);
+  const document = parseJsonDocument(text).value as { readonly hooks?: unknown };
+  // In Antigravity every top-level member is a named hook.
+  return hasAetherMarker(host === 'antigravity' ? document : document.hooks, host);
 }
 
 async function detectVersion(
@@ -306,8 +367,9 @@ async function computePlan(target: HostTarget, deps: HostInstallDeps): Promise<P
   const { adapter } = target;
   const requested = target.enforce ?? false;
   const probe = layoutFor(target, deps, requested);
+  assertNotUserTarget(probe, adapter, deps);
   const current = readConfig(probe.configPath, adapter);
-  const previous = readManifest(probe, adapter, deps);
+  const previous = await readManifest(probe, adapter, deps);
   if (previous.kind === 'corrupt') {
     throw operational(`Host manifest is corrupt (${previous.reason}): ${probe.manifestPath}`);
   }
@@ -321,6 +383,7 @@ async function computePlan(target: HostTarget, deps: HostInstallDeps): Promise<P
   const warnings = [...adapter.installer.warnings(layout.context)];
   if (!proven) warnings.push(`unverified_host_version: ${hostVersion}`);
   if (requested && !proven) warnings.push('enforce_inactive_unverified_version');
+  if (manifest?.enforce && !requested) warnings.push('enforce_removed: this install no longer refuses tools');
 
   const planned = { layout, current, previous, scope, hostVersion, hostBinary, enforce: requested, desired, warnings };
   const recorded = manifest
@@ -387,45 +450,80 @@ export interface PlanReport {
 
 export async function planInstall(target: HostTarget, deps: HostInstallDeps): Promise<PlanReport> {
   const plan = await computePlan(target, deps);
-  const before = plan.previous.kind === 'ok' ? plan.previous.manifest.config.entries : [];
-  const keeps = canonicalJson(before) === canonicalJson(plan.desired);
+  const { current, previous } = plan;
+  const recorded =
+    previous.kind === 'ok'
+      ? [...previous.manifest.config.entries, ...(previous.manifest.config.superseded_entries ?? [])]
+      : [];
+  const inFile = (text: string | undefined, entry: ConfigEntry): boolean =>
+    text !== undefined && hasEntry(text, entry);
   return {
     schema: 'aether.HostPlanReport/v1',
     host: target.adapter.id,
     action: plan.action,
     target: plan.layout.configPath,
     manifest_path: plan.layout.manifestPath,
-    entries_added: plan.action === 'none' || keeps ? [] : plan.desired,
-    entries_removed: plan.action === 'none' || keeps ? [] : before,
+    entries_added: plan.desired.filter((entry) => !inFile(current?.text, entry)),
+    entries_removed: [...new Map(recorded.map((entry) => [canonicalJson(entry), entry])).values()].filter(
+      (entry) => inFile(current?.text, entry) && !inFile(plan.nextText, entry),
+    ),
     warnings: plan.warnings,
   };
 }
 
+function isStale(path: string): boolean {
+  try {
+    return Date.now() - statSync(path).mtimeMs > LOCK_STALE_MS;
+  } catch {
+    return false;
+  }
+}
+
+/** Creates the file holding `token`; false when someone else already has it. */
+function createExclusive(path: string, token: string): boolean {
+  try {
+    writeFileSync(path, token, { flag: 'wx', mode: 0o600 });
+    return true;
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+    return false;
+  }
+}
+
+/** Removes the file only while it still holds `token`. */
+function releaseOwn(path: string, token: string): void {
+  try {
+    if (readFileSync(path, 'utf8') === token) unlinkSync(path);
+  } catch {
+    // Already gone.
+  }
+}
+
+/** Removes a dead lock. A second claim file keeps two contenders from removing each other's. */
+function clearStaleLock(path: string, token: string): boolean {
+  if (!existsSync(path)) return true;
+  if (!isStale(path)) return false;
+  const claim = `${path}.takeover`;
+  if (isStale(claim)) unlinkSync(claim); // left by a takeover that crashed
+  if (!createExclusive(claim, token)) return false;
+  try {
+    // Looked at again under the claim: the lock may have been taken over in the meantime.
+    if (existsSync(path)) {
+      if (!isStale(path)) return false;
+      unlinkSync(path);
+    }
+    return true;
+  } finally {
+    releaseOwn(claim, token);
+  }
+}
+
 function acquireLock(layout: Layout): () => void {
   const path = join(layout.hostsDir, '.lock');
+  const token = `${process.pid}.${randomUUID()}`;
   mkdirSync(layout.hostsDir, { recursive: true });
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      closeSync(openSync(path, 'wx', 0o600));
-      return () => {
-        try {
-          unlinkSync(path);
-        } catch {
-          // Already gone.
-        }
-      };
-    } catch (err: unknown) {
-      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
-      try {
-        if (Date.now() - statSync(path).mtimeMs <= LOCK_STALE_MS) break;
-        // Only one contender can rename the stale lock away.
-        const stale = `${path}.${process.pid}.stale`;
-        renameSync(path, stale);
-        unlinkSync(stale);
-      } catch {
-        // Lost the race for the lock; try once more.
-      }
-    }
+  if (createExclusive(path, token) || (clearStaleLock(path, token) && createExclusive(path, token))) {
+    return () => releaseOwn(path, token);
   }
   throw operational(`Another host operation holds ${path}; try again.`);
 }
@@ -453,6 +551,35 @@ function removeEmptyDirs(dirs: readonly string[]): void {
   }
 }
 
+/**
+ * Blocking is only announced while a readable, valid authorization of this scope exists: without
+ * one the hook lets tools run (or, with only foreign scopes, refuses all of them).
+ */
+async function checkAuthorization(
+  root: string,
+  scope: ScopeRef,
+  deps: HostInstallDeps,
+): Promise<{ readonly applies: boolean; readonly warnings: readonly string[] }> {
+  let read;
+  try {
+    read = await readAuthorizations({
+      providersDir: join(resolve(root), '.aether', 'providers'),
+      loadProviderFiles: deps.loadProviderFiles,
+      validator: deps.validator,
+    });
+  } catch {
+    return { applies: false, warnings: ['authorization_unreadable'] };
+  }
+  const ignored = read.unreadable.join(', ');
+  const selected = selectAuthorization(read.authorizations, scope);
+  if (selected && canonicalJson(selected.scope) === canonicalJson(scope)) {
+    return { applies: true, warnings: ignored ? [`provider_files_ignored: ${ignored}`] : [] };
+  }
+  const warnings = [ignored ? `authorization_unreadable: ${ignored}` : 'authorization_missing'];
+  if (selected) warnings.push('authorization_out_of_scope: pre.tool refuses every tool until one matches this scope');
+  return { applies: false, warnings };
+}
+
 export interface InstallReport {
   readonly schema: 'aether.HostInstallReport/v1';
   readonly host: HostId;
@@ -462,19 +589,26 @@ export interface InstallReport {
   readonly install_scope: InstallScope;
   readonly scope: ScopeRef;
   readonly host_version: string;
+  /** What was asked for. */
   readonly enforce: boolean;
+  /** Whether tools can actually be refused: enforcing entries and a usable authorization. */
+  readonly enforce_active: boolean;
   readonly warnings: readonly string[];
 }
 
 export async function installHost(target: HostTarget, deps: HostInstallDeps): Promise<InstallReport> {
   // Guards and validation before the lock creates anything.
   const guard = layoutFor(target, deps, target.enforce ?? false);
+  assertNotUserTarget(guard, target.adapter, deps);
   readConfig(guard.configPath, target.adapter);
   target.adapter.installer.entries(guard.context); // throws on paths it cannot quote
   const release = acquireLock(guard);
   try {
     const plan = await computePlan(target, deps);
     const { layout, current, previous } = plan;
+    const authorization = layout.context.enforce
+      ? await checkAuthorization(target.root, plan.scope, deps)
+      : { applies: false, warnings: [] };
     const report = (action: InstallReport['action']): InstallReport => ({
       schema: 'aether.HostInstallReport/v1',
       host: target.adapter.id,
@@ -485,7 +619,8 @@ export async function installHost(target: HostTarget, deps: HostInstallDeps): Pr
       scope: plan.scope,
       host_version: plan.hostVersion,
       enforce: plan.enforce,
-      warnings: plan.warnings,
+      enforce_active: authorization.applies,
+      warnings: [...plan.warnings, ...authorization.warnings],
     });
     if (plan.action === 'none') return report('none');
 
@@ -557,9 +692,71 @@ export interface UninstallReport {
   readonly warnings: readonly string[];
 }
 
-export function uninstallHost(target: HostTarget, deps: HostInstallDeps): UninstallReport {
+/** A concurrent edit between the read and the write must survive. */
+function assertUnchanged(path: string, bytes: Buffer): void {
+  if (existsSync(path) && readFileSync(path).equals(bytes)) return;
+  throw operational(`${path} changed during uninstall; nothing was written to it.`);
+}
+
+/**
+ * A moved or renamed project: the manifest is not trusted, but the entries this adapter itself
+ * would generate for the recorded paths are recognizably Aether's and are removed. The manifest
+ * only helps to recognize them; nothing from it is written.
+ */
+function removeRecognized(
+  layout: Layout,
+  adapter: HostAdapter,
+  old: HostInstallManifest,
+  deps: HostInstallDeps,
+): UninstallReport {
+  const report = (action: UninstallReport['action'], warnings: readonly string[]): UninstallReport => {
+    unlinkSync(layout.manifestPath);
+    return {
+      schema: 'aether.HostUninstallReport/v1',
+      host: adapter.id,
+      action,
+      target: layout.configPath,
+      warnings: ['manifest_root_mismatch', ...warnings],
+    };
+  };
+  const current = readConfig(layout.configPath, adapter);
+  if (current === null) return report('manifest_only', ['config_missing']);
+
+  let text = current.text;
+  const emptied: (readonly string[])[] = [];
+  for (const enforce of [false, true]) {
+    let entries: readonly ConfigEntry[];
+    try {
+      const { node_path: nodePath, bin_path: binPath } = old.command;
+      entries = adapter.installer.entries({ ...layout.context, root: old.root, nodePath, binPath, enforce });
+    } catch {
+      continue; // Paths this host cannot quote were never installed.
+    }
+    for (const entry of entries) {
+      const result = removeEntry(text, entry);
+      if (!result.removed) continue;
+      text = result.text;
+      emptied.push(entry.path);
+    }
+  }
+  if (text === current.text) {
+    throw operational(
+      `Host manifest is corrupt (root mismatch) and ${layout.configPath} holds no entry Aether recognizes; nothing changed.`,
+    );
+  }
+  text = pruneContainers(text, emptied);
+  const warnings = markerIn(text, adapter.id) ? ['modified_entry_kept'] : [];
+  const mode = statSync(layout.configPath).mode & 0o777;
+  assertUnchanged(layout.configPath, current.bytes);
+  deps.writeFile(layout.configPath, Buffer.from(text, 'utf8'));
+  deps.preserveMode(layout.configPath, mode);
+  return report('edited', warnings);
+}
+
+export async function uninstallHost(target: HostTarget, deps: HostInstallDeps): Promise<UninstallReport> {
   const { adapter } = target;
   const layout = layoutFor(target, deps, false);
+  assertNotUserTarget(layout, adapter, deps);
   const report = (
     action: UninstallReport['action'],
     warnings: readonly string[] = [],
@@ -583,7 +780,8 @@ export function uninstallHost(target: HostTarget, deps: HostInstallDeps): Uninst
 
   const release = acquireLock(layout);
   try {
-    const state = readManifest(layout, adapter, deps);
+    const state = await readManifest(layout, adapter, deps);
+    if (state.kind === 'corrupt' && state.moved) return removeRecognized(layout, adapter, state.moved, deps);
     if (state.kind !== 'ok') {
       throw operational(
         `Host manifest is ${state.kind === 'corrupt' ? `corrupt (${state.reason})` : 'gone'}; nothing changed.`,
@@ -598,15 +796,20 @@ export function uninstallHost(target: HostTarget, deps: HostInstallDeps): Uninst
     if (current === null) return done(report('manifest_only', ['config_missing']));
 
     const mode = statSync(layout.configPath).mode & 0o777;
+    const remove = (): void => {
+      assertUnchanged(layout.configPath, current.bytes);
+      unlinkSync(layout.configPath);
+      removeEmptyDirs(config.created_dirs);
+    };
     const rewrite = (bytes: Buffer): void => {
+      assertUnchanged(layout.configPath, current.bytes);
       deps.writeFile(layout.configPath, bytes);
       deps.preserveMode(layout.configPath, mode);
     };
 
     if (config.exact_restore && sha256(current.bytes) === config.installed_sha256) {
       if (!config.existed_before) {
-        unlinkSync(layout.configPath);
-        removeEmptyDirs(config.created_dirs);
+        remove();
         return done(report('deleted'));
       }
       const previous = Buffer.from(config.previous_content_base64 ?? '', 'base64');
@@ -627,8 +830,7 @@ export function uninstallHost(target: HostTarget, deps: HostInstallDeps): Uninst
       !config.existed_before &&
       canonicalJson(parseJsonDocument(text).value) === canonicalJson(adapter.installer.skeleton);
     if (untouched) {
-      unlinkSync(layout.configPath);
-      removeEmptyDirs(config.created_dirs);
+      remove();
       return done(report('deleted', warnings));
     }
     if (text !== current.text) rewrite(Buffer.from(text, 'utf8'));
@@ -665,7 +867,16 @@ export interface HostStatus {
   readonly verified: boolean;
   readonly installed: boolean;
   readonly install_scope: InstallScope | null;
-  readonly consistency: 'ok' | 'entries_missing' | 'entries_modified' | 'manifest_corrupt' | 'not_installed';
+  /** UNKNOWN = the install could not be checked at all; see `warnings`. */
+  readonly consistency:
+    | 'ok'
+    | 'entries_missing'
+    | 'entries_modified'
+    | 'manifest_corrupt'
+    | 'not_installed'
+    | 'UNKNOWN';
+  /** Versions the adapter was run against. */
+  readonly proven_versions: readonly string[];
   readonly enforce: boolean;
   readonly enforce_active: boolean;
   readonly scope: ScopeRef | null;
@@ -675,22 +886,69 @@ export interface HostStatus {
   readonly warnings: readonly string[];
 }
 
-/** Reports the project install; falls back to the user one. */
+/** Problems of the command itself, not of one host: these still fail `status`. */
+export function assertStatusTarget(root: string, deps: Pick<HostInstallDeps, 'homeDir'>): void {
+  assertNotUncPath(deps.homeDir, 'home directory');
+  assertNotUncPath(root, '--root');
+  if (!(existsSync(resolve(root)) && statSync(resolve(root)).isDirectory())) {
+    throw usage(`--root is not a directory: ${root}`);
+  }
+}
+
+/** What is left to say about a host that could not be checked. */
+export function unknownStatus(host: HostId, warning: string, detected?: DetectEntry): HostStatus {
+  return {
+    host,
+    detected: detected?.present ?? false,
+    version: detected?.version ?? null,
+    verified: false,
+    installed: false,
+    install_scope: null,
+    consistency: 'UNKNOWN',
+    proven_versions: [],
+    enforce: false,
+    enforce_active: false,
+    scope: null,
+    capabilities: [],
+    trust: { state: 'UNKNOWN', detail: 'not checked' },
+    experimental: null,
+    warnings: [warning],
+  };
+}
+
+/** Reports the project install; falls back to the user one. One failing host never fails the rest. */
 export async function hostStatus(
   adapter: HostAdapter,
   root: string,
   deps: HostInstallDeps,
 ): Promise<HostStatus> {
-  const detected = await detectHost(
-    adapter.id,
-    adapter.installer.binaryNames,
-    (out) => adapter.installer.parseVersion(out),
-    deps,
-  );
+  let detected: DetectEntry | undefined;
+  try {
+    detected = await detectHost(
+      adapter.id,
+      adapter.installer.binaryNames,
+      (out) => adapter.installer.parseVersion(out),
+      deps,
+    );
+    return await checkHost(adapter, root, deps, detected);
+  } catch (err: unknown) {
+    return unknownStatus(adapter.id, `status_failed: ${safeErrorMessage(err)}`, detected);
+  }
+}
+
+async function checkHost(
+  adapter: HostAdapter,
+  root: string,
+  deps: HostInstallDeps,
+  detected: DetectEntry,
+): Promise<HostStatus> {
   const project = layoutFor({ adapter, installScope: 'project', root }, deps, false);
-  const user = layoutFor({ adapter, installScope: 'user', root }, deps, false);
-  const layout = !existsSync(project.manifestPath) && existsSync(user.manifestPath) ? user : project;
-  const state = readManifest(layout, adapter, deps);
+  // The user-wide layout is only built when it is the one to report: its links are not this project's.
+  const userManifest = join(resolve(deps.homeDir), '.aether', 'hosts', `${adapter.id}.json`);
+  const useUser =
+    isUserTarget(project, adapter, deps) || (!existsSync(project.manifestPath) && existsSync(userManifest));
+  const layout = useUser ? layoutFor({ adapter, installScope: 'user', root }, deps, false) : project;
+  const state = await readManifest(layout, adapter, deps);
   const manifest = state.kind === 'ok' ? state.manifest : null;
   const warnings = [...adapter.installer.warnings(layout.context)];
 
@@ -718,6 +976,7 @@ export async function hostStatus(
 
   const version = detected.version;
   const verified = version !== null && adapter.installer.provenVersions.includes(version);
+  if (version !== null && !verified) warnings.push(`unverified_host_version: ${version}`);
   if (manifest && version !== null && version !== manifest.host_version) {
     warnings.push(`host_version_changed: installed with ${manifest.host_version}`);
   }
@@ -730,6 +989,9 @@ export async function hostStatus(
     ? canonicalJson(manifest.config.entries) ===
       canonicalJson(adapter.installer.entries({ ...layout.context, enforce: true, nodePath: manifest.command.node_path, binPath: manifest.command.bin_path }))
     : false;
+  const authorization =
+    manifest && enforce ? await checkAuthorization(root, manifest.scope, deps) : { applies: false, warnings: [] };
+  warnings.push(...authorization.warnings);
   const trust = await adapter.installer.trustStatus(layout.context, deps.run);
   return {
     host: adapter.id,
@@ -739,8 +1001,9 @@ export async function hostStatus(
     installed: manifest !== null,
     install_scope: manifest ? manifest.install_scope : null,
     consistency,
+    proven_versions: adapter.installer.provenVersions,
     enforce,
-    enforce_active: enforce && enforcing && verified && binaryKept && consistency === 'ok',
+    enforce_active: authorization.applies && enforcing && verified && binaryKept && consistency === 'ok',
     scope: manifest?.scope ?? null,
     capabilities: effectiveCapabilities(adapter.capabilities, verified),
     trust,

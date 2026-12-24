@@ -3,7 +3,7 @@
  * capture. No `runtimeVersion`: the hook environment carries only the conversation id.
  */
 import { closeSync, fstatSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { isUncPath, isWithinRealRoot } from '../../../contracts/path-safety.js';
 import {
   NEUTRAL_OUTPUT,
@@ -65,8 +65,13 @@ function compactionMarker(path: string | null, io: HookIo): string | null {
   if (path === null || !isAbsolute(path) || isUncPath(path) || path.includes('\0')) return null;
   let fd: number | undefined;
   try {
+    const brain = brainDir(io);
+    const target = resolve(path);
+    if (isUncPath(target)) return null;
+    // Lexical containment first: nothing outside the brain directory is even looked at.
+    if (!isWithinRealRoot(brain, target) && !isWithinRealRoot(realpathSync.native(brain), target)) return null;
     if (!lstatSync(path).isFile()) return null;
-    if (!isWithinRealRoot(realpathSync.native(brainDir(io)), realpathSync.native(path))) return null;
+    if (!isWithinRealRoot(realpathSync.native(brain), realpathSync.native(path))) return null;
     fd = openSync(path, 'r');
     const { size } = fstatSync(fd);
     const length = Math.min(size, TRANSCRIPT_TAIL_BYTES);
@@ -217,8 +222,7 @@ export const translator: HostTranslator = {
   normalize: (input, io) => normalize(input.payload, input.nativeEventArg, io),
   // Output is strict protojson: one unknown key discards the whole answer.
   render(response, _input, event) {
-    const injectable =
-      event.event === 'session.start' || event.event === 'pre.prompt' || event.event === 'pre.model';
+    const injectable = event.event === 'session.start' || event.event === 'pre.prompt';
     if (response.kind === 'inject' && injectable) return injected(response.text);
     if (response.kind === 'deny' && event.event === 'pre.tool') {
       return JSON.stringify({ decision: 'deny', reason: response.reason });

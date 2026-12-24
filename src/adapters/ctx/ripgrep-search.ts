@@ -3,6 +3,7 @@ import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
 import { isUncPath, isWithinRealRoot } from '../../contracts/path-safety.js';
+import { childEnv, resolveTool } from '../../contracts/safe-exec.js';
 import { compareCodeUnits } from '../../domain/prefix-stability.js';
 import type { LexicalSearchHit, LexicalSearchQuery } from '../../ports/code-provider.js';
 import {
@@ -187,10 +188,16 @@ async function runRipgrep(
     const MAX_STDOUT_BYTES = 8 * 1024 * 1024;
     let stdoutBytes = 0;
 
+    const file = resolveTool(rgBin);
+    if (file === null) {
+      resolvePromise({ ok: false });
+      return;
+    }
     let child;
     try {
-      child = spawn(rgBin, args, {
+      child = spawn(file, args, {
         cwd: rootReal,
+        env: childEnv(process.env),
         shell: false,
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'ignore'],

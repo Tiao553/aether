@@ -7,6 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFil
 import { isAbsolute, join, resolve } from 'node:path';
 import { DomainDecisionError, ProcessError, redactMessage } from '../contracts/exit-codes.js';
 import { assertNoSymlinkAncestors, isUncPath } from '../contracts/path-safety.js';
+import { safeErrorMessage } from '../contracts/safe-error.js';
 import type { ContractValidator } from '../contracts/validator.js';
 import type { TaskAuthorizationPayload } from '../domain/authorization.js';
 import {
@@ -37,7 +38,16 @@ import {
   type NativeInvocation,
   type NormalizedHookEvent,
 } from '../ports/host-bridge.js';
+import {
+  AUTHORIZATION_SCHEMA,
+  readAuthorizations,
+  type AuthorizationRead,
+  type ProviderFile,
+  type ProviderFilesResult,
+} from './authorization-source.js';
 import type { PostToolRuntime } from './hook-post-tool.js';
+
+export type { ProviderFile };
 
 export const HOOK_MODEL_PROFILE: ModelProfile = {
   id: 'aether-hook-default',
@@ -48,18 +58,17 @@ export const HOOK_MODEL_PROFILE: ModelProfile = {
 
 const NATIVE_SESSION_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
-const AUTHORIZATION_SCHEMA = 'themis.TaskAuthorization/v3';
+/** Context files admission understands; one that fails its schema is skipped like a broken one. */
+const CONTEXT_SCHEMAS = new Set(['themis.TaskHandoff/v3', 'metis.Contribution/v1', 'logos.OntologyProjection/v1']);
 const LEASE_POLL_MS = 25;
-
-export interface ProviderFile {
-  readonly file: string;
-  readonly payload: Record<string, unknown>;
-}
 
 /** Everything that touches disk or SQLite, built only for events that persist something. */
 export interface HookRuntime extends PostToolRuntime {
   readonly state: HookStatePort;
-  readonly createProviders: (dir: string, validator: ContractValidator) => readonly ContextProvider[];
+  readonly createProviders: (
+    files: readonly ProviderFile[],
+    validator: ContractValidator,
+  ) => readonly ContextProvider[];
   readonly close: () => void;
 }
 
@@ -67,7 +76,7 @@ export interface HookRunDeps {
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
   readonly validator: () => Promise<ContractValidator>;
-  readonly loadProviderFiles: (dir: string) => Promise<readonly ProviderFile[]>;
+  readonly loadProviderFiles: (dir: string) => Promise<ProviderFilesResult>;
   readonly openRuntime: (dbPath: string, blobDir: string) => Promise<HookRuntime>;
 }
 
@@ -204,7 +213,12 @@ export function readInstallFacts(base: string, host: HostId): HostInstallFacts |
   if (!existsSync(path)) return null;
   assertNoSymlinkAncestors(path, 'host manifest');
   if (statSync(path).size > MAX_MANIFEST_BYTES) return null;
-  const doc = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+  let doc: Record<string, unknown>;
+  try {
+    doc = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+  } catch (err: unknown) {
+    throw new Error(`.aether/hosts/${host}.json: ${safeErrorMessage(err)}`);
+  }
   const scope = doc['scope'] as Record<string, unknown> | undefined;
   const { workspace_id, project_id, role } = scope ?? {};
   if (
@@ -238,27 +252,34 @@ interface Context {
   readonly extra: Array<{ effect: string; reason: string }>;
 }
 
-async function readAuthorizations(ctx: Context): Promise<readonly TaskAuthorizationPayload[]> {
-  if (!existsSync(ctx.providersDir)) return [];
-  const files = await ctx.input.deps.loadProviderFiles(ctx.providersDir);
-  const raw = files.filter((f) => f.payload['schema'] === AUTHORIZATION_SCHEMA);
-  if (raw.length === 0) return [];
-  const validator = await ctx.input.deps.validator();
-  return raw.map((f) => {
-    if (!validator.validate(AUTHORIZATION_SCHEMA, f.payload).valid) {
-      throw new Error(`invalid authorization file: ${f.file}`);
-    }
-    return f.payload as unknown as TaskAuthorizationPayload;
+/** Telemetry names each ignored provider file once per delivery. */
+function noteSkipped(ctx: Context, files: readonly string[]): void {
+  for (const file of files) {
+    const reason = redactMessage(`unreadable_file: ${file}`);
+    if (!ctx.extra.some((e) => e.reason === reason)) ctx.extra.push({ effect: 'provider_skipped', reason });
+  }
+}
+
+async function authorizationsOf(ctx: Context): Promise<AuthorizationRead> {
+  const read = await readAuthorizations({
+    providersDir: ctx.providersDir,
+    loadProviderFiles: ctx.input.deps.loadProviderFiles,
+    validator: ctx.input.deps.validator,
   });
+  noteSkipped(ctx, read.unreadable);
+  return read;
 }
 
 async function onPreTool(ctx: Context): Promise<Outcome> {
-  let authorizations: readonly TaskAuthorizationPayload[];
+  let read: AuthorizationRead;
   try {
-    authorizations = await readAuthorizations(ctx);
+    read = await authorizationsOf(ctx);
   } catch {
     return nothing('authorization_unreadable');
   }
+  const { authorizations, unreadable } = read;
+  // Fail open only when no readable authorization is left to decide.
+  if (authorizations.length === 0 && unreadable.length > 0) return nothing('authorization_unreadable');
   const decision = decideToolCall({
     authorizations,
     scope: ctx.facts.scope,
@@ -281,28 +302,46 @@ async function onPreTool(ctx: Context): Promise<Outcome> {
 }
 
 function providerUnavailable(err: unknown): Error {
-  return new Error(`provider_unavailable: ${err instanceof Error ? err.message : String(err)}`);
+  return new Error(`provider_unavailable: ${safeErrorMessage(err)}`);
+}
+
+interface SyncResult {
+  readonly blocked: boolean;
+  /** Some file was ignored: its items are absent from the admission, not gone. */
+  readonly partial: boolean;
 }
 
 /** Admits only when the non-authorization provider files changed. */
-async function syncProviders(ctx: Context, runtime: HookRuntime): Promise<'synced' | 'blocked'> {
-  let files: readonly ProviderFile[];
+async function syncProviders(ctx: Context, runtime: HookRuntime): Promise<SyncResult> {
+  let loaded: ProviderFilesResult;
   try {
-    files = await ctx.input.deps.loadProviderFiles(ctx.providersDir);
+    loaded = await ctx.input.deps.loadProviderFiles(ctx.providersDir);
   } catch (err: unknown) {
     throw providerUnavailable(err);
   }
-  const material = files
-    .filter((f) => f.payload['schema'] !== AUTHORIZATION_SCHEMA)
+  const validator = await ctx.input.deps.validator();
+  const invalid: string[] = [];
+  const files = loaded.files.filter(({ file, payload }) => {
+    const schema = payload['schema'];
+    if (schema === AUTHORIZATION_SCHEMA) return false;
+    if (typeof schema === 'string' && CONTEXT_SCHEMAS.has(schema) && !validator.validate(schema, payload).valid) {
+      invalid.push(file);
+      return false;
+    }
+    return true;
+  });
+  const skipped = [...loaded.unreadable, ...invalid];
+  noteSkipped(ctx, skipped);
+  const partial = skipped.length > 0;
+  const material = [...files]
     .sort((a, b) => compareCodeUnits(a.file, b.file))
     .map((f) => [f.file, f.payload]);
   const digest = createHash('sha256').update(canonicalJson(material), 'utf8').digest('hex');
-  if (runtime.state.getSession(ctx.sessionId).providersDigest === digest) return 'synced';
+  if (runtime.state.getSession(ctx.sessionId).providersDigest === digest) return { blocked: false, partial };
 
-  const [{ admitContext }, { SessionMutex }, validator] = await Promise.all([
+  const [{ admitContext }, { SessionMutex }] = await Promise.all([
     import('./admit.js'),
     import('./session-mutex.js'),
-    ctx.input.deps.validator(),
   ]);
   const admit = (): Promise<unknown> =>
     admitContext({
@@ -318,7 +357,7 @@ async function syncProviders(ctx: Context, runtime: HookRuntime): Promise<'synce
       },
       validator,
       store: runtime.store,
-      providers: runtime.createProviders(ctx.providersDir, validator),
+      providers: runtime.createProviders(files, validator),
       tokenCounter: runtime.tokenCounter,
       mutex: new SessionMutex(),
       nowIso: ctx.nowIso,
@@ -328,11 +367,11 @@ async function syncProviders(ctx: Context, runtime: HookRuntime): Promise<'synce
   } catch (err: unknown) {
     if (err instanceof ProcessError && err.code !== 'OPERATIONAL_FAILURE') throw providerUnavailable(err);
     if (!(err instanceof DomainDecisionError)) throw err;
-    if (err.code === 'BLOCKED_REQUIRED_CONTEXT') return 'blocked';
+    if (err.code === 'BLOCKED_REQUIRED_CONTEXT') return { blocked: true, partial };
     await admit(); // one retry after a CAS conflict
   }
   runtime.state.updateSession(ctx.sessionId, { providersDigest: digest });
-  return 'synced';
+  return { blocked: false, partial };
 }
 
 /** Restore runs before admission, so the checkpoint still matches the live revision. */
@@ -343,7 +382,7 @@ async function restoreLine(ctx: Context, runtime: HookRuntime): Promise<string |
   if (!checkpointId) return null;
   let authorization: TaskAuthorizationPayload | null;
   try {
-    authorization = selectAuthorization(await readAuthorizations(ctx), ctx.facts.scope);
+    authorization = selectAuthorization((await authorizationsOf(ctx)).authorizations, ctx.facts.scope);
   } catch {
     authorization = null;
   }
@@ -376,7 +415,7 @@ async function restoreLine(ctx: Context, runtime: HookRuntime): Promise<string |
   }
 }
 
-/** session.start, pre.prompt and pre.model. */
+/** session.start and pre.prompt inject; pre.model only observes. */
 async function onInjectable(ctx: Context, runtime: HookRuntime): Promise<Outcome> {
   const { event, sessionId } = ctx;
   const state = runtime.state.getSession(sessionId);
@@ -386,8 +425,17 @@ async function onInjectable(ctx: Context, runtime: HookRuntime): Promise<Outcome
     state.reinjectPending ||
     markerChanged ||
     (event.event === 'session.start' && event.sessionSource === 'compact');
-  if (event.event === 'pre.model' && !reinject && state.pendingNote === null) {
-    return nothing('nothing_pending');
+  if (event.event === 'pre.model') {
+    // Observe only, on every host: what is pending waits for the next pre.prompt or session.start.
+    const marker = event.compactionMarker;
+    return {
+      ...nothing(reinject || state.pendingNote !== null ? 'deferred_to_prompt' : 'nothing_pending'),
+      ...(markerChanged
+        ? {
+            onSent: () => runtime.state.updateSession(sessionId, { reinjectPending: true, compactionMarker: marker }),
+          }
+        : {}),
+    };
   }
   // A host that cannot take context here keeps everything pending for the next event.
   if (!event.canInject) return nothing('cannot_inject');
@@ -401,13 +449,16 @@ async function onInjectable(ctx: Context, runtime: HookRuntime): Promise<Outcome
   let delta: Delta = { changed: [], removed: [] };
   let blocked = false;
   if (existsSync(ctx.providersDir)) {
-    blocked = (await syncProviders(ctx, runtime)) === 'blocked';
+    const sync = await syncProviders(ctx, runtime);
+    blocked = sync.blocked;
     const session = runtime.store.getSession(sessionId);
     if (!blocked && session && isScopeEqual(session.scope, ctx.facts.scope)) {
       const items = runtime.store
         .getSessionItems(sessionId)
         .filter((i) => i.layer === 'L0' || i.layer === 'L1');
       delta = computeDelta(items, reinject ? new Map() : runtime.state.getInjected(sessionId));
+      // A file that only became unreadable must not announce its item as removed.
+      if (sync.partial) delta = { changed: delta.changed, removed: [] };
     }
   }
   if (state.pendingNote !== null) notes.push(...state.pendingNote.split('\n'));
@@ -444,13 +495,14 @@ async function onCompaction(ctx: Context, runtime: HookRuntime): Promise<Outcome
   runtime.state.updateSession(ctx.sessionId, { reinjectPending: true });
   const session = runtime.store.getSession(ctx.sessionId);
   if (!session) return nothing('no_session');
-  let authorization: TaskAuthorizationPayload | null;
+  let read: AuthorizationRead;
   try {
-    authorization = selectAuthorization(await readAuthorizations(ctx), ctx.facts.scope);
+    read = await authorizationsOf(ctx);
   } catch {
     return nothing('authorization_unreadable');
   }
-  if (!authorization) return nothing('no_authorization');
+  const authorization = selectAuthorization(read.authorizations, ctx.facts.scope);
+  if (!authorization) return nothing(read.unreadable.length > 0 ? 'authorization_unreadable' : 'no_authorization');
   const [{ createCheckpoint }, { SessionMutex }, validator] = await Promise.all([
     import('./checkpoint.js'),
     import('./session-mutex.js'),
@@ -693,7 +745,6 @@ export async function runHook(input: HookRunInput): Promise<HookRunResult> {
     } catch {
       // A locked database must not turn a neutral answer into a failure.
     }
-    const reason = err instanceof Error ? err.message : String(err);
-    return silent('error', redactMessage(reason));
+    return silent('error', redactMessage(safeErrorMessage(err)));
   }
 }

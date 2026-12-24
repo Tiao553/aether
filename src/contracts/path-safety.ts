@@ -15,14 +15,13 @@ function codeNameFor(exitCode: ProcessExitCode): ExitCodeName {
   return 'OPERATIONAL_FAILURE';
 }
 
+/**
+ * UNC and device paths. On Windows any two leading separators, in any mix, reach the network or the
+ * device namespace (`\\host`, `/\host`, `\\?\`, `//./`), and so does the NT prefix `\??\`.
+ */
 export function isUncPath(rawPath: string): boolean {
-  if (WINDOWS_UNC_RE.test(rawPath)) {
-    return true;
-  }
-  if (process.platform === 'win32' && rawPath.startsWith('//')) {
-    return true;
-  }
-  return false;
+  if (WINDOWS_UNC_RE.test(rawPath)) return true;
+  return process.platform === 'win32' && /^(?:[\\/]{2}|[\\/]\?\?[\\/])/.test(rawPath);
 }
 
 export function assertNotUncPath(

@@ -1,19 +1,22 @@
 /** `aether host …`: wires the install use case to the real process, filesystem and adapters. */
 import { chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { resolve } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { HOST_BINARY_NAMES, loadHostAdapter } from '../../adapters/hosts/registry.js';
 import { createProcessRunner, resolveBinary } from '../../adapters/hosts/shared/host-process.js';
 import {
+  assertStatusTarget,
   detectHost,
   hostStatus,
   installHost,
   planInstall,
   uninstallHost,
+  unknownStatus,
   type HostInstallDeps,
   type HostTarget,
 } from '../../application/host-install.js';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
+import { safeErrorMessage } from '../../contracts/safe-error.js';
 import { loadManifest, loadSchemaRegistry, resolvePackageRoot } from '../../contracts/registry.js';
 import { ContractValidator } from '../../contracts/validator.js';
 import {
@@ -22,6 +25,7 @@ import {
   type HostId,
   type InstallScope,
 } from '../../ports/host-bridge.js';
+import { loadProviderFiles } from '../provider-files.js';
 import { writeFileAtomicSync } from '../shared.js';
 
 export const HOST_SUBCOMMANDS = ['detect', 'plan', 'install', 'status', 'uninstall'] as const;
@@ -47,9 +51,32 @@ function usage(message: string): ProcessError {
   return new ProcessError(EXIT_CODES.INVALID_SCHEMA_OR_ARGS, 'INVALID_SCHEMA_OR_ARGS', message);
 }
 
+const GIT_TIMEOUT_MS = 3000;
+
+/**
+ * Asks Git from the project root (which also sees a committed look-alike of a bare repository below
+ * it) and from the file's own directory (which sees a submodule). No Git or no repository = not
+ * tracked; a check that does not answer in time counts as tracked.
+ */
+async function isGitTracked(path: string): Promise<boolean> {
+  const git = resolveBinary(['git'], process.env);
+  if (git === null) return false;
+  const run = createProcessRunner(process.env);
+  for (const cwd of [dirname(dirname(dirname(path))), dirname(path)]) {
+    // Any casing: a clone may spell the directory differently on a case-insensitive disk.
+    const spec = `:(icase)${relative(cwd, path).split(sep).join('/')}`;
+    const args = ['-c', 'core.fsmonitor=false', 'ls-files', '--error-unmatch', '--', spec];
+    const result = await run(git, args, { cwd, timeoutMs: GIT_TIMEOUT_MS });
+    if (result.status === 0 || result.timedOut) return true;
+  }
+  return false;
+}
+
 export function createHostInstallDeps(packageRoot: string): HostInstallDeps {
   const manifest = loadManifest(packageRoot);
   let validator: ContractValidator | undefined;
+  const contracts = (): ContractValidator =>
+    (validator ??= new ContractValidator(loadSchemaRegistry(packageRoot, manifest), { eagerCompile: false }));
   return {
     now: () => new Date(),
     aetherVersion: manifest.cli_version,
@@ -63,13 +90,13 @@ export function createHostInstallDeps(packageRoot: string): HostInstallDeps {
     preserveMode: (path, mode) => {
       if (process.platform !== 'win32') chmodSync(path, mode);
     },
+    isGitTracked,
+    loadProviderFiles,
+    validator: async () => contracts(),
     validateManifest: (document) => {
-      validator ??= new ContractValidator(loadSchemaRegistry(packageRoot, manifest), {
-        eagerCompile: false,
-      });
       const schema = 'aether.HostIntegrationManifest/v1';
       try {
-        return validator.validate(schema, document).errors.map((e) => `${e.instancePath} ${e.message}`);
+        return contracts().validate(schema, document).errors.map((e) => `${e.instancePath} ${e.message}`);
       } catch (err: unknown) {
         return [err instanceof Error ? err.message : String(err)];
       }
@@ -126,8 +153,15 @@ export async function runHostCommand(
 
   if (input.subcommand === 'status') {
     const ids = input.host === undefined ? HOST_IDS : [parseHost(input.host)];
+    assertStatusTarget(root, deps);
     const hosts = [];
-    for (const id of ids) hosts.push(await hostStatus(await requireAdapter(id, load), root, deps));
+    for (const id of ids) {
+      try {
+        hosts.push(await hostStatus(await requireAdapter(id, load), root, deps));
+      } catch (err: unknown) {
+        hosts.push(unknownStatus(id, `status_failed: ${safeErrorMessage(err)}`));
+      }
+    }
     return { schema: 'aether.HostStatusReport/v1', hosts };
   }
 

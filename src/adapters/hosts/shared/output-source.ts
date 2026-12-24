@@ -1,7 +1,7 @@
 /** Validates a file a host claims holds the full output, then reads it. Every check must pass. */
 import { closeSync, fstatSync, lstatSync, openSync, readSync, realpathSync, type Stats } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
-import { isUncPath } from '../../../contracts/path-safety.js';
+import { isUncPath, isWithinRealRoot } from '../../../contracts/path-safety.js';
 import type { ExternalOutput } from '../../../ports/host-bridge.js';
 
 export const MAX_EXTERNAL_OUTPUT_BYTES = 10 * 1024 * 1024;
@@ -40,10 +40,17 @@ export function readExternalOutput(source: ExternalOutput, nowMs: number): Exter
   let fd: number | undefined;
   try {
     const target = resolve(path);
+    const root = resolve(allowedRoot);
+    if (isUncPath(target) || isUncPath(root)) return fail('unc_path');
+    // Nothing touches the untrusted path before it is lexically under the root. The real form of
+    // the root also counts, for 8.3 names.
+    if (!isWithinRealRoot(root, target) && !isWithinRealRoot(realpathSync.native(root), target)) {
+      return fail('outside_allowed_root');
+    }
     const link: Stats = lstatSync(target);
     if (link.isSymbolicLink()) return fail('symlink');
     if (!link.isFile()) return fail('not_regular_file');
-    const containment = containedWithoutLinks(target, realpathSync.native(allowedRoot));
+    const containment = containedWithoutLinks(target, realpathSync.native(root));
     if (containment !== 'ok') return fail(containment === 'symlink' ? 'symlink' : 'outside_allowed_root');
 
     fd = openSync(target, 'r');

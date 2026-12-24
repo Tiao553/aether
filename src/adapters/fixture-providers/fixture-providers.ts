@@ -6,6 +6,7 @@ import {
   assertNoSymlinkAncestors,
   assertNotUncPath,
 } from '../../contracts/path-safety.js';
+import { safeErrorMessage } from '../../contracts/safe-error.js';
 import type { ContractValidator } from '../../contracts/validator.js';
 import {
   isScopeEqual,
@@ -195,11 +196,10 @@ export function loadJsonFiles(
     try {
       parsed = JSON.parse(raw) as unknown;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
       throw new ProcessError(
         EXIT_CODES.OPERATIONAL_FAILURE,
         'OPERATIONAL_FAILURE',
-        `Fixture JSON malformada em ${fullPath}: ${msg}`,
+        `Fixture JSON malformada em ${fullPath}: ${safeErrorMessage(err)}`,
       );
     }
     if (isRecord(parsed)) {
@@ -541,11 +541,10 @@ export class FixtureCandidatesProvider implements ContextProvider {
     try {
       parsed = JSON.parse(readFileSync(safePath, 'utf8')) as unknown;
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
       throw new ProcessError(
         EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
         'INVALID_SCHEMA_OR_ARGS',
-        `JSON malformado em arquivo de candidatos: ${message}`,
+        `JSON malformado em arquivo de candidatos: ${safeErrorMessage(err)}`,
       );
     }
 

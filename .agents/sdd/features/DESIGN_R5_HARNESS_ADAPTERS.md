@@ -78,7 +78,7 @@ As decisões com alternativas estão no `ADR-006`. Resumo operacional:
 | C-01 | `hook run` tem entrada própria (`cli/hook-entry.ts`): leitura de stdin com teto, parse de flags e erros ficam dentro de um `try` total; `uncaughtException`/`unhandledRejection` também saem `0`. Exit `2` é inalcançável |
 | C-02 | `SqliteStoreOptions.busyTimeoutMs` (padrão atual `5000` mantido; hook usa `250`); prazo global `1500 ms` por timer; como `node:sqlite` é síncrono, o limite real é o busy timeout por statement |
 | C-03 | `TaskAuthorization/v3` vem de `.aether/providers/`. Sem ela: `compaction` registra `no_authorization` e não grava checkpoint; `post.tool` e injeção seguem. Contrato não afrouxado |
-| C-04 | "Fora de escopo" = `authorization.scope` diferente do escopo da instalação. Ilegível ou inválida: falha aberta, com `authorization_unreadable` na telemetria e em `status`. Com `--enforce` e autorização inválida, **todas** as ferramentas são negadas |
+| C-04 | "Fora de escopo" = `authorization.scope` diferente do escopo da instalação. Arquivos lidos um a um: o ilegível ou inválido é ignorado e nomeado na telemetria, e qualquer autorização legível e válida decide; sem nenhuma, falha aberta com `authorization_unreadable` na telemetria e em `status`. Com `--enforce` e autorização inválida (revogada, expirada, fora de escopo), **todas** as ferramentas são negadas |
 | C-05 | Convenção `.aether/providers/*.json` lida por `createFixtureProviders`. Perfil fixo `{id:"aether-hook-default", input_limit:200000, output_reserve:8192, lacuna_ratio:0.3}`; `required_refs: []` |
 | C-06 | Conteúdo vem de `getSessionItems` (L0/L1); `hook_injections(session_id, ref, digest)` guarda o que já foi entregue. Só entra o novo ou alterado; removidos aparecem como `removed: <ref>` |
 | C-07 | Ordem fixa: restore → admit → inject. Sem mudança nos providers não há admissão, então a revisão fica estável |
@@ -486,7 +486,7 @@ Para cada host: `detected`, `version`, `verified`, `installed`, `consistency` (`
 1. bin.ts: argv[0..1] == "hook run" → import('./hook-entry.js')
 2. arma timer 1500 ms (escreve neutro e sai 0); handlers de erro global
 3. parse de flags; host inválido/flag desconhecida → neutro (sem adapter: NEUTRAL_OUTPUT, ou nada)
-4. stdin até 10 MiB (excedeu → destroy, neutro, sem DB); remove BOM; JSON objeto
+4. stdin até 10 MiB (excedeu → destroy, neutro, sem DB); no máximo 200 000 valores JSON (`payload_too_complex`); remove BOM; JSON objeto
 5. host=claude e COPILOT_CLI definido → neutro (foreign_host_env)
 6. import do adapter → normalize() ; {ok:false} (Stop, SessionEnd, evento novo) → neutro
 7. raiz e manifesto (leitura leve, sem Ajv); monta HookEnvelope/v1 e valida (compile lazy)
@@ -527,14 +527,14 @@ CREATE TABLE IF NOT EXISTS hook_injections (session_id TEXT NOT NULL, ref TEXT N
 | `pre.prompt` | (a) reinjeção se pendente; (b) sync; (c) injeta delta | delta vazio |
 | `pre.tool` | lê só a autorização (não abre o DB); `--enforce` + versão provada + `revalidateAuthorization` falha → `deny` com motivo e `authorization_id`; senão observa | sem `--enforce`, sem autorização, ilegível |
 | `post.tool` | resolve o original (arquivo validado ou inline); `<= 16 KiB` → só observa; senão grava; `replace` → `filterOutput(snip)` + montagem; `inject` → `offloadOutput` + ponteiro; `defer` → `offloadOutput` + `pending_note` | pequeno, `> 10 MiB` (`skipped_too_large`), sem texto |
-| `pre.model` | se `reinject_pending`/nota e `canInject` → injeta; senão só telemetria | — |
+| `pre.model` | só observa, em todos os hosts: um marcador de compactação novo vira `reinject_pending`; nota e reinjeção vão no próximo `pre.prompt` ou `session.start` | sempre (sem saída) |
 | `compaction` | exige sessão admitida e autorização válida → `createCheckpoint(expectedRevision = atual)`; sempre marca `reinject_pending` | `no_session`, `no_authorization`, bloqueio |
 
 **Versão no hook (revisão do piloto):** `translator.runtimeVersion` (Claude: `AI_AGENT=claude-code_X-Y-Z_*`, confirmado em hook real via `--init-only`); senão `host_version` do manifesto, só se o executável do host não mudou (`host_binary`: caminho resolvido no `PATH`, tamanho, mtime; um `stat`); senão `UNKNOWN`. Versão não provada: nunca nega, `replace` vira `inject`, a injeção de contexto continua. Ponteiro que o host não exprime no `post.tool` vira pendência. Limite: um shim que não muda num update (ex.: gerenciadores de versão) não é detectado pelo `stat`.
 
 **Claim e prazo:** ao estourar o prazo, `hook-entry` devolve o claim e o lease, para a reentrega produzir o efeito.
 
-**Sync:** digest = sha256 de (nome, bytes) dos JSON de providers, **exceto** os de autorização. Igual ao salvo → não admite. Diferente → `admitContext` (um retry em conflito CAS) e salva o digest. Sem diretório `providers/` → nada. Diretório inválido, ilegível ou JSON quebrado → neutro (`provider_unavailable`, REQ-521).
+**Sync:** digest = sha256 de (nome, bytes) dos JSON de providers, **exceto** os de autorização. Igual ao salvo → não admite. Diferente → `admitContext` (um retry em conflito CAS) e salva o digest. Sem diretório `providers/` → nada. Os arquivos são lidos um a um: o quebrado, ilegível ou inválido no schema é ignorado (`provider_skipped`), os demais são admitidos, e enquanto houver ignorado nenhuma linha `removed:` é emitida. Diretório inválido (link, mais de 100 arquivos) → neutro (`provider_unavailable`, REQ-521).
 
 **Restore bloqueado** (revogada, expirada, revisão divergente): registra `restore_blocked`, não injeta a linha do checkpoint; a projeção dos providers segue. `side_effects_replayed: 0` sempre.
 
@@ -545,7 +545,7 @@ CREATE TABLE IF NOT EXISTS hook_injections (session_id TEXT NOT NULL, ref TEXT N
 | claude | `PreCompact` grava; `SessionStart(compact)` (chega antes de `PostCompact`, não instalado) restaura e reinjeta |
 | codex | `PreCompact`; `SessionStart(compact)` |
 | copilot | `preCompact` marca; **não há** `sessionStart` depois: reinjeta no próximo `userPromptSubmitted`. No mesmo turno não há reinjeção |
-| antigravity | **sem evento e sem checkpoint.** Em cada `PreInvocation`, o adapter lê os últimos 2 MiB do `transcriptPath` (contido em `~/.gemini/antigravity-cli/brain`) e devolve o `step_index` do último `CHECKPOINT` como marcador; marcador novo → reinjeta. Heurística sem prova nativa: testada com transcript sintético e **não anunciada** |
+| antigravity | **sem evento e sem checkpoint.** Em cada `PreInvocation`, o adapter lê os últimos 2 MiB do `transcriptPath` (contido em `~/.gemini/antigravity-cli/brain`) e devolve o `step_index` do último `CHECKPOINT` como marcador; marcador novo → reinjeta no próximo `PreInvocation(0)`, nunca no meio do turno. Heurística sem prova nativa: testada com transcript sintético e **não anunciada** |
 
 `session.start` x `pre.prompt`: o Copilot roda `userPromptSubmitted` antes de `sessionStart`. Não há ordem presumida: o primeiro evento injetável entrega o delta e o outro encontra delta vazio (REQ-525, uma única vez). No Antigravity, `SessionStart` não volta na retomada; `PreInvocation(0)` cobre.
 
@@ -561,7 +561,7 @@ removed: ontology:p-2
 </aether-context>
 ```
 
-Ocorrências de `</aether-context` no conteúdo são escapadas. Só o que coube é marcado como injetado. Limites: claude `maxChars 10000`; copilot `maxBytes 9500`; codex `maxTokens 2300` (folga sob 2500, contado por `CalibratedLexicalTokenCounter`); antigravity `maxChars 10000` (limite do host não documentado).
+Ocorrências de `</aether-context` no conteúdo são escapadas. Só o que coube é marcado como injetado; o que ficou de fora segue no delta do turno seguinte, e só recebe a marca `omitted:` o item que não cabe nem sozinho. Limites: claude `maxChars 10000`; copilot `maxBytes 9500`; codex `maxTokens 2300` (folga sob 2500, contado por `CalibratedLexicalTokenCounter`); antigravity `maxChars 10000` (limite do host não documentado).
 
 ### Saída extensa
 
@@ -569,7 +569,7 @@ Ocorrências de `</aether-context` no conteúdo são escapadas. Só o que coube 
 
 Substituição (TRF): cabeçalho com `artifact_uri`, tamanhos e o comando `node "<bin.js>" output restore <uri> --workspace … --project … --db … --blob-dir …`; resultado do `snip`; primeiras e últimas 20 linhas; teto de 8 000 caracteres. Se não ficar menor que o inline, não troca. Ponteiro: `<= 200` tokens. `original_complete=false` quando só há o inline truncado, dito no texto. A telemetria registra `original_tokens` e `delivered_tokens` (estimativas locais) e **nenhum** campo de economia.
 
-Validação do arquivo externo (`adapters/hosts/shared/output-source.ts`), todas obrigatórias: absoluto, não UNC; `lstat` regular; sem symlink/junction abaixo da raiz permitida; `realpath` contido em `realpath(allowedRoot)`; `<= 10 MiB`; tamanho dentro de `expectedBytes`; começa com `expectedHead` (CRLF normalizado); idade `<= maxAgeMs`. Falhou → usa o inline, `original_complete=false`.
+Validação do arquivo externo (`adapters/hosts/shared/output-source.ts`), todas obrigatórias: absoluto, não UNC nem caminho de dispositivo, reconferido após `resolve`; lexicalmente sob a raiz antes de qualquer acesso; `lstat` regular; sem symlink/junction abaixo da raiz permitida; `realpath` contido em `realpath(allowedRoot)`; `<= 10 MiB`; tamanho dentro de `expectedBytes`; começa com `expectedHead` (CRLF normalizado); idade `<= maxAgeMs`. Falhou → usa o inline, `original_complete=false`.
 
 | Host | Fonte | Raiz permitida | Coerência |
 |------|-------|----------------|-----------|
@@ -599,7 +599,7 @@ Validação do arquivo externo (`adapters/hosts/shared/output-source.ts`), todas
 | copilot | `preCompact` | compaction | nada | |
 | antigravity | `SessionStart` | session.start | `{"injectSteps":[{"systemMessage":{"systemMessage":T}}]}` | só conversa nova |
 | antigravity | `PreInvocation` `invocationNum=0` | pre.prompt | idem | |
-| antigravity | `PreInvocation` `>0` | pre.model | idem só para pendência; senão `{}` | |
+| antigravity | `PreInvocation` `>0` | pre.model | sempre `{}` | só observa |
 | antigravity | `PreToolUse` | pre.tool | `{"decision":"deny","reason":R}`; senão `{}` | só com `--enforce` (D5) |
 | antigravity | `PostToolUse` | post.tool | `{"overwriteResult":T}`; senão `{}` | TRF só `run_command`; demais: `defer` |
 

@@ -332,7 +332,11 @@ aether host status    [--host <id>] [--root <dir>]
 aether host uninstall --host <id> [--scope project|user] [--root <dir>]
 ```
 
-`detect` lists the four hosts and their versions. `plan` shows the change and writes nothing. `install` writes the hooks and a reversible manifest; repeating it changes no byte. `status` reports installation, proven version, trust and capabilities. `uninstall` removes Aether's entries.
+`detect` lists the four hosts and their versions. `plan` shows the change against the current file and writes nothing. `install` writes the hooks and a reversible manifest; repeating it changes no byte. `status` reports installation, proven versions, trust and capabilities. `uninstall` removes Aether's entries.
+
+`plan`, `install` and `uninstall` refuse project scope when it would hit the user-wide configuration: `--root` is the home directory, or the host's global directory variable (such as `CODEX_HOME`) points into the project. Use `--scope user` there.
+
+A JSON error in a host configuration reports line and column only, never the content.
 
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
@@ -345,6 +349,27 @@ aether host uninstall --host <id> [--scope project|user] [--root <dir>]
 | `--role <role>` | no | `builder` | Scope written by `install`. |
 
 The reports are `aether.HostDetectReport/v1`, `aether.HostPlanReport/v1`, `aether.HostInstallReport/v1`, `aether.HostStatusReport/v1` and `aether.HostUninstallReport/v1`.
+
+| Field | Report | Meaning |
+|-------|--------|---------|
+| `enforce` | install, status | `--enforce` was asked for. |
+| `enforce_active` | install, status | Tools can be refused: enforcing entries on a proven version and a valid `TaskAuthorization` of this scope. A revoked or expired authorization still counts: it refuses every tool. |
+| `proven_versions` | status | Host versions the adapter was run against. |
+| `consistency` | status | `ok`, `entries_missing`, `entries_modified`, `manifest_corrupt`, `not_installed`, or `UNKNOWN` when the host could not be checked. |
+
+`status` exits `0` even when one host cannot be checked; the reason is in its `warnings`.
+
+| Warning | Meaning |
+|---------|---------|
+| `authorization_missing` | `--enforce` is installed and no valid authorization of this scope exists. |
+| `authorization_unreadable` | The same, and the named provider files could not be read or are invalid. |
+| `authorization_out_of_scope` | Only authorizations of other scopes exist: every tool is refused. |
+| `provider_files_ignored` | A valid authorization applies; the named files were skipped. |
+| `unverified_host_version` | The host is not a proven version. |
+| `enforce_removed` | `install` or `plan` without `--enforce` over an install that had it. |
+| `manifest_root_mismatch` | `uninstall` of a moved project removed the entries it recognized. |
+
+A manifest is not trusted when Git tracks it, when a path in it is relative or UNC, or when it points elsewhere: `plan` and `install` exit `6`, and `uninstall` changes nothing. The one exception is a project that was moved or renamed, where `uninstall` removes only the entries Aether itself would have written and deletes the stale manifest.
 
 ### hook run
 

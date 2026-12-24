@@ -105,7 +105,9 @@ When you change a file, raise its `revision` (`v1`, `v2`, ...). The next prompt 
 aether contracts validate .aether/providers/handoff.json --schema themis.TaskHandoff/v3
 ```
 
-The injected block is marked as untrusted data, and each host limits its size. Items that do not fit are listed as omitted.
+The injected block is marked as untrusted data, and each host limits its size. Items that do not fit are listed as omitted and follow on the next prompts, without repeating what was already delivered. An item that is too big even on its own is listed once and then left out until you change it.
+
+A file that cannot be read or parsed, or that fails its schema, is skipped and named in the telemetry (`provider_skipped`, `unreadable_file: <name>`). The other files keep working. While a file is skipped, Aether announces no removal, so a half-saved file does not look deleted. The skipped item itself is missing from a reinjection after compaction until you fix the file.
 
 ## See that it works
 
@@ -154,11 +156,13 @@ aether host install --host claude --enforce --json
   "scope": { "workspace_id": "local", "project_id": "my-app-1a2b3c4d", "role": "builder" },
   "status": "revoked",
   "issued_at": "2026-01-01T00:00:00.000Z",
-  "expires_at": "2027-01-01T00:00:00.000Z"
+  "expires_at": "2999-01-01T00:00:00.000Z"
 }
 ```
 
-With `"status": "revoked"`, **every tool call is refused**, with the `authorization_id` in the message. Set it to `active` to let tools run. No authorization file, or one that cannot be read, never blocks.
+With `"status": "revoked"`, **every tool call is refused**, with the `authorization_id` in the message. Set it to `active` to let tools run. `expires_at` must be in the future; `2999-01-01` above is a placeholder, so choose your own date. An expired authorization refuses every tool call.
+
+A file that cannot be read is ignored: the other authorization files still decide. When no readable and valid authorization is left, nothing is blocked.
 
 `aether host status` shows `enforce_active: true` only when blocking can actually happen. Run `install` again without `--enforce` to turn it off.
 
@@ -211,7 +215,7 @@ aether host uninstall --host copilot --json
 - **File:** `.agents/hooks.json`, under the key `aether`. It holds paths of your machine: do not commit it.
 - **Trust:** headless runs needed no approval. `status` reports `UNKNOWN`; in `agy`, check `/hooks` for the `aether` entry.
 - **Blocking:** the `PreToolUse` hook exists only with `--enforce`. When it does not deny, it answers `{}`, and the host's own permission check still applies. Modes that approve by themselves still approve.
-- **Compaction:** there is no event for it, so the injected context is lost after a long conversation is compacted.
+- **Compaction:** there is no event for it. Aether looks for a `CHECKPOINT` step in the transcript and adds the context again on your **next prompt** (not proven with the host). It never injects in the middle of a turn: after a compaction during a long turn, the model works without that context until you send another prompt. The same holds for a stored-output pointer that could not be shown right away.
 - **Secrets:** replacing an output does not delete Antigravity's own copy (`output.txt`). This is not redaction.
 - **Updates:** `agy` updates itself. After an update, expect pointers only until that version is proven.
 
@@ -226,7 +230,7 @@ aether host uninstall --host antigravity --json
 
 `--scope user` writes to your host's global settings (`~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.copilot/hooks/aether.json` or `~/.gemini/config/hooks.json`). Run `plan` first and read it. This path was tested only against a fake home folder, never with a real host.
 
-A user install acts only in projects that already have an `.aether/` folder. It has one scope, printed by `install`, and the provider files of every project must use it.
+A user install acts only in projects that already have an `.aether/` folder. It has one scope, printed by `install`, and the provider files of every project must use it. A failure of the hook itself (bad payload, deadline) is logged in the project named by the payload, or else in `~/.aether/telemetry/`.
 
 ## Where your data goes
 
@@ -241,7 +245,9 @@ To read a stored output, use the path or the `restore:` command that Aether show
 | No telemetry line | The host did not run the hook. Check trust, check that the session started in the project folder, and run `host status` |
 | `reason: not_installed` | `--root` does not point to the project where you installed |
 | `effect: observe`, `reason: nothing_new` | Nothing changed since the last injection, there is no provider file, or their scope does not match |
-| Telemetry shows `provider_unavailable` | A provider file is invalid. Run `aether contracts validate` on it |
+| Telemetry shows `provider_skipped` | The named file in `.aether/providers/` is broken or invalid. Run `aether contracts validate` on it |
+| Telemetry shows `provider_unavailable` | The providers folder cannot be used: it is a link, or it holds more than 100 JSON files |
+| Telemetry shows `payload_too_complex` | The host sent more than 200,000 JSON values in one event. Aether answers without a decision |
 | `database is locked` | Another process holds `.aether/aether.db`. Aether answers without blocking; the next event works when it is released |
 | `status` warns `host_binary_changed` or `host_version_changed` | The host was updated. Run `aether host install` again |
 | `verified: false` | This host version is not proven: no blocking and no replacement |

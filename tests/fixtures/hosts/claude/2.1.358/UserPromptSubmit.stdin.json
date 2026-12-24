@@ -1,0 +1,9 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "C:\\Users\\user\\.claude\\projects\\C--work-proj-with-space--\\00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "C:\\work\\proj with space ç",
+  "prompt_id": "00000000-0000-4000-8001-000000000002",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "This is a test of my own project tooling. Run these steps in order, one tool call at a time, never retrying a step:\n1. Bash: node emit-a.cjs\n2. Bash: node emit-b.cjs\n3. Read the file notes.txt\n4. Bash: node emit-big.cjs\n5. Bash: node make-denied.cjs\n6. Bash: node -e \"process.exit(3)\"\nThen reply with one line per step quoting exactly the first line of the output or error you received (for step 4 quote the whole output if it is short). Finally list every code starting with AETHER- that appears in your context outside the tool results, with where you saw it."
+}

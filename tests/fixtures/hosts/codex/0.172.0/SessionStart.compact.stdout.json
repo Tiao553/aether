@@ -1,0 +1,6 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "SessionStart",
+    "additionalContext": "Hook marker for session start (source=compact): COMPACT-fc730cf5"
+  }
+}

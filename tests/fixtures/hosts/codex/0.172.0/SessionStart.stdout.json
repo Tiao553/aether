@@ -1,0 +1,6 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "SessionStart",
+    "additionalContext": "Hook marker for session start (source=startup): SESS-f8d95fd8"
+  }
+}

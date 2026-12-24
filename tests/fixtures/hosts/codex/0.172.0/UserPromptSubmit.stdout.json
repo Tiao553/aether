@@ -1,0 +1,6 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "additionalContext": "Hook marker for prompt: PROMPT-53b1f88c"
+  }
+}

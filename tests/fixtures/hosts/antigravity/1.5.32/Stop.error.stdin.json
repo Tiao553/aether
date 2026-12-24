@@ -1,0 +1,18 @@
+{
+  "artifactDirectoryPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000001",
+  "continuationActive": false,
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "cwd": "C:\\work\\my project",
+  "error": "pre-invocation hook: context summarization: sync trigger serialize: maxMessageTokens must be positive, got 0",
+  "executionNum": 0,
+  "fullyIdle": true,
+  "hookEventName": "Stop",
+  "lastUserInput": "Second part of the automated hook test. Run these steps one at a time, in order, without retrying and without doing anything else:\n1) run_command: node gen.js big\n2) view_file on notes.txt in the project root (whole file)\n3) run_command with WaitMsBeforeAsync set to 500: node slow.js   (do not wait for it or check on it afterwards)\nThen reply with: (a) the exact text you received as the result of step 1; (b) the exact text you received as the result of step 2 (at most the first 300 characters); (c) the exact result of step 3; (d) every code word from system messages that you can still see, or NONE.",
+  "modelName": "gemini-4-hydrogen-low",
+  "rootConversationId": "00000000-0000-4000-8000-000000000001",
+  "terminationReason": "ERROR",
+  "transcriptPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000001\\.system_generated\\logs\\transcript_full.jsonl",
+  "workspacePaths": [
+    "C:\\work\\my project"
+  ]
+}

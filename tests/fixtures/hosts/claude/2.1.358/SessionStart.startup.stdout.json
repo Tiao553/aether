@@ -1,0 +1,6 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "SessionStart",
+    "additionalContext": "Project reference code for session start source \"startup\": AETHER-SSS-07d47c."
+  }
+}

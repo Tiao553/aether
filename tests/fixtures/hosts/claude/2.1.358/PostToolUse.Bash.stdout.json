@@ -1,0 +1,11 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "updatedToolOutput": {
+      "stdout": "AETHER-TOBJ-d781f9\n",
+      "stderr": "",
+      "interrupted": false,
+      "isImage": false
+    }
+  }
+}

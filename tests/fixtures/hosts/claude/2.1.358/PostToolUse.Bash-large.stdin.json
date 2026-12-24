@@ -1,0 +1,31 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "C:\\Users\\user\\.claude\\projects\\C--work-proj-with-space--\\00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "C:\\work\\proj with space ç",
+  "prompt_id": "00000000-0000-4000-8001-000000000003",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-haiku-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "node emit-big.cjs",
+    "description": "Run emit-big.cjs script"
+  },
+  "tool_response": {
+    "stdout": "AETHER-BH-cf1bf3\nxxxxxxxxxxxxxxxxxxxxxxx…<SHORTENED_IN_FIXTURE original_chars=30000 sha256=446d5711f81969e73c86981ce8fa7938cb31ead7ffead4bc8681c4db9f48c79f>",
+    "stderr": "",
+    "interrupted": false,
+    "isImage": false,
+    "noOutputExpected": false,
+    "persistedOutputPath": "C:\\Users\\user\\.claude\\projects\\C--work-proj-with-space--\\00000000-0000-4000-8000-000000000001\\tool-results\\bk0000001.txt",
+    "persistedOutputSize": 140051
+  },
+  "tool_use_id": "toolu_000000000000000000000004",
+  "duration_ms": 394
+}

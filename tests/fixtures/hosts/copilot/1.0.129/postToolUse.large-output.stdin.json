@@ -1,0 +1,15 @@
+{
+  "sessionId": "f7584216-1a0a-448e-abbd-c994e96be66f",
+  "timestamp": 1798134580607,
+  "cwd": "C:\\work\\project",
+  "toolCallId": "call_cap_5",
+  "toolName": "powershell",
+  "toolArgs": {
+    "command": "[Console]::Out.Write('q'*25000) # N25000",
+    "description": "n"
+  },
+  "toolResult": {
+    "resultType": "success",
+    "textResultForLlm": "Output too large to read at once (24.4 KB). Saved to: C:\\Users\\user\\AppData\\Local\\Temp\\1798134580568-copilot-tool-output-53112-16e22c9d-e5eb-4bc7-bd1d-f345032b4b1a.txt\nConsider using tools like grep (for searching), head/tail (for viewing start/end), view with view_range (for specific sections), or jq (for JSON) to examine portions of the output.\n\nPreview (first 500 chars):\nqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\n<shellId: 4 completed with exit code 0>"
+  }
+}

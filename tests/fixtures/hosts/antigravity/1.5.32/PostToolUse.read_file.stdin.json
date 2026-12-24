@@ -1,0 +1,23 @@
+{
+  "artifactDirectoryPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000002",
+  "conversationId": "00000000-0000-4000-8000-000000000002",
+  "cwd": "C:\\work\\my project",
+  "error": "",
+  "hookEventName": "PostToolUse",
+  "lastUserInput": "Automated hook test in a scratch project. Run these steps one at a time, in order, without retrying and without doing anything else:\n1) run_command: node gen.js big\n2) view_file on notes.txt in the project root (whole file)\n3) run_command with WaitMsBeforeAsync set to 500: node slow.js   (do not check on it afterwards)\n4) run_command: node touch.js last.txt\nThen reply with: (a) the exact text you received as the result of step 1 (first 600 characters if long); (b) the exact text you received as the result of step 2 (first 300 characters); (c) the exact result of step 3; (d) every code word from system messages that you can still see, or NONE.",
+  "modelName": "gemini-4-hydrogen-low",
+  "result": "Partial read (lines 1-700 of 700). Showing bytes 0-46080 of 48889 in this line range, truncated at the 46080-byte limit. To read the rest of this line range, call this tool again with the same StartLine and EndLine and ByteOffset=46080.\nnote 0 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\nnote 1 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\nnote 2 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n<fixture: 657 lines elided>",
+  "rootConversationId": "00000000-0000-4000-8000-000000000002",
+  "stepIdx": 7,
+  "toolCall": {
+    "args": {
+      "Path": "C:\\work\\my project\\notes.txt"
+    },
+    "id": "call_5785947638808605346",
+    "name": "read_file"
+  },
+  "transcriptPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000002\\.system_generated\\logs\\transcript_full.jsonl",
+  "workspacePaths": [
+    "C:\\work\\my project"
+  ]
+}

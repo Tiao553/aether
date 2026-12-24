@@ -1,0 +1,12 @@
+{
+  "hook_event_name": "PreToolUse",
+  "session_id": "6c4a129f-3cb6-46d5-afe5-8fd32860e990",
+  "timestamp": "2026-12-24T17:50:23.188Z",
+  "cwd": "C:\\work\\project",
+  "tool_use_id": "call_cap_1",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "Set-Content -Path m-plain.txt -Value made # CASE_PLAIN",
+    "description": "CASE_PLAIN"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "updatedToolOutput": {
+      "type": "text",
+      "file": {
+        "filePath": "C:\\work\\proj with space ç\\notes.txt",
+        "content": "AETHER-TREAD-1b5856\n",
+        "numLines": 1,
+        "startLine": 1,
+        "totalLines": 1
+      }
+    }
+  }
+}

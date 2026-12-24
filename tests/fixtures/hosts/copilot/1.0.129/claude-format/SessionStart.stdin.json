@@ -1,0 +1,8 @@
+{
+  "hook_event_name": "SessionStart",
+  "session_id": "6c4a129f-3cb6-46d5-afe5-8fd32860e990",
+  "timestamp": "2026-12-24T17:50:20.494Z",
+  "cwd": "C:\\work\\project",
+  "source": "new",
+  "initial_prompt": "Run the scripted tool steps."
+}

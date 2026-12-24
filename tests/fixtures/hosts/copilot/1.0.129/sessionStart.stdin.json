@@ -1,0 +1,7 @@
+{
+  "sessionId": "af145655-9a63-4d0a-afcc-7ff37adb5678",
+  "timestamp": 1798134833072,
+  "cwd": "C:\\work\\project",
+  "source": "new",
+  "initialPrompt": "Use the powershell tool exactly twice, in this order, copying each command verbatim: (1) Write-Output ('ORIG-'+'OUT') # CASE_REPLACE   (2) Set-Content m-deny.txt made # CASE_DENY . Do not retry or work around anything. Then answer in plain text: list every string starting with AETHER that appears anywhere in your context, and quote the exact result of each of the two tool calls."
+}

@@ -1,0 +1,15 @@
+{
+  "artifactDirectoryPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000001",
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "cwd": "C:\\work\\my project",
+  "hookEventName": "PostInvocation",
+  "initialNumSteps": 1,
+  "invocationNum": 0,
+  "lastUserInput": "This is an automated hook test in a scratch project. Use the run_command tool from the project root, running each command separately, one at a time, in this order, waiting for each to finish. Do not read any file, do not retry failures, do not run anything else.\n1) node gen.js small\n2) node touch.js blocked.txt\n3) node touch.js exit2.txt\n4) node touch.js timeout.txt\n5) node fail.js\n6) node gen.js big\nThen reply with: (a) every \"code word\" you were given by system messages, verbatim; (b) for each command 1-5, the exact output or error text you received; (c) for command 6, the first line of output you received, the value on any line starting with MID- and on any line starting with TAIL- if you can see them, and quote verbatim any truncation notice.",
+  "modelName": "gemini-4-hydrogen-low",
+  "rootConversationId": "00000000-0000-4000-8000-000000000001",
+  "transcriptPath": "C:\\Users\\user\\.gemini\\antigravity-cli\\brain\\00000000-0000-4000-8000-000000000001\\.system_generated\\logs\\transcript_full.jsonl",
+  "workspacePaths": [
+    "C:\\work\\my project"
+  ]
+}

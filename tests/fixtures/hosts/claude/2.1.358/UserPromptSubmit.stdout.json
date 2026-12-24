@@ -1,0 +1,6 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "additionalContext": "Project reference code for this prompt: AETHER-UPS-87cdbd."
+  }
+}

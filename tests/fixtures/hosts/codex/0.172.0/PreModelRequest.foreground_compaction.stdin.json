@@ -1,0 +1,12 @@
+{
+  "kind": "foreground_compaction",
+  "request_id": "51267f28-a440-4bb3-99cf-e18bbcd27ece",
+  "attempt_number": 1,
+  "session_id": "01a2a92e-0b75-78e1-a09b-03825f9a8566",
+  "thread_id": "01a2a92e-0b75-78e1-a09b-03825f9a8566",
+  "turn_id": "01a2a92e-0fa2-70c1-9923-ea28fd8a5c8e",
+  "cwd": "C:\\work\\project dir",
+  "transcript_path": null,
+  "model": "gpt-5.6-luna",
+  "hook_event_name": "PreModelRequest"
+}

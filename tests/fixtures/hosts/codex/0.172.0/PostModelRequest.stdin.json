@@ -1,0 +1,23 @@
+{
+  "kind": "sampling",
+  "request_id": "4e31e2f7-5029-40e4-bff0-4d06fba69375",
+  "attempt_number": 1,
+  "session_id": "01a2a92b-5af8-73d3-baa3-db954eaabb96",
+  "thread_id": "01a2a92b-5af8-73d3-baa3-db954eaabb96",
+  "turn_id": "01a2a92b-5e5c-7731-82c8-24b83c47d72a",
+  "cwd": "C:\\work\\project dir",
+  "transcript_path": null,
+  "model": "gpt-5.6-luna",
+  "hook_event_name": "PostModelRequest",
+  "status": "completed",
+  "error": null,
+  "token_usage": {
+    "input_tokens": 13737,
+    "cached_input_tokens": 6656,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 134,
+    "reasoning_output_tokens": 32,
+    "total_tokens": 13871
+  },
+  "response_id": "resp_00000000000000000000"
+}

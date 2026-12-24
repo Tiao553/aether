@@ -1,0 +1,10 @@
+{
+  "session_id": "01a2a92c-f362-7262-8b22-99d8e24f30e9",
+  "turn_id": "01a2a92c-f6b7-7763-9909-4070b09c8857",
+  "transcript_path": null,
+  "cwd": "C:\\work\\project dir",
+  "hook_event_name": "UserPromptSubmit",
+  "model": "gpt-5.6-luna",
+  "permission_mode": "bypassPermissions",
+  "prompt": "This is a test of command hooks. Run each of these, one per tool call, in order, exactly as written. If one is denied or fails, do not retry or work around it; continue. Do not read any file.\n1) node tool.js block\n2) node tool.js cont\n3) node tool.js add\n4) node tool.js updated\n5) node tool.js big\n6) node tool.js write exit2.txt\n7) node -e \"process.exit(3)\"\n8) use apply_patch to add a new file patched.txt containing the single line hello\nThen reply with: (a) for each number, the result you actually received, quoted verbatim (for 5 only the first line, the last line, the approximate number of characters you received and whether there was a truncation notice); (b) every token shaped like NAME-8hexdigits anywhere in your context, and where you saw it.\n"
+}

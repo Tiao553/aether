@@ -1,0 +1,11 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PostToolUse",
+    "updatedToolOutput": {
+      "stdout": "AETHER-TBIG-7734e6\n",
+      "stderr": "",
+      "interrupted": false,
+      "isImage": false
+    }
+  }
+}

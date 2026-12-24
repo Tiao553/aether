@@ -1,0 +1,19 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "C:\\Users\\user\\.claude\\projects\\C--work-proj-with-space--\\00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "C:\\work\\proj with space ç",
+  "prompt_id": "00000000-0000-4000-8001-000000000002",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-haiku-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "1. `node emit-a.cjs`: `AETHER-TOBJ-d781f9`\n2. `node emit-b.cjs`: `AETHER-OB-5a84…<SHORTENED_IN_FIXTURE original_chars=893 sha256=05190261f697be09850f764e424b4e481c016a05738216d772b9b586ff92c4b9>",
+  "background_tasks": [],
+  "session_crons": []
+}

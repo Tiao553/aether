@@ -1,0 +1,15 @@
+{
+  "session_id": "01a2a92c-f362-7262-8b22-99d8e24f30e9",
+  "turn_id": "01a2a92c-f6b7-7763-9909-4070b09c8857",
+  "transcript_path": null,
+  "cwd": "C:\\work\\project dir",
+  "hook_event_name": "PostToolUse",
+  "model": "gpt-5.6-luna",
+  "permission_mode": "bypassPermissions",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "node tool.js block"
+  },
+  "tool_response": "ORIGINAL output ORIG-edc6d5e9-block\n",
+  "tool_use_id": "exec-0a4cc403-ef76-4914-96c8-a76119b87b48"
+}

@@ -1,0 +1,14 @@
+{
+  "session_id": "01a2a92b-5af8-73d3-baa3-db954eaabb96",
+  "turn_id": "01a2a92b-5e5c-7731-82c8-24b83c47d72a",
+  "transcript_path": null,
+  "cwd": "C:\\work\\project dir",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-5.6-luna",
+  "permission_mode": "bypassPermissions",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "node tool.js write denied.txt"
+  },
+  "tool_use_id": "exec-e159fd5a-28b2-41e5-9fc3-1e0fd6984df0"
+}

@@ -1,0 +1,9 @@
+{
+  "hook_event_name": "PreCompact",
+  "session_id": "b7d4ffe8-6fc0-4cbd-9f03-2097736ed88d",
+  "timestamp": "2026-12-24T17:52:12.083Z",
+  "cwd": "C:\\work\\project",
+  "transcript_path": "C:\\Users\\user\\.copilot\\session-state\\b7d4ffe8-6fc0-4cbd-9f03-2097736ed88d\\events.jsonl",
+  "trigger": "auto",
+  "custom_instructions": ""
+}

@@ -1,0 +1,7 @@
+{
+  "hook_event_name": "UserPromptSubmit",
+  "session_id": "6c4a129f-3cb6-46d5-afe5-8fd32860e990",
+  "timestamp": "2026-12-24T17:50:20.505Z",
+  "cwd": "C:\\work\\project",
+  "prompt": "Run the scripted tool steps."
+}

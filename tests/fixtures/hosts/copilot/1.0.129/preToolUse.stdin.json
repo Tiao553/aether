@@ -1,0 +1,13 @@
+{
+  "sessionId": "af145655-9a63-4d0a-afcc-7ff37adb5678",
+  "timestamp": 1798134837405,
+  "cwd": "C:\\work\\project",
+  "toolCallId": "call_TtOKjlNSqORGkmRD45flNWm9",
+  "toolName": "powershell",
+  "toolArgs": {
+    "command": "Write-Output ('ORIG-'+'OUT') # CASE_REPLACE",
+    "description": "Run the first requested PowerShell command",
+    "mode": "sync",
+    "initial_wait": 30
+  }
+}

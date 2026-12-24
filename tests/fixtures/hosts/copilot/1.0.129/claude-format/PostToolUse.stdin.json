@@ -1,0 +1,16 @@
+{
+  "hook_event_name": "PostToolUse",
+  "session_id": "6c4a129f-3cb6-46d5-afe5-8fd32860e990",
+  "timestamp": "2026-12-24T17:50:25.169Z",
+  "cwd": "C:\\work\\project",
+  "tool_use_id": "call_cap_1",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "Set-Content -Path m-plain.txt -Value made # CASE_PLAIN",
+    "description": "CASE_PLAIN"
+  },
+  "tool_result": {
+    "result_type": "success",
+    "text_result_for_llm": "\n<shellId: 0 completed with exit code 0>"
+  }
+}

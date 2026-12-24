@@ -1,0 +1,9 @@
+{
+  "session_id": "01a2a92e-0b75-78e1-a09b-03825f9a8566",
+  "turn_id": "01a2a92e-0fa2-70c1-9923-ea28fd8a5c8e",
+  "transcript_path": null,
+  "cwd": "C:\\work\\project dir",
+  "hook_event_name": "PostCompact",
+  "model": "gpt-5.6-luna",
+  "trigger": "auto"
+}

@@ -4,7 +4,6 @@
  */
 import { createHash } from 'node:crypto';
 import {
-  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -35,6 +34,7 @@ import type {
   ConfigEntry,
   EventCapability,
   HostAdapter,
+  HostBinaryIdentity,
   HostId,
   InstallContext,
   InstallScope,
@@ -42,13 +42,13 @@ import type {
   ProcessRunner,
   TrustStatus,
 } from '../ports/host-bridge.js';
+import { binaryIdentity, ensureAetherGitignore, isSameBinary } from './hook-run.js';
 
 export const MAX_HOST_CONFIG_BYTES = 1024 * 1024;
 const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const LOCK_STALE_MS = 10_000;
 const VERSION_TIMEOUT_MS = 5000;
 const SCOPE_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
-const GITIGNORE = '/.gitignore\n/hosts/\n/aether.db*\n/blobs/\n/telemetry/\n';
 const MANIFEST_SCHEMA = 'aether.HostIntegrationManifest/v1';
 export const UNKNOWN_VERSION = 'UNKNOWN';
 
@@ -59,6 +59,7 @@ export interface HostInstallManifest {
   readonly root: string | null;
   readonly aether_version: string;
   readonly host_version: string;
+  readonly host_binary: HostBinaryIdentity | null;
   readonly scope: ScopeRef;
   readonly enforce: boolean;
   readonly installed_at: string;
@@ -74,6 +75,8 @@ export interface HostInstallManifest {
     readonly created_dirs: readonly string[];
     readonly created_containers: readonly (readonly string[])[];
     readonly entries: readonly ConfigEntry[];
+    /** Entries of the previous install still in the file when this manifest was written. */
+    readonly superseded_entries?: readonly ConfigEntry[];
   };
 }
 
@@ -87,6 +90,8 @@ export interface HostInstallDeps {
   readonly run: ProcessRunner;
   readonly resolveBinary: (names: readonly string[]) => string | null;
   readonly writeFile: (path: string, content: Buffer) => void;
+  /** Re-applies the permission bits an atomic replace loses (POSIX). */
+  readonly preserveMode: (path: string, mode: number) => void;
   /** Problems of a manifest against its schema; empty = valid. */
   readonly validateManifest: (manifest: unknown) => readonly string[];
 }
@@ -243,12 +248,16 @@ function markerIn(text: string, host: HostId): boolean {
   return hasAetherMarker(parseJsonDocument(text).value, host);
 }
 
-async function detectVersion(adapter: HostAdapter, deps: HostInstallDeps): Promise<string> {
-  const binary = deps.resolveBinary(adapter.installer.binaryNames);
-  if (binary === null) return UNKNOWN_VERSION;
-  const result = await deps.run(binary, ['--version'], { timeoutMs: VERSION_TIMEOUT_MS });
-  if (result.status !== 0) return UNKNOWN_VERSION;
-  return adapter.installer.parseVersion(result.stdout) ?? UNKNOWN_VERSION;
+async function detectVersion(
+  adapter: HostAdapter,
+  deps: HostInstallDeps,
+): Promise<{ readonly version: string; readonly binary: HostBinaryIdentity | null }> {
+  const path = deps.resolveBinary(adapter.installer.binaryNames);
+  if (path === null) return { version: UNKNOWN_VERSION, binary: null };
+  const binary = binaryIdentity(path);
+  const result = await deps.run(path, ['--version'], { timeoutMs: VERSION_TIMEOUT_MS });
+  const version = result.status === 0 ? adapter.installer.parseVersion(result.stdout) : null;
+  return { version: version ?? UNKNOWN_VERSION, binary };
 }
 
 export function defaultScope(directory: string): ScopeRef {
@@ -283,6 +292,8 @@ interface Planned {
   readonly previous: ManifestState;
   readonly scope: ScopeRef;
   readonly hostVersion: string;
+  readonly hostBinary: HostBinaryIdentity | null;
+  readonly superseded: readonly ConfigEntry[];
   readonly enforce: boolean;
   readonly nextText: string;
   readonly desired: readonly ConfigEntry[];
@@ -302,7 +313,7 @@ async function computePlan(target: HostTarget, deps: HostInstallDeps): Promise<P
   }
   const manifest = previous.kind === 'ok' ? previous.manifest : null;
   const scope = resolveScope(target, probe.base, manifest?.scope);
-  const hostVersion = await detectVersion(adapter, deps);
+  const { version: hostVersion, binary: hostBinary } = await detectVersion(adapter, deps);
   const proven = adapter.installer.provenVersions.includes(hostVersion);
   const enforce = requested && proven;
   const layout = { ...probe, context: { ...probe.context, enforce } };
@@ -311,8 +322,15 @@ async function computePlan(target: HostTarget, deps: HostInstallDeps): Promise<P
   if (!proven) warnings.push(`unverified_host_version: ${hostVersion}`);
   if (requested && !proven) warnings.push('enforce_inactive_unverified_version');
 
-  const planned = { layout, current, previous, scope, hostVersion, enforce: requested, desired, warnings };
-  const unchanged =
+  const planned = { layout, current, previous, scope, hostVersion, hostBinary, enforce: requested, desired, warnings };
+  const recorded = manifest
+    ? [...manifest.config.entries, ...(manifest.config.superseded_entries ?? [])]
+    : [];
+  const wanted = new Set(desired.map((entry) => canonicalJson(entry)));
+  const superseded = [...new Map(recorded.map((entry) => [canonicalJson(entry), entry])).entries()]
+    .filter(([key, entry]) => !wanted.has(key) && current !== null && hasEntry(current.text, entry))
+    .map(([, entry]) => entry);
+  const sameEntries =
     manifest !== null &&
     current !== null &&
     desired.every((entry) => hasEntry(current.text, entry)) &&
@@ -321,13 +339,23 @@ async function computePlan(target: HostTarget, deps: HostInstallDeps): Promise<P
     manifest.command.node_path === deps.nodePath &&
     manifest.command.bin_path === deps.binPath &&
     canonicalJson(manifest.scope) === canonicalJson(scope);
-  if (unchanged) {
-    return { ...planned, action: 'none', nextText: current.text, createdContainers: manifest.config.created_containers };
+  if (sameEntries) {
+    const sameHost =
+      manifest.host_version === hostVersion &&
+      canonicalJson(manifest.host_binary) === canonicalJson(hostBinary);
+    // A host update only refreshes the manifest: the configuration bytes stay.
+    return {
+      ...planned,
+      superseded,
+      action: sameHost ? 'none' : 'modify',
+      nextText: current.text,
+      createdContainers: manifest.config.created_containers,
+    };
   }
 
   let text = current?.text ?? `${JSON.stringify(adapter.installer.skeleton, null, 2)}\n`;
   if (manifest) {
-    for (const entry of manifest.config.entries) text = removeEntry(text, entry).text;
+    for (const entry of recorded) text = removeEntry(text, entry).text;
     text = pruneContainers(text, manifest.config.created_containers);
   }
   if (markerIn(text, adapter.id)) {
@@ -342,7 +370,7 @@ async function computePlan(target: HostTarget, deps: HostInstallDeps): Promise<P
     text = inserted.text;
     createdContainers.push(...inserted.createdContainers);
   }
-  return { ...planned, action: current ? 'modify' : 'create', nextText: text, createdContainers };
+  return { ...planned, superseded, action: current ? 'modify' : 'create', nextText: text, createdContainers };
 }
 
 export interface PlanReport {
@@ -360,14 +388,15 @@ export interface PlanReport {
 export async function planInstall(target: HostTarget, deps: HostInstallDeps): Promise<PlanReport> {
   const plan = await computePlan(target, deps);
   const before = plan.previous.kind === 'ok' ? plan.previous.manifest.config.entries : [];
+  const keeps = canonicalJson(before) === canonicalJson(plan.desired);
   return {
     schema: 'aether.HostPlanReport/v1',
     host: target.adapter.id,
     action: plan.action,
     target: plan.layout.configPath,
     manifest_path: plan.layout.manifestPath,
-    entries_added: plan.action === 'none' ? [] : plan.desired,
-    entries_removed: plan.action === 'none' ? [] : before,
+    entries_added: plan.action === 'none' || keeps ? [] : plan.desired,
+    entries_removed: plan.action === 'none' || keeps ? [] : before,
     warnings: plan.warnings,
   };
 }
@@ -472,6 +501,7 @@ export async function installHost(target: HostTarget, deps: HostInstallDeps): Pr
       root: layout.context.root,
       aether_version: deps.aetherVersion,
       host_version: plan.hostVersion,
+      host_binary: plan.hostBinary,
       scope: plan.scope,
       enforce: plan.enforce,
       installed_at: old?.installed_at ?? nowIso,
@@ -491,13 +521,13 @@ export async function installHost(target: HostTarget, deps: HostInstallDeps): Pr
         created_dirs: [...new Set([...(old?.config.created_dirs ?? []), ...createdDirs])],
         created_containers: plan.createdContainers,
         entries: plan.desired,
+        ...(plan.superseded.length > 0 ? { superseded_entries: plan.superseded } : {}),
       },
     };
     const problems = deps.validateManifest(manifest);
     if (problems.length > 0) throw operational(`Generated host manifest is invalid: ${problems.join('; ')}`);
 
-    const gitignore = join(layout.base, '.aether', '.gitignore');
-    if (!existsSync(gitignore)) deps.writeFile(gitignore, Buffer.from(GITIGNORE, 'utf8'));
+    ensureAetherGitignore(layout.base);
     const mode = current ? statSync(layout.configPath).mode & 0o777 : null;
     // Manifest first: a crash in between leaves something `uninstall` can act on.
     deps.writeFile(layout.manifestPath, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'));
@@ -512,7 +542,7 @@ export async function installHost(target: HostTarget, deps: HostInstallDeps): Pr
       removeEmptyDirs(createdDirs);
       throw err;
     }
-    if (mode !== null && process.platform !== 'win32') chmodSync(layout.configPath, mode);
+    if (mode !== null) deps.preserveMode(layout.configPath, mode);
     return report(current ? 'modified' : 'created');
   } finally {
     release();
@@ -567,6 +597,12 @@ export function uninstallHost(target: HostTarget, deps: HostInstallDeps): Uninst
     };
     if (current === null) return done(report('manifest_only', ['config_missing']));
 
+    const mode = statSync(layout.configPath).mode & 0o777;
+    const rewrite = (bytes: Buffer): void => {
+      deps.writeFile(layout.configPath, bytes);
+      deps.preserveMode(layout.configPath, mode);
+    };
+
     if (config.exact_restore && sha256(current.bytes) === config.installed_sha256) {
       if (!config.existed_before) {
         unlinkSync(layout.configPath);
@@ -577,12 +613,14 @@ export function uninstallHost(target: HostTarget, deps: HostInstallDeps): Uninst
       if (sha256(previous) !== config.previous_sha256) {
         throw operational('Host manifest is corrupt (previous content does not match its digest); nothing changed.');
       }
-      deps.writeFile(layout.configPath, previous);
+      rewrite(previous);
       return done(report('restored'));
     }
 
     let text = current.text;
-    for (const entry of config.entries) text = removeEntry(text, entry).text;
+    for (const entry of [...config.entries, ...(config.superseded_entries ?? [])]) {
+      text = removeEntry(text, entry).text;
+    }
     text = pruneContainers(text, config.created_containers);
     const warnings = markerIn(text, adapter.id) ? ['modified_entry_kept'] : [];
     const untouched =
@@ -593,7 +631,7 @@ export function uninstallHost(target: HostTarget, deps: HostInstallDeps): Uninst
       removeEmptyDirs(config.created_dirs);
       return done(report('deleted', warnings));
     }
-    if (text !== current.text) deps.writeFile(layout.configPath, Buffer.from(text, 'utf8'));
+    if (text !== current.text) rewrite(Buffer.from(text, 'utf8'));
     return done(report('edited', warnings));
   } finally {
     release();
@@ -683,6 +721,9 @@ export async function hostStatus(
   if (manifest && version !== null && version !== manifest.host_version) {
     warnings.push(`host_version_changed: installed with ${manifest.host_version}`);
   }
+  // The hook can no longer vouch for the recorded version once the executable changed.
+  const binaryKept = manifest !== null && isSameBinary(manifest.host_binary);
+  if (manifest && !binaryKept) warnings.push('host_binary_changed: run `aether host install` again');
   const enforce = manifest?.enforce ?? false;
   // Active only when the installed entries are the enforcing ones.
   const enforcing = manifest
@@ -699,7 +740,7 @@ export async function hostStatus(
     install_scope: manifest ? manifest.install_scope : null,
     consistency,
     enforce,
-    enforce_active: enforce && enforcing && verified && consistency === 'ok',
+    enforce_active: enforce && enforcing && verified && binaryKept && consistency === 'ok',
     scope: manifest?.scope ?? null,
     capabilities: effectiveCapabilities(adapter.capabilities, verified),
     trust,

@@ -58,8 +58,11 @@ export interface ToolOutput {
   readonly inlineText: string;
   readonly external: ExternalOutput | null;
   readonly inlineComplete: boolean;
-  /** replace = TRF, inject = pointer now, defer = pointer on the next injectable event. */
-  readonly delivery: 'replace' | 'inject' | 'defer';
+  /**
+   * replace = TRF, inject = pointer now, defer = pointer on the next injectable event, observe =
+   * leave it (a window the model asked for, e.g. a partial read: replacing it would hide it).
+   */
+  readonly delivery: 'replace' | 'inject' | 'defer' | 'observe';
   readonly command: string | null;
   readonly exitCode: number | null;
 }
@@ -114,7 +117,10 @@ export interface HostTranslator {
   normalize(input: NativeInvocation, io: HookIo): NormalizeResult;
   /** Returns the exact stdout text. An unsupported response returns NEUTRAL_OUTPUT[host]. */
   render(response: HookResponse, input: NativeInvocation, event: NormalizedHookEvent): string;
-  /** Host version visible at hook time (from the environment); absent/null = use the manifest. */
+  /**
+   * Version of the host running this hook, read from its environment. Null = not visible: the core
+   * then trusts the manifest only while the installed host binary is unchanged, else 'UNKNOWN'.
+   */
   runtimeVersion?(io: HookIo): string | null;
 }
 
@@ -206,8 +212,16 @@ export interface HostAdapterModule {
   readonly hostAdapter: HostAdapter;
 }
 
+/** The host executable as resolved on PATH at install time; a later mismatch means "maybe updated". */
+export interface HostBinaryIdentity {
+  readonly path: string;
+  readonly size: number;
+  readonly mtime_ms: number;
+}
+
 /** Install-time facts the hook reads from `.aether/hosts/<host>.json`. */
 export interface HostInstallFacts {
   readonly scope: ScopeRef;
   readonly hostVersion: string;
+  readonly hostBinary: HostBinaryIdentity | null;
 }

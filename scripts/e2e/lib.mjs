@@ -5,7 +5,8 @@
  *   { host, pilot?, version(ctx), prepare(ctx), cleanup?(ctx),
  *     steps: [{ name, before?(ctx), invoke(ctx) -> spec, verify(ctx, result) -> { performed?, checks },
  *               failureText?(result), free? }] }
- *   spec  = { command, args, input?, cwd?, env?, timeoutMs? }
+ *   spec  = { command, args, input?, turns?, turnDone?(line), cwd?, env?, timeoutMs? }
+ *           `turns` are written one at a time, each after `turnDone` accepts an output line.
  *   check = { name, ok, detail?, event?, proof?: 'model'|'host-stub'|'host-no-model'|'fixture', effect? }
  * `ctx` = { host, root, logDir, scope, store: {}, exec }. `runScenario(scenario, options)` takes
  * `options.exec` (fake host), `options.logDir`, `options.keepProject`, `options.home`.
@@ -225,7 +226,7 @@ export function restoreArtifact(root, scope, uri) {
 const CMD_UNSAFE_RE = /[&|<>^%!"\r\n]/;
 
 /** No shell. `.cmd` shims only take plain arguments: send free text through `input`. */
-export function spawnHost({ command, args, cwd, env, input, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+export function spawnHost({ command, args, cwd, env, input, turns, turnDone, timeoutMs = DEFAULT_TIMEOUT_MS }) {
   const shim = /\.(cmd|bat)$/i.test(command);
   if (shim && [command, ...args].some((a) => CMD_UNSAFE_RE.test(a))) {
     return Promise.reject(new Error('argument not safe for a .cmd shim'));
@@ -248,10 +249,23 @@ export function spawnHost({ command, args, cwd, env, input, timeoutMs = DEFAULT_
       if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f']);
       else child.kill('SIGKILL');
     }, timeoutMs);
-    child.stdout?.setEncoding('utf8').on('data', (chunk) => (stdout += chunk));
+    const pending = [...(turns ?? [])];
+    let scanned = 0;
+    child.stdout?.setEncoding('utf8').on('data', (chunk) => {
+      stdout += chunk;
+      if (!turns) return;
+      for (let end = stdout.indexOf('\n', scanned); end >= 0; end = stdout.indexOf('\n', scanned)) {
+        const line = stdout.slice(scanned, end);
+        scanned = end + 1;
+        if (!turnDone(line)) continue;
+        if (pending.length > 0) child.stdin.write(pending.shift());
+        else child.stdin.end();
+      }
+    });
     child.stderr?.setEncoding('utf8').on('data', (chunk) => (stderr += chunk));
     child.stdin?.on('error', () => {});
-    child.stdin?.end(input ?? '');
+    if (turns) child.stdin?.write(pending.shift());
+    else child.stdin?.end(input ?? '');
     const finish = (status) => {
       clearTimeout(timer);
       done({ status, stdout, stderr, timedOut });
@@ -267,17 +281,23 @@ export function spawnHost({ command, args, cwd, env, input, timeoutMs = DEFAULT_
 const EXTERNAL_RE =
   /not logged in|\/login\b|authentication|unauthorized|invalid api key|\b(401|403|429|503|529)\b|quota|usage limit|credit balance|rate.?limit|overloaded|model [^\n]{0,60}(not available|unavailable|not found)|ECONNRESET|ENOTFOUND|ETIMEDOUT|ECONNREFUSED|network error|fetch failed|service unavailable/i;
 
-/** An outside cause only counts when the call failed and Aether logged no error of its own. */
+/** A cut or unsaved delivery is Aether's failure even though the hook answered neutral. */
+export const isAetherError = (record) =>
+  record.effect === 'error' || /^(deadline|commit_failed)/.test(record.reason ?? '');
+
+/**
+ * An outside cause only counts when the call failed and Aether logged no error of its own.
+ * `failureText` holds stderr and host error events only, never the model's general output.
+ */
 export function isExternalFailure({ failureText, telemetry }) {
   return (
     failureText !== '' &&
     EXTERNAL_RE.test(failureText) &&
-    !telemetry.some((record) => record.effect === 'error')
+    !telemetry.some(isAetherError)
   );
 }
 
-const defaultFailureText = (result) =>
-  result.status === 0 ? '' : `${result.stderr}\n${result.stdout.slice(-4000)}`;
+const defaultFailureText = (result) => (result.status === 0 ? '' : result.stderr);
 
 async function runStep(step, ctx, budget) {
   const attempts = [];
@@ -304,7 +324,7 @@ async function runStep(step, ctx, budget) {
     } catch (error) {
       checks = [{ name: 'verification', ok: false, detail: String(error?.stack ?? error) }];
     }
-    const errors = telemetry.filter((r) => r.effect === 'error');
+    const errors = telemetry.filter(isAetherError);
     checks = [
       ...checks,
       { name: 'no Aether hook error', ok: errors.length === 0, detail: errors.map((r) => r.reason).join('; ') },

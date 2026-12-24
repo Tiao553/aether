@@ -64,7 +64,7 @@ function overrides(deps: Partial<HostInstallDeps> = {}): HostCommandOverrides {
       homeDir: home,
       env: {},
       binPath: bin,
-      resolveBinary: (names) => names[0] ?? null,
+      resolveBinary: () => bin,
       run: async () => ({ status: 0, stdout: `fake ${version}\n`, timedOut: false }),
       ...deps,
     },
@@ -475,5 +475,72 @@ describe('host guards and recovery', () => {
       expect(await runCli(argv, io, ROOT)).toBe(0);
     }
     expect(out).toContain('sai sempre com 0');
+  });
+});
+
+describe('review fixes (F2, F4, F11, F12)', () => {
+  const read = (): Record<string, unknown> => JSON.parse(readFileSync(manifestPath(), 'utf8')) as Record<string, unknown>;
+
+  it('F2: a reinstall records a new host version and binary, and keeps the config bytes', async () => {
+    version = '9.9.9';
+    await install();
+    const config = readFileSync(configPath());
+    version = FAKE_VERSION;
+    expect((await install()).action).toBe('modified');
+    expect(read()['host_version']).toBe(FAKE_VERSION);
+    expect(readFileSync(configPath()).equals(config)).toBe(true);
+    const settled = snapshot(dir);
+    expect((await install()).action).toBe('none');
+    expect(snapshot(dir)).toEqual(settled);
+
+    writeFileSync(bin, 'host updated');
+    expect((await status()).warnings.join()).toContain('host_binary_changed');
+    expect((await install()).action).toBe('modified');
+    expect(read()['host_binary']).toMatchObject({ path: bin, size: 12 });
+  });
+
+  it('F4: an existing .aether/.gitignore only gains the missing lines, in its own line endings', async () => {
+    const path = join(project, '.aether', '.gitignore');
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, '*.tmp\r\n/blobs/');
+    await install();
+    expect(readFileSync(path, 'utf8')).toBe(
+      '*.tmp\r\n/blobs/\r\n/.gitignore\r\n/hosts/\r\n/aether.db*\r\n/telemetry/\r\n',
+    );
+    const once = readFileSync(path, 'utf8');
+    await install({ enforce: true });
+    expect(readFileSync(path, 'utf8')).toBe(once);
+  });
+
+  it.each(['uninstall', 'install'] as const)('F11: a crash between the two writes of a reinstall leaves no orphan (%s)', async (next) => {
+    seed(THIRD_PARTY);
+    await install();
+    const before = readFileSync(configPath());
+    await install({ enforce: true });
+    writeFileSync(configPath(), before); // the second write never happened
+    if (next === 'uninstall') {
+      await uninstall();
+      expect(readFileSync(configPath(), 'utf8')).not.toContain('hook run');
+    } else {
+      await install({ enforce: true });
+      expect(readFileSync(configPath(), 'utf8').match(/hook run/g)).toHaveLength(2);
+      await uninstall();
+      expect(readFileSync(configPath(), 'utf8')).not.toContain('hook run');
+    }
+    expect(existsSync(manifestPath())).toBe(false);
+  });
+
+  it.each(['restored', 'edited'] as const)('F12: uninstall re-applies the file mode (%s)', async (action) => {
+    seed('{ "hooks": {} }\n');
+    await install();
+    if (action === 'edited') writeFileSync(configPath(), `${readFileSync(configPath(), 'utf8')}\n`);
+    const mode = statSync(configPath()).mode & 0o777;
+    const applied: unknown[] = [];
+    const report = await host<UninstallReport>(
+      { subcommand: 'uninstall' },
+      { preserveMode: (path, value) => void applied.push([path, value]) },
+    );
+    expect(report.action).toBe(action);
+    expect(applied).toEqual([[configPath(), mode]]);
   });
 });

@@ -12,6 +12,7 @@ import {
   createHostSandbox,
   describeHostBattery,
   type HostSandbox,
+  type LatencyCase,
   type ProcessRun,
 } from '../helpers/host-harness.js';
 
@@ -26,6 +27,78 @@ const existingConfig = [
   '',
 ].join('\r\n');
 
+/** A persisted Bash output of ~190 KB (well past 25k tokens), different for each attempt. */
+function claudeLatencyCases(): readonly LatencyCase[] {
+  const base = (box: HostSandbox, session: string, event: string): Record<string, unknown> => ({
+    session_id: session,
+    cwd: box.root,
+    hook_event_name: event,
+  });
+  const context = (stdout: string): void => expect(stdout).toContain('NONCE-latency');
+  return [
+    {
+      nativeEvent: 'SessionStart',
+      effect: 'inject',
+      payload: (box, attempt) => ({ ...base(box, `start-${attempt}`, 'SessionStart'), source: 'startup' }),
+      verify: context,
+    },
+    {
+      nativeEvent: 'UserPromptSubmit',
+      effect: 'inject',
+      payload: (box, attempt) => ({ ...base(box, `prompt-${attempt}`, 'UserPromptSubmit'), prompt_id: 'p', prompt: 'x' }),
+      verify: context,
+    },
+    {
+      nativeEvent: 'PreToolUse',
+      enforce: true,
+      effect: 'deny',
+      prepare: (box, scope) => box.writeAuthorization(scope, { status: 'revoked' }),
+      payload: (box, attempt) => ({
+        ...base(box, 's', 'PreToolUse'),
+        tool_name: 'Bash',
+        tool_use_id: `pre-${attempt}`,
+        tool_input: { command: 'ls' },
+      }),
+      verify: (stdout) => expect(stdout).toContain('"permissionDecision":"deny"'),
+    },
+    {
+      nativeEvent: 'PostToolUse',
+      effect: 'replace_output',
+      payload: (box, attempt) => {
+        const dir = join(box.home, '.claude', 'projects', 'slug', 'tool-results');
+        mkdirSync(dir, { recursive: true });
+        const full = `attempt ${attempt}\n${'a line of build output with several words in it\n'.repeat(4000)}`;
+        const path = join(dir, `${attempt}.txt`);
+        writeFileSync(path, full);
+        return {
+          ...base(box, 's', 'PostToolUse'),
+          tool_name: 'Bash',
+          tool_use_id: `post-${attempt}`,
+          tool_input: { command: 'make' },
+          tool_response: {
+            stdout: full.slice(0, 30_000),
+            stderr: '',
+            interrupted: false,
+            isImage: false,
+            persistedOutputPath: path,
+            persistedOutputSize: Buffer.byteLength(full),
+          },
+        };
+      },
+      verify: (stdout) => expect(stdout).toContain('original_complete: true'),
+    },
+    {
+      nativeEvent: 'PreCompact',
+      effect: 'checkpoint',
+      prepare: async (box) => {
+        await box.hook({ ...base(box, 'compact', 'SessionStart'), source: 'startup' });
+      },
+      payload: (box, attempt) => ({ ...base(box, 'compact', 'PreCompact'), prompt_id: `c-${attempt}`, trigger: 'manual' }),
+      verify: (stdout) => expect(stdout).toBe(''),
+    },
+  ];
+}
+
 describeHostBattery({
   adapter: hostAdapter,
   existingConfig,
@@ -34,14 +107,7 @@ describeHostBattery({
     (document['hooks'] as Record<string, unknown[]>)['Stop']!.push({ hooks: [{ type: 'command', command: 'mine' }] });
   },
   uncUserEnv: { CLAUDE_CONFIG_DIR: '\\\\server\\share\\claude' },
-  latency: {
-    payload: (root, attempt) => ({
-      hook_event_name: 'SessionStart',
-      session_id: `latency-${attempt}`,
-      source: 'startup',
-      cwd: root,
-    }),
-  },
+  latency: claudeLatencyCases(),
 });
 
 interface Response {
@@ -209,11 +275,64 @@ describe('claude: installed hooks, executed as the host would', () => {
     expect((JSON.parse(restore.stdout) as { content: string }).content).toBe(big);
   });
 
-  it('AT-529: a persisted path outside the Claude projects directory is never read', async () => {
+  it('AT-529/F5: a persisted path outside the Claude projects directory is never read nor hidden', async () => {
     const path = persist(join(box.dir, 'elsewhere'));
     const run = await fire('PostToolUse', persisted('t-out', path), { CLAUDE_CONFIG_DIR: join(box.home, '.claude') });
-    expect(answer(run).updatedToolOutput!.stdout).toContain('original_complete: false');
-    expect(box.telemetry()).toMatchObject([{ original_complete: false }]);
+    expect(answer(run).updatedToolOutput).toBeUndefined();
+    expect(answer(run).additionalContext).toContain('original_complete: false');
+    expect(box.telemetry()).toMatchObject([{ effect: 'pointer', original_complete: false }]);
+  });
+
+  it('F1: following the announced instruction shows the middle of the output', async () => {
+    const env = { CLAUDE_CONFIG_DIR: join(box.home, '.claude') };
+    const replaced = await fire('PostToolUse', persisted('t-f1', persist(join(box.home, '.claude', 'projects', 'p'))), env);
+    const shown = answer(replaced).updatedToolOutput!.stdout!;
+    expect(shown).not.toContain('MIDDLE-nonce');
+    const stored = /text: "([^"]+)"/.exec(shown)![1]!;
+
+    // "Read with offset and limit=100", as the Read tool would answer it.
+    const lines = readFileSync(stored, 'utf8').split('\n');
+    const offset = lines.indexOf('MIDDLE-nonce') - 50;
+    const content = lines.slice(offset, offset + 100).join('\n');
+    const window = await fire('PostToolUse', {
+      tool_name: 'Read',
+      tool_use_id: 't-window',
+      tool_input: { file_path: stored, offset, limit: 100 },
+      tool_response: {
+        type: 'text',
+        file: { filePath: stored, content, numLines: 100, startLine: offset + 1, totalLines: lines.length },
+      },
+    });
+    expect(window.stdout).toBe(''); // nothing rewritten: the model sees the window as read
+    expect(content).toContain('MIDDLE-nonce');
+
+    const restore = /restore: (node .*)/.exec(shown)![1]!;
+    const restored = await fire('PostToolUse', {
+      ...bash('t-restore'),
+      tool_input: { command: restore },
+      tool_response: { stdout: big.slice(0, 30_000), stderr: '', interrupted: false, isImage: false },
+    });
+    expect(restored.stdout).toBe('');
+    expect(box.telemetry().at(-1)).toMatchObject({ reason: 'aether_restore' });
+  });
+
+  it('F2: a newer host in AI_AGENT is not denied and keeps its native output', async () => {
+    await box.install({ enforce: true });
+    box.writeAuthorization(scope, { status: 'revoked' });
+    const env = { AI_AGENT: 'claude-code_2-9-0_agent', CLAUDE_CONFIG_DIR: join(box.home, '.claude') };
+    expect((await fire('PreToolUse', bash('t-1'), env)).stdout).toBe('');
+    const run = await fire('PostToolUse', persisted('t-2', persist(join(box.home, '.claude', 'projects', 'p'))), env);
+    expect(answer(run).updatedToolOutput).toBeUndefined();
+    expect(answer(run).additionalContext).toContain('artifact://sha256/');
+    expect(box.telemetry().map((r) => r['host_version'])).toEqual(['2.9.0', '2.9.0']);
+  });
+
+  it('F2: without AI_AGENT, a changed host binary stops enforcement', async () => {
+    await box.install({ enforce: true });
+    box.writeAuthorization(scope, { status: 'revoked' });
+    writeFileSync(box.hostBinary, 'a newer host binary');
+    expect((await fire('PreToolUse', bash('t-1'))).stdout).toBe('');
+    expect(box.telemetry()).toMatchObject([{ host_version: 'UNKNOWN', effect: 'observe' }]);
   });
 
   it('AT-529: Read is replaced in the shape of its own response', async () => {

@@ -341,6 +341,7 @@ Arquivo `contracts/aether.host-integration-manifest.v1.schema.json`. Instância 
     "root": { "type": ["string", "null"], "minLength": 1 },
     "aether_version": { "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/SemVer" },
     "host_version": { "type": "string", "minLength": 1 },
+    "host_binary": { "anyOf": [ { "type": "null" }, { "type": "object", "required": ["path", "size", "mtime_ms"] } ] },
     "scope": { "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Scope" },
     "enforce": { "type": "boolean" },
     "installed_at": { "type": "string", "format": "date-time" },
@@ -440,6 +441,8 @@ Entradas por host:
 
 ### `plan`
 
+**Revisão do piloto:** mudança só de versão ou de executável do host atualiza o manifesto sem mudar a configuração. Reinstalação registra `superseded_entries` (entradas anteriores ainda no arquivo), que `uninstall` e o próximo `install` também removem. `.aether/.gitignore` é garantido por `install` e por `hook run` (antes de qualquer escrita): cria, ou acrescenta só as linhas que faltam, no EOL existente. `install` e `uninstall` reaplicam o modo do arquivo em POSIX. `status` avisa `host_binary_changed` e zera `enforce_active`.
+
 Guardas → calcula `entries` e o texto resultante em memória → retorna `{action: create|modify|none, target, manifest_path, entries_added, entries_removed, warnings}`. **Nunca** ecoa o conteúdo existente (pode ter segredos). Não cria diretório, lock nem DB.
 
 ### `install`
@@ -527,6 +530,10 @@ CREATE TABLE IF NOT EXISTS hook_injections (session_id TEXT NOT NULL, ref TEXT N
 | `pre.model` | se `reinject_pending`/nota e `canInject` → injeta; senão só telemetria | — |
 | `compaction` | exige sessão admitida e autorização válida → `createCheckpoint(expectedRevision = atual)`; sempre marca `reinject_pending` | `no_session`, `no_authorization`, bloqueio |
 
+**Versão no hook (revisão do piloto):** `translator.runtimeVersion` (Claude: `AI_AGENT=claude-code_X-Y-Z_*`, confirmado em hook real via `--init-only`); senão `host_version` do manifesto, só se o executável do host não mudou (`host_binary`: caminho resolvido no `PATH`, tamanho, mtime; um `stat`); senão `UNKNOWN`. Versão não provada: nunca nega, `replace` vira `inject`, a injeção de contexto continua. Ponteiro que o host não exprime no `post.tool` vira pendência. Limite: um shim que não muda num update (ex.: gerenciadores de versão) não é detectado pelo `stat`.
+
+**Claim e prazo:** ao estourar o prazo, `hook-entry` devolve o claim e o lease, para a reentrega produzir o efeito.
+
 **Sync:** digest = sha256 de (nome, bytes) dos JSON de providers, **exceto** os de autorização. Igual ao salvo → não admite. Diferente → `admitContext` (um retry em conflito CAS) e salva o digest. Sem diretório `providers/` → nada. Diretório inválido, ilegível ou JSON quebrado → neutro (`provider_unavailable`, REQ-521).
 
 **Restore bloqueado** (revogada, expirada, revisão divergente): registra `restore_blocked`, não injeta a linha do checkpoint; a projeção dos providers segue. `side_effects_replayed: 0` sempre.
@@ -557,6 +564,8 @@ removed: ontology:p-2
 Ocorrências de `</aether-context` no conteúdo são escapadas. Só o que coube é marcado como injetado. Limites: claude `maxChars 10000`; copilot `maxBytes 9500`; codex `maxTokens 2300` (folga sob 2500, contado por `CalibratedLexicalTokenCounter`); antigravity `maxChars 10000` (limite do host não documentado).
 
 ### Saída extensa
+
+**Revisão do piloto:** não são reduzidos a saída de `output restore` do próprio Aether (`aether_restore`), uma janela pedida pelo modelo (`delivery: 'observe'`; Claude: `Read` parcial) nem imagem. Arquivo externo declarado e ilegível nunca leva a `replace`: guarda o parcial (`original_complete=false`) e injeta ponteiro, mantendo o caminho nativo. Só o `Bash` do Claude declara arquivo externo. O texto entregue (troca e ponteiro) nomeia o blob bruto, `.aether/blobs/objects/<xx>/<sha>.blob`, para leitura em partes (`Read` com offset/limit ou `grep`), porque `output restore` imprime JSON de uma linha; nenhuma flag nova.
 
 Substituição (TRF): cabeçalho com `artifact_uri`, tamanhos e o comando `node "<bin.js>" output restore <uri> --workspace … --project … --db … --blob-dir …`; resultado do `snip`; primeiras e últimas 20 linhas; teto de 8 000 caracteres. Se não ficar menor que o inline, não troca. Ponteiro: `<= 200` tokens. `original_complete=false` quando só há o inline truncado, dito no texto. A telemetria registra `original_tokens` e `delivered_tokens` (estimativas locais) e **nenhum** campo de economia.
 
@@ -985,6 +994,7 @@ Limites não cobertos: campos `powershell`/`bash` em `.claude` não são documen
 | Version | Date | Author | Changes |
 |---------|------|--------|---------|
 | 1.0 | `2026-12-24` | `design-agent` | Versão inicial, após a captura nativa dos 4 hosts |
+| 1.1 | `2026-12-24` | `build-agent` | Revisão independente do piloto (F1–F14): leitura do original pelo blob bruto, versão do host no hook (`runtimeVersion`, `host_binary`), ponteiro em vez de troca sem original ou sem versão provada, claim devolvido no prazo, `.gitignore`, `superseded_entries`, latência por evento. O schema do manifesto 15 ganhou `host_binary` (obrigatório) e `superseded_entries`; o texto em §Contrato é o resumo, o arquivo em `contracts/` é a fonte |
 
 ## Next Step
 

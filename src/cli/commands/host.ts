@@ -1,4 +1,5 @@
 /** `aether host …`: wires the install use case to the real process, filesystem and adapters. */
+import { chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { HOST_BINARY_NAMES, loadHostAdapter } from '../../adapters/hosts/registry.js';
@@ -59,6 +60,9 @@ export function createHostInstallDeps(packageRoot: string): HostInstallDeps {
     run: createProcessRunner(process.env),
     resolveBinary: (names) => resolveBinary(names, process.env),
     writeFile: (path, content) => writeFileAtomicSync(path, content, { label: 'host file' }),
+    preserveMode: (path, mode) => {
+      if (process.platform !== 'win32') chmodSync(path, mode);
+    },
     validateManifest: (document) => {
       validator ??= new ContractValidator(loadSchemaRegistry(packageRoot, manifest), {
         eagerCompile: false,

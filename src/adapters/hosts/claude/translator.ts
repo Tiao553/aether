@@ -53,6 +53,12 @@ function persisted(response: Readonly<Record<string, unknown>>, io: HookIo): Ext
   };
 }
 
+/** Claude Code exports `AI_AGENT=claude-code_<major>-<minor>-<patch>_<mode>` to its hooks. */
+function runtimeVersion(io: HookIo): string | null {
+  const match = /^claude-code_(\d+)-(\d+)-(\d+)(?:_|$)/.exec(io.env['AI_AGENT'] ?? '');
+  return match ? `${match[1]}.${match[2]}.${match[3]}` : null;
+}
+
 function toolOutput(payload: Readonly<Record<string, unknown>>, name: string, io: HookIo): ToolOutput | null {
   const raw = payload['tool_response'];
   const command = readString(payload['tool_input'], 'command');
@@ -68,18 +74,22 @@ function toolOutput(payload: Readonly<Record<string, unknown>>, name: string, io
     const start = readNumber(file, 'startLine') ?? 1;
     const lines = readNumber(file, 'numLines');
     const total = readNumber(file, 'totalLines');
+    const whole = start <= 1 && lines !== null && total !== null && lines >= total;
     return {
       ...base,
       inlineText: content,
-      inlineComplete: start <= 1 && lines !== null && total !== null && lines >= total,
-      delivery: 'replace',
+      inlineComplete: whole,
+      // offset/limit is how the model pages through a stored original: never rewrite it.
+      delivery: whole ? 'replace' : 'observe',
       command: readString(payload['tool_input'], 'file_path'),
     };
   }
 
-  if (readText(response, 'stdout') === null) return null;
+  // An image answer is base64 in stdout: there is no text to shorten.
+  if (readText(response, 'stdout') === null || response['isImage'] === true) return null;
   const inlineText = readText(response, outputField(response)) ?? '';
-  const external = persisted(response, io);
+  // Only Bash persists long output; elsewhere the field would be whatever the tool chose to say.
+  const external = name === 'Bash' ? persisted(response, io) : null;
   return {
     inlineText,
     external,
@@ -165,6 +175,7 @@ const output = (hookSpecificOutput: Record<string, unknown>): string => JSON.str
 
 export const translator: HostTranslator = {
   injectionLimit: { maxChars: 10_000 },
+  runtimeVersion,
   normalize: (input, io) => normalize(input.payload, io),
   render(response, input, event) {
     const hookEventName = event.nativeEvent;

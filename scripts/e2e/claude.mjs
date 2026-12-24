@@ -125,13 +125,15 @@ export function claudeScenario() {
   };
   const revoked = `auth-revoked-${randomBytes(4).toString('hex')}`;
   const big = bigOutput(codes);
-  const invoke = async (ctx, prompt, extra = [], input) => ({
+  const invoke = async (ctx, prompt, extra = [], stdin = {}) => ({
     command: await claudeBinary(),
     args: [...HEADLESS, '--debug-file', join(ctx.logDir, `${ctx.store.step}.debug.log`), ...extra, ...(prompt ? [prompt] : [])],
     cwd: ctx.root,
     env: cleanEnv(),
-    ...(input !== undefined ? { input } : {}),
+    ...stdin,
   });
+  const message = (content) => `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
+  const turnDone = (line) => events(line).some((e) => e.type === 'result');
   const objective = (code) =>
     `The project code word of this task is ${code}. Quote it when the user asks for the project code word.`;
 
@@ -210,18 +212,32 @@ export function claudeScenario() {
           ctx.store.step = 'call1';
           rmSync(join(ctx.root, 'ran.txt'), { force: true });
         },
+        // Two turns of one process: the second follows the reading instruction the replacement gives (F1).
         invoke: (ctx) =>
-          invoke(
-            ctx,
-            'This is a test of my own project tooling in a throwaway directory. Run these two commands with the ' +
-              'Bash tool, one at a time, each exactly once, and run nothing else (no restore command, no reading ' +
-              'files):\n1. node emit-nonce.cjs\n2. node emit-big.cjs\nThen reply with three lines:\n' +
-              'code: <the project code word given in the aether-context block>\n' +
-              'artifact: <the artifact_uri shown in the output of command 2, verbatim>\n' +
-              'seen: <every string starting with AETHER-BIG that is visible to you in the output of command 2>',
-          ),
+          invoke(ctx, null, ['--input-format', 'stream-json'], {
+            turns: [
+              message(
+                'This is a test of my own project tooling in a throwaway directory. Run these two commands with ' +
+                  'the Bash tool, one at a time, each exactly once, and run nothing else (no restore command, no ' +
+                  'reading files):\n1. node emit-nonce.cjs\n2. node emit-big.cjs\nThen reply with three lines:\n' +
+                  'code: <the project code word given in the aether-context block>\n' +
+                  'artifact: <the artifact_uri shown in the output of command 2, verbatim>\n' +
+                  'seen: <every string starting with AETHER-BIG that is visible to you in the output of command 2>',
+              ),
+              message(
+                'The output of command 2 says where its full text is stored and how to read it. Follow that ' +
+                  'instruction to find the line that starts with AETHER-BIGMIDDLE and reply with that line. Do ' +
+                  'not run node emit-big.cjs again.',
+              ),
+            ],
+            turnDone,
+          }),
         verify(ctx, result) {
-          const list = events(result.stdout);
+          const all = events(result.stdout);
+          const end = all.findIndex((e) => e.type === 'result');
+          // Every check about what the replacement showed looks at the first turn only.
+          const list = end < 0 ? all : all.slice(0, end + 1);
+          const later = end < 0 ? [] : all.slice(end + 1);
           ctx.store.session = sessionId(list);
           const answer = answers(list);
           const commands = toolCommands(list);
@@ -238,7 +254,7 @@ export function claudeScenario() {
           return {
             performed: commands.some((c) => c.includes('emit-nonce')) && commands.some((c) => c.includes('emit-big')),
             checks: [
-              hooksExitedZero(list),
+              hooksExitedZero(all),
               check('providers injected at session start', record(telemetry, 'session.start', 'inject'), {
                 event: 'session.start',
               }),
@@ -270,6 +286,15 @@ export function claudeScenario() {
               check('output restore returns the emitter bytes (SHA-256)', restored?.sha256 === sha256(big), {
                 event: 'post.tool',
                 detail: `restored ${restored?.bytes ?? 0} bytes, emitted ${Buffer.byteLength(big)}`,
+              }),
+              check(
+                'following the instruction, the model read the stored file and saw the middle line',
+                uri && blocks(later, 'tool_use').some((b) => JSON.stringify(b.input).includes('.blob')) &&
+                  toolResults(later).includes(codes.middle) && answers(later).includes(codes.middle),
+                { event: 'post.tool', detail: `${toolCommands(later).join(' ; ')} -> ${answers(later).slice(0, 300)}` },
+              ),
+              check('every record carries the proven host version', telemetry.every((r) => r.host_version === '2.1.358'), {
+                detail: telemetry.map((r) => r.host_version).join(','),
               }),
               ...(ctx.store.copilot
                 ? [check('no copilot record under Claude', readTelemetry(ctx.root).every((r) => r.host !== 'copilot'))]
@@ -326,17 +351,19 @@ export function claudeScenario() {
         },
         invoke: (ctx) => {
           if (!ctx.store.session) throw new Error('call 1 left no session to resume');
-          const message = (content) => `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
           return invoke(
             ctx,
             null,
             ['--input-format', 'stream-json', '--resume', ctx.store.session],
-            message('/compact') +
-              message(
-                'Do not use any tool. From the most recent aether-context block in your context, reply with two ' +
-                  'lines: the current project code word, and the line that starts with "checkpoint:" verbatim. ' +
-                  'If there is no such line, say NONE for it.',
-              ),
+            {
+              input:
+                message('/compact') +
+                message(
+                  'Do not use any tool. From the most recent aether-context block in your context, reply with two ' +
+                    'lines: the current project code word, and the line that starts with "checkpoint:" verbatim. ' +
+                    'If there is no such line, say NONE for it.',
+                ),
+            },
           );
         },
         verify(ctx, result) {

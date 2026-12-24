@@ -20,7 +20,7 @@
 | Fase 2 Design | PASS | Checagem de cobertura e de donos sem falha | ver `git log` |
 | Chunk 0 Higiene | PASS | `npm run verify` exit 0, 37 arquivos, 168 testes; AT-548..555. Limite: com `--comparative` os avisos de seed não aparecem (contrato congelado) | ver `git log` |
 | Chunk 1 Núcleo | PASS | `npm run verify` exit 0, 43 arquivos, 280 testes, 15 contratos; `git diff 7a4036a -- contracts/` vazio nos 14 antigos; código revisado pelo orquestrador. Provas parciais a completar: AT-519 (lock de outro processo), AT-540 (não lista processos), AT-523 (depende dos adapters) | ver `git log` |
-| Chunk 2 Piloto Claude Code | E2E PASS; revisão independente em curso | `npm run verify` exit 0, 46 arquivos, 341 testes. E2E nativo no Claude Code 2.1.358: execução 1 `FAIL` (1 de 29 verificações), execução 2 `PASS` (29 de 29), 3 chamadas cada | ver `git log` |
+| Chunk 2 Piloto Claude Code | PASS | E2E nativo no Claude Code 2.1.358: execução 1 `FAIL`, 2 `PASS`, 3 `PASS` já com as correções da revisão (3 chamadas cada). `npm run verify` exit 0, 46 arquivos, 383 testes | ver `git log` |
 | Chunk 3 Codex, Copilot, Antigravity | PENDING | | |
 | Chunk 4 Convivência | PENDING | | |
 | Chunk 5 Entrega | PENDING | | |
@@ -51,7 +51,23 @@
 - No E2E, `UserPromptSubmit` rodou sem delta a injetar; a injeção nele vem da captura nativa do design. `Read` com troca de saída vem da captura e de teste.
 - Não provado: `clear`, `fork`, compactação automática, sessão interativa, `deny` sob `bypassPermissions`, escopo `user` no host real, Linux.
 
+## Revisão independente do núcleo e do piloto
+
+Revisor Sonnet que não escreveu o código: 1 HIGH, 6 MEDIUM, 7 LOW. Os 14 foram corrigidos; os testes novos, rodados sobre o commit anterior, dão 32 falhas.
+
+| Achado | Correção |
+| :--- | :--- |
+| F1 HIGH: a saída do comando de restore era reduzida de novo | `output restore` só é observado; o texto entregue aponta o blob original para leitura em partes. Provado no host real |
+| F2 MEDIUM: host atualizado depois do install continuava negando e trocando | Versão lida no hook (`AI_AGENT` no Claude; identidade do binário no manifesto para os demais). Versão não provada nunca nega e recebe ponteiro |
+| F3, F4 MEDIUM: estado e manifesto podiam ir para o Git | `.aether/.gitignore` garantido por `hook run` e `install`, só acrescentando linhas |
+| F5 MEDIUM: leitura externa falha apagava o caminho nativo | Vira ponteiro, sem substituir |
+| F6 MEDIUM: latência só em `session.start` | Todos os eventos instalados |
+| F7 MEDIUM: claim preso após o prazo descartava a reentrega | Claim devolvido |
+| F8 a F14 LOW | Corrigidos |
+
 ## Observações de ambiente
+
+- `AT-309` (`tests/negative/ctx-security-and-freshness.test.ts`) estoura 5 s de forma intermitente quando a suíte roda com paralelismo máximo. Já ocorria antes do R5. Tratar no chunk 5 sem subir o limite.
 
 - `~/.codex/config.toml` mudou às 14:41:00 de 2026-12-24, antes de qualquer execução de host deste round (app do Codex aberto na máquina). Os arquivos de hooks não mudaram.
 - `git status` interrompido por timeout podia deixar `.git/index.lock`: corrigido no chunk 0 (`REQ-555`).

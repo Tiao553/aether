@@ -117,6 +117,8 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
   let neutral = '';
   let finished = false;
   let report: (reason: string) => void = () => {};
+  /** Gives a claimed delivery back, so that a redelivery can do the work. */
+  let abandon: () => void = () => {};
 
   const finish = (output: string): void => {
     if (finished) return;
@@ -128,6 +130,11 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
   };
   const fail = (reason: string): void => {
     if (finished) return;
+    try {
+      abandon();
+    } catch {
+      // The claim then expires on its own.
+    }
     try {
       report(reason);
     } catch {
@@ -176,11 +183,12 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
     // Failures from here on are also logged in the project named by --root.
     const toStderr = report;
     const { appendHookLog } = await import('../adapters/telemetry/hook-log.js');
-    const { resolveHookRoot, runHook } = await import('../application/hook-run.js');
+    const { ensureAetherGitignore, resolveHookRoot, runHook } = await import('../application/hook-run.js');
     report = (reason) => {
       toStderr(reason);
       const root = resolveHookRoot(rootFlag, null);
       if (root === null) return;
+      ensureAetherGitignore(root);
       appendHookLog(root, {
         ts: new Date().toISOString(),
         host,
@@ -220,16 +228,25 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
       nodePath: process.execPath,
       binPath,
       deps: createHookDeps(),
+      onClaimed: (release) => {
+        abandon = release;
+      },
     });
     // The deadline already answered: leave the delivery unclaimed so it can be retaken.
     if (finished) return;
+    const records = [...result.records];
     try {
       result.commit();
     } catch (err: unknown) {
-      toStderr(`commit_failed: ${err instanceof Error ? err.message : String(err)}`);
+      const reason = `commit_failed: ${err instanceof Error ? err.message : String(err)}`;
+      toStderr(reason);
+      const last = records.at(-1);
+      if (last) records.push({ ...last, effect: 'neutral', reason: redaction.redactMessage(reason) });
     }
-    for (const record of result.records) {
-      if (record.effect === 'error' || record.effect === 'neutral') toStderr(record.reason);
+    for (const record of records) {
+      if (record.effect === 'error' || (record.effect === 'neutral' && !record.reason.startsWith('commit_failed'))) {
+        toStderr(record.reason);
+      }
       if (result.root !== null) {
         try {
           appendHookLog(result.root, { ...record, latency_ms: Date.now() - startMs });

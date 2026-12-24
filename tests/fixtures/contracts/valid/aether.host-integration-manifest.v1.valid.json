@@ -5,6 +5,7 @@
   "root": "C:\\work\\project",
   "aether_version": "0.5.0",
   "host_version": "2.1.358",
+  "host_binary": { "path": "C:\\bin\\claude.exe", "size": 1024, "mtime_ms": 1798070400000 },
   "scope": { "workspace_id": "local", "project_id": "project-0a1b2c3d", "role": "builder" },
   "enforce": false,
   "installed_at": "2026-12-24T12:00:00.000Z",

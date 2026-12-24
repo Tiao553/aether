@@ -4,8 +4,19 @@
   "title": "aether.HostIntegrationManifest/v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "host", "install_scope", "root", "aether_version", "host_version", "scope",
-               "enforce", "installed_at", "updated_at", "command", "config"],
+  "required": ["schema", "host", "install_scope", "root", "aether_version", "host_version", "host_binary",
+               "scope", "enforce", "installed_at", "updated_at", "command", "config"],
+  "$defs": {
+    "Entry": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "path", "value"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["array_item", "object_member"] },
+        "path": { "type": "array", "items": { "type": "string" } },
+        "key": { "type": "string", "minLength": 1 },
+        "value": { "type": "object" }
+      }
+    }
+  },
   "properties": {
     "schema": { "const": "aether.HostIntegrationManifest/v1" },
     "host": { "type": "string", "enum": ["claude", "codex", "copilot", "antigravity"] },
@@ -13,6 +24,19 @@
     "root": { "type": ["string", "null"], "minLength": 1 },
     "aether_version": { "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/SemVer" },
     "host_version": { "type": "string", "minLength": 1 },
+    "host_binary": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["path", "size", "mtime_ms"],
+          "properties": {
+            "path": { "type": "string", "minLength": 1 },
+            "size": { "type": "integer", "minimum": 0 },
+            "mtime_ms": { "type": "integer" }
+          }
+        }
+      ]
+    },
     "scope": { "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Scope" },
     "enforce": { "type": "boolean" },
     "installed_at": { "type": "string", "format": "date-time" },
@@ -34,18 +58,8 @@
         "exact_restore": { "type": "boolean" },
         "created_dirs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "created_containers": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } },
-        "entries": {
-          "type": "array", "minItems": 1,
-          "items": {
-            "type": "object", "additionalProperties": false, "required": ["kind", "path", "value"],
-            "properties": {
-              "kind": { "type": "string", "enum": ["array_item", "object_member"] },
-              "path": { "type": "array", "items": { "type": "string" } },
-              "key": { "type": "string", "minLength": 1 },
-              "value": { "type": "object" }
-            }
-          }
-        }
+        "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Entry" } },
+        "superseded_entries": { "type": "array", "items": { "$ref": "#/$defs/Entry" } }
       }
     }
   }

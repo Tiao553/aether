@@ -2,12 +2,13 @@
  * `aether hook run` as a process. Runs the built CLI from a throwaway copy of the package, with the
  * fake adapter transpiled where the real adapters live. Needs `npm run build` first.
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -20,6 +21,8 @@ import { performance } from 'node:perf_hooks';
 import { DatabaseSync } from 'node:sqlite';
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { HOOK_DEADLINE_MS } from '../../src/cli/hook-entry.js';
+import { binaryIdentity } from '../../src/application/hook-run.js';
 import { resolvePackageRoot } from '../../src/contracts/registry.js';
 import { FAKE_VERSION } from '../helpers/fake-host-adapter.js';
 
@@ -59,7 +62,7 @@ function project(options: { handoff?: string } = {}): string {
   for (const host of HOSTS) {
     writeFileSync(
       join(root, '.aether', 'hosts', `${host}.json`),
-      JSON.stringify({ schema: 'aether.HostIntegrationManifest/v1', host, host_version: FAKE_VERSION, scope }),
+      JSON.stringify({ schema: 'aether.HostIntegrationManifest/v1', host, host_version: FAKE_VERSION, host_binary: binaryIdentity(process.execPath), scope }),
     );
   }
   if (options.handoff !== undefined) {
@@ -154,7 +157,7 @@ beforeAll(() => {
 
 afterAll(() => {
   // Drop the junction first so the removal never walks into the real node_modules.
-  for (const name of ['pkg', 'broken']) rmSync(join(base, name, 'node_modules'), { force: true, recursive: false });
+  for (const name of ['pkg', 'broken', 'slow']) rmSync(join(base, name, 'node_modules'), { force: true, recursive: false });
   rmSync(base, { recursive: true, force: true });
 });
 
@@ -252,6 +255,130 @@ describe('hook run never blocks the host', () => {
     expect(closedOut.code).toBe(0);
     const closedErr = await hook('claude', project(), '', { closeStderr: true });
     expectNeutral(closedErr);
+  });
+});
+
+/** Holds an exclusive lock on the database from another process until killed. */
+async function lockDatabase(db: string): Promise<() => Promise<void>> {
+  const script =
+    "const { DatabaseSync } = require('node:sqlite');" +
+    "const db = new DatabaseSync(process.argv[1]); db.exec('BEGIN EXCLUSIVE');" +
+    "process.stdout.write('locked'); setTimeout(() => {}, 60000);";
+  const child = spawn(process.execPath, ['-e', script, db], { stdio: ['ignore', 'pipe', 'ignore'] });
+  await new Promise<void>((done, reject) => {
+    child.stdout.once('data', () => done());
+    child.once('exit', () => reject(new Error('lock holder exited')));
+  });
+  return () =>
+    new Promise((done) => {
+      child.once('close', () => done());
+      child.kill();
+    });
+}
+
+/** Processes still alive that were started by `parent` (Windows keeps the id of a dead parent). */
+function childProcesses(parent: number): string[] {
+  if (process.platform === 'win32') {
+    const found = spawnSync(
+      'powershell.exe',
+      ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "ParentProcessId=${parent}" | ForEach-Object Name`],
+      { encoding: 'utf8' },
+    );
+    expect(found.status).toBe(0);
+    return found.stdout.split(/\r?\n/).filter((name) => name !== '' && name !== 'conhost.exe');
+  }
+  return readdirSync('/proc')
+    .filter((pid) => /^\d+$/.test(pid))
+    .filter((pid) => {
+      try {
+        const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+        return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]) === parent;
+      } catch {
+        return false;
+      }
+    });
+}
+
+describe('claimed deliveries, locks and leftovers', () => {
+  const big = (id: string): object => ({
+    event: 'post.tool',
+    id,
+    tool: {
+      name: 'Bash',
+      callId: id,
+      output: {
+        inlineText: 'line of output\n'.repeat(3000),
+        external: null,
+        inlineComplete: true,
+        delivery: 'replace',
+        command: 'make',
+        exitCode: 0,
+      },
+    },
+  });
+
+  it('F7: a use case cut by the deadline gives the claim back, and the redelivery acts once', async () => {
+    const slow = copyPackage('slow');
+    const dir = join(slow, 'dist', 'application');
+    cpSync(join(dir, 'hook-post-tool.js'), join(dir, 'hook-post-tool.real.js'));
+    writeFileSync(
+      join(dir, 'hook-post-tool.js'),
+      "import { runPostTool as real } from './hook-post-tool.real.js';\n" +
+        'export const runPostTool = (input) =>\n' +
+        "  process.env.AETHER_TEST_SLOW === '1' ? new Promise(() => {}) : real(input);\n",
+    );
+    const root = project();
+    const cut = await hook('claude', root, big('slow-1'), { packageDir: slow, env: { AETHER_TEST_SLOW: '1' } });
+    expectNeutral(cut);
+    expect(cut.stderr).toContain('deadline');
+    expect(cut.elapsedMs).toBeLessThan(5000);
+    const again = await hook('claude', root, big('slow-1'), { packageDir: slow });
+    expect(again.stdout).toContain('replace_output');
+    expect((await hook('claude', root, big('slow-1'), { packageDir: slow })).stdout).toBe('');
+    expect(logRecords(root).map((r) => r['effect'])).toEqual(['neutral', 'replace_output', 'duplicate']);
+  }, 30_000);
+
+  it('AT-519: another process holding the database lock never blocks the host', async () => {
+    const root = project({ handoff: 'NONCE-lock' });
+    await hook('claude', root, { event: 'session.start', source: 'startup' });
+    const release = await lockDatabase(join(root, '.aether', 'aether.db'));
+    try {
+      for (const payload of [
+        { event: 'session.start', source: 'resume', id: 'r' },
+        big('locked'),
+        { event: 'compaction', id: 'c' },
+      ]) {
+        const result = await hook('claude', root, payload);
+        expectNeutral(result);
+        expect(result.stderr).toMatch(/locked|busy/i);
+        expect(result.elapsedMs).toBeLessThan(HOOK_DEADLINE_MS + 1000);
+      }
+    } finally {
+      await release();
+    }
+  }, 30_000);
+
+  it('AT-540: nothing the hook started outlives it', async () => {
+    const root = project({ handoff: 'ship it' });
+    const child = spawn(process.execPath, [join(pkg, 'dist', 'cli', 'bin.js'), 'hook', 'run', '--host', 'claude', '--root', root]);
+    child.stdout.resume();
+    child.stderr.resume();
+    child.stdin.end(JSON.stringify(big('leftover')));
+    await new Promise((done) => child.on('close', done));
+    expect(childProcesses(child.pid!)).toEqual([]);
+  }, 30_000);
+
+  it('AT-540: adapters import only Node built-ins and their own package', () => {
+    const base = join(ROOT, 'src', 'adapters', 'hosts');
+    const files = readdirSync(base, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'));
+    expect(files.length).toBeGreaterThan(3);
+    for (const file of files) {
+      const imports = [...readFileSync(join(base, file), 'utf8').matchAll(/(?:from|import\()\s*'([^']+)'/g)];
+      expect(imports.map((m) => m[1]!).filter((m) => !/^(node:|\.)/.test(m)), file).toEqual([]);
+      if (!file.endsWith('host-process.ts')) {
+        expect(readFileSync(join(base, file), 'utf8'), file).not.toMatch(/child_process|detached|setInterval|\bfetch\(/);
+      }
+    }
   });
 });
 

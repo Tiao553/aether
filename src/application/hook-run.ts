@@ -3,7 +3,7 @@
  * Nothing about a particular host lives here; adapters supply the data.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { DomainDecisionError, ProcessError, redactMessage } from '../contracts/exit-codes.js';
 import { assertNoSymlinkAncestors, isUncPath } from '../contracts/path-safety.js';
@@ -30,6 +30,8 @@ import {
   NEUTRAL_OUTPUT,
   type HookIo,
   type HookResponse,
+  type HostBinaryIdentity,
+  type HostInstallFacts,
   type HostAdapter,
   type HostId,
   type NativeInvocation,
@@ -79,6 +81,8 @@ export interface HookRunInput {
   readonly nodePath: string;
   readonly binPath: string;
   readonly deps: HookRunDeps;
+  /** Receives, once a delivery is claimed, how to give it back if the process must answer early. */
+  readonly onClaimed?: (abandon: () => void) => void;
 }
 
 export interface HookLogRecord {
@@ -110,11 +114,6 @@ export interface HookRunResult {
   readonly records: readonly HookLogRecord[];
 }
 
-interface Facts {
-  readonly scope: ScopeRef;
-  readonly hostVersion: string;
-}
-
 interface Outcome {
   readonly response: HookResponse;
   readonly effect: string;
@@ -126,6 +125,8 @@ interface Outcome {
   readonly authorizationId?: string | null | undefined;
   /** State that only becomes true once the response is actually sent. */
   readonly onSent?: (() => void) | undefined;
+  /** Used instead of `onSent` when the host cannot express the response. */
+  readonly onUnsupported?: (() => void) | undefined;
 }
 
 const NONE: HookResponse = { kind: 'none' };
@@ -153,8 +154,52 @@ export function resolveHookRoot(rootFlag: string | null, payloadRoot: string | n
   return root;
 }
 
+export const AETHER_GITIGNORE_LINES = ['/.gitignore', '/hosts/', '/aether.db*', '/blobs/', '/telemetry/'] as const;
+
+/**
+ * Keeps local Aether state out of Git. Creates `<base>/.aether/.gitignore`, or appends only the
+ * missing lines, leaving the user's bytes and line endings as they are.
+ */
+export function ensureAetherGitignore(base: string): void {
+  const dir = join(base, '.aether');
+  const path = join(dir, '.gitignore');
+  assertNoSymlinkAncestors(path, '.aether/.gitignore');
+  mkdirSync(dir, { recursive: true });
+  const current = existsSync(path) ? readFileSync(path, 'utf8') : null;
+  const present = new Set((current ?? '').split('\n').map((line) => line.replace(/^\uFEFF/, '').trimEnd()));
+  const missing = AETHER_GITIGNORE_LINES.filter((line) => !present.has(line));
+  if (missing.length === 0) return;
+  const eol = current?.includes('\r\n') ? '\r\n' : '\n';
+  const block = missing.map((line) => `${line}${eol}`).join('');
+  if (current === null) writeFileSync(path, block);
+  else appendFileSync(path, current === '' || current.endsWith('\n') ? block : `${eol}${block}`);
+}
+
+/** One stat of the executable; null when it cannot be read. */
+export function binaryIdentity(path: string): HostBinaryIdentity | null {
+  try {
+    const stat = statSync(path);
+    return stat.isFile() ? { path, size: stat.size, mtime_ms: Math.trunc(stat.mtimeMs) } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isSameBinary(recorded: HostBinaryIdentity | null): boolean {
+  if (recorded === null || isUncPath(recorded.path)) return false;
+  const now = binaryIdentity(recorded.path);
+  return now !== null && now.size === recorded.size && now.mtime_ms === recorded.mtime_ms;
+}
+
+function readBinary(value: unknown): HostBinaryIdentity | null {
+  const { path, size, mtime_ms } = (value ?? {}) as Record<string, unknown>;
+  return typeof path === 'string' && typeof size === 'number' && typeof mtime_ms === 'number'
+    ? { path, size, mtime_ms }
+    : null;
+}
+
 /** Light read (no Ajv) of the facts the install wrote down. */
-export function readInstallFacts(base: string, host: HostId): Facts | null {
+export function readInstallFacts(base: string, host: HostId): HostInstallFacts | null {
   const path = join(base, '.aether', 'hosts', `${host}.json`);
   if (!existsSync(path)) return null;
   assertNoSymlinkAncestors(path, 'host manifest');
@@ -172,15 +217,20 @@ export function readInstallFacts(base: string, host: HostId): Facts | null {
   ) {
     return null;
   }
-  return { scope: { workspace_id, project_id, role }, hostVersion: doc['host_version'] };
+  return {
+    scope: { workspace_id, project_id, role },
+    hostVersion: doc['host_version'],
+    hostBinary: readBinary(doc['host_binary']),
+  };
 }
 
 interface Context {
   readonly input: HookRunInput;
   readonly event: NormalizedHookEvent;
   readonly root: string;
-  readonly facts: Facts;
+  readonly facts: HostInstallFacts;
   readonly hostVersion: string;
+  readonly versionProven: boolean;
   readonly sessionId: string;
   readonly key: string;
   readonly nowIso: string;
@@ -214,7 +264,7 @@ async function onPreTool(ctx: Context): Promise<Outcome> {
     scope: ctx.facts.scope,
     nowIso: ctx.nowIso,
     enforce: ctx.input.enforce,
-    versionProven: ctx.input.adapter.installer.provenVersions.includes(ctx.hostVersion),
+    versionProven: ctx.versionProven,
   });
   if (!decision.deny) {
     return { ...nothing(decision.reason), authorizationId: decision.authorizationId };
@@ -447,12 +497,16 @@ async function onPostTool(ctx: Context, runtime: HookRuntime, dbPath: string, bl
     blobDir,
     modelProfile: HOOK_MODEL_PROFILE,
     nowMs: ctx.input.deps.now(),
+    versionProven: ctx.versionProven,
     runtime: () => Promise.resolve(runtime),
   });
   const note = outcome.note;
+  const keep = (text: string) => (): void => runtime.state.appendNote(ctx.sessionId, text);
   return {
     ...outcome,
-    ...(note !== undefined ? { onSent: () => runtime.state.appendNote(ctx.sessionId, note) } : {}),
+    ...(note !== undefined ? { onSent: keep(note) } : {}),
+    // A pointer the host cannot show now waits for the next injectable event.
+    ...(outcome.response.kind === 'inject' ? { onUnsupported: keep(outcome.response.text) } : {}),
   };
 }
 
@@ -506,6 +560,12 @@ export async function runHook(input: HookRunInput): Promise<HookRunResult> {
   const owner = randomUUID();
   let leased = false;
   let claimed = false;
+  const resolveRoot = (payloadRoot: string | null): string | null => {
+    const found = resolveHookRoot(input.rootFlag, payloadRoot);
+    // Before any database, blob or telemetry write: a user-scope install never ran in this project.
+    if (found !== null) ensureAetherGitignore(found);
+    return found;
+  };
   const abandon = (): void => {
     if (!runtime) return;
     try {
@@ -519,15 +579,17 @@ export async function runHook(input: HookRunInput): Promise<HookRunResult> {
 
   try {
     // Logging needs a root even for events the adapter rejects.
-    root = resolveHookRoot(input.rootFlag, null);
+    root = resolveRoot(null);
     const normalized = adapter.translator.normalize(invocation, io);
     if (!normalized.ok) return silent('neutral', normalized.reason);
     event = normalized.event;
-    root = resolveHookRoot(input.rootFlag, event.payloadRoot);
+    root = resolveRoot(event.payloadRoot);
     if (root === null) return silent('neutral', 'no_root');
     const facts = readInstallFacts(input.rootFlag !== null ? root : io.homeDir, host);
     if (!facts) return silent('neutral', 'not_installed');
-    hostVersion = adapter.translator.runtimeVersion?.(io) ?? facts.hostVersion;
+    hostVersion =
+      adapter.translator.runtimeVersion?.(io) ??
+      (isSameBinary(facts.hostBinary) ? facts.hostVersion : 'UNKNOWN');
     if (!NATIVE_SESSION_ID_RE.test(event.nativeSessionId)) return silent('neutral', 'invalid_session_id');
 
     const sessionId = `${host}:${event.nativeSessionId}`;
@@ -560,6 +622,7 @@ export async function runHook(input: HookRunInput): Promise<HookRunResult> {
       root,
       facts,
       hostVersion,
+      versionProven: adapter.installer.provenVersions.includes(hostVersion),
       sessionId,
       key,
       nowIso,
@@ -582,6 +645,9 @@ export async function runHook(input: HookRunInput): Promise<HookRunResult> {
         return silent('duplicate', 'already_handled');
       }
       claimed = true;
+      input.onClaimed?.(() => {
+        abandon();
+      });
       if (event.event === 'session.start') runtime.state.prune(deps.now() - DEDUP_RETENTION_MS);
       if (event.event !== 'post.tool') {
         leased = await acquireLease(ctx, runtime, owner);
@@ -598,12 +664,17 @@ export async function runHook(input: HookRunInput): Promise<HookRunResult> {
     const rendered =
       outcome.response.kind === 'none' ? neutral : adapter.translator.render(outcome.response, invocation, event);
     const unsupported = outcome.response.kind !== 'none' && rendered === neutral;
-    const final = unsupported ? { ...outcome, effect: 'observe', reason: 'render_unsupported' } : outcome;
+    const deferred = unsupported && outcome.onUnsupported !== undefined;
+    const final = unsupported
+      ? { ...outcome, effect: deferred ? 'deferred' : 'observe', reason: 'render_unsupported' }
+      : outcome;
     const open = runtime;
     const commit = (): void => {
       if (!open) return;
+      runtime = null; // past this point the delivery can no longer be given back
       try {
         if (!unsupported) final.onSent?.();
+        else final.onUnsupported?.();
         open.state.complete(key!);
         if (leased) open.state.releaseLease(sessionId, owner);
       } finally {

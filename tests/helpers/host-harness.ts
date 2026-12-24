@@ -1,10 +1,11 @@
 /**
  * Host-neutral harness for the adapter integration tests. Needs `npm run build` (hooks run `dist/`).
  *
- * - `createHostSandbox(adapter)`: throwaway project + fake home, the `host` commands wired to them,
- *   provider writers, telemetry, and `run()` to spawn a command with a payload on stdin.
+ * - `createHostSandbox(adapter)`: throwaway project + fake home and fake host binary, the `host`
+ *   commands wired to them, provider writers, telemetry, `hook()` (`dist` hook run) and `run()`.
  * - `describeHostBattery(options)`: the install battery every adapter must pass (idempotency, exact
- *   restore, third-party content, user edits, invalid JSON, symlink, UNC, user scope, cold latency).
+ *   restore, third-party content, user edits, invalid JSON, symlink, UNC, user scope) plus one cold
+ *   latency case per installed event (`options.latency`), each with its effect verified.
  */
 import { spawn } from 'node:child_process';
 import {
@@ -36,6 +37,26 @@ export const DIST_BIN = join(PACKAGE_ROOT, 'dist', 'cli', 'bin.js');
 export const LATENCY_LIMIT_MS = 500;
 const LATENCY_ATTEMPTS = 3;
 
+/** A bare `node -e 0` this fast means the machine is not busy with the rest of the suite. */
+const IDLE_SPAWN_MS = 100;
+const IDLE_WAIT_MS = 20_000;
+
+/**
+ * AT-539 is stated for a free machine and the suite runs files in parallel. Waits for that
+ * condition (never skips, never changes the limit): after the wait the measurement runs anyway.
+ */
+async function waitForIdleMachine(): Promise<void> {
+  const giveUp = performance.now() + IDLE_WAIT_MS;
+  let quiet = 0;
+  while (performance.now() < giveUp) {
+    const start = performance.now();
+    await new Promise((done) => spawn(process.execPath, ['-e', '0']).on('close', done));
+    quiet = performance.now() - start < IDLE_SPAWN_MS ? quiet + 1 : 0;
+    if (quiet >= 3) return;
+    if (quiet === 0) await new Promise((done) => setTimeout(done, 500));
+  }
+}
+
 export interface ProcessRun {
   readonly code: number | null;
   readonly stdout: string;
@@ -50,7 +71,18 @@ export interface SandboxOptions {
   readonly version?: string;
 }
 
+export interface HookCall {
+  /** `--event`, for hosts whose payload has no event name. */
+  readonly eventArg?: string;
+  readonly enforce?: boolean;
+  readonly env?: Record<string, string>;
+}
+
 export interface HostSandbox {
+  /** The fake host executable the install records; touch it to simulate a host update. */
+  readonly hostBinary: string;
+  /** `aether hook run` from `dist/` against the sandbox project. */
+  hook(payload: object, call?: HookCall): Promise<ProcessRun>;
   readonly dir: string;
   readonly root: string;
   readonly home: string;
@@ -75,6 +107,9 @@ export function createHostSandbox(adapter: HostAdapter, options: SandboxOptions 
   mkdirSync(root);
   mkdirSync(home);
   const env = options.env?.(home) ?? {};
+  const hostBinary = join(dir, 'bin', adapter.installer.binaryNames[0] ?? adapter.id);
+  mkdirSync(dirname(hostBinary));
+  writeFileSync(hostBinary, 'fake host binary');
   const version = options.version ?? adapter.installer.provenVersions[0] ?? 'UNKNOWN';
 
   const host = <T>(
@@ -86,7 +121,7 @@ export function createHostSandbox(adapter: HostAdapter, options: SandboxOptions 
       deps: {
         homeDir: home,
         env,
-        resolveBinary: (names) => names[0] ?? null,
+        resolveBinary: () => hostBinary,
         run: async () => ({ status: 0, stdout: `${version}\n`, timedOut: false }),
         ...deps,
       },
@@ -108,10 +143,49 @@ export function createHostSandbox(adapter: HostAdapter, options: SandboxOptions 
     writeFileSync(join(target, name), JSON.stringify(body));
   };
 
+  const run: HostSandbox['run'] = (command, args, stdin, extraEnv = {}) =>
+    new Promise((done, reject) => {
+      const childEnv: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home };
+      // Markers of an outer agent must not reach the adapter under test.
+      for (const key of Object.keys(childEnv)) {
+        if (/^(AI_AGENT$|COPILOT_|CLAUDE|CODEX_)/i.test(key)) delete childEnv[key];
+      }
+      const start = performance.now();
+      const child = spawn(command, [...args], { env: { ...childEnv, ...extraEnv }, cwd: dir });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.setEncoding('utf8').on('data', (c: string) => (stdout += c));
+      child.stderr.setEncoding('utf8').on('data', (c: string) => (stderr += c));
+      child.stdin.on('error', () => {});
+      child.stdin.end(stdin);
+      const guard = setTimeout(() => {
+        child.kill();
+        reject(new Error('hook did not exit'));
+      }, 15_000);
+      child.on('error', reject);
+      child.on('close', (code) => {
+        clearTimeout(guard);
+        done({ code, stdout, stderr, elapsedMs: performance.now() - start });
+      });
+    });
+
   return {
     dir,
     root,
     home,
+    hostBinary,
+    run,
+    hook: (payload, call = {}) =>
+      run(
+        process.execPath,
+        [
+          DIST_BIN, 'hook', 'run', '--host', adapter.id, '--root', root,
+          ...(call.eventArg ? ['--event', call.eventArg] : []),
+          ...(call.enforce ? ['--enforce'] : []),
+        ],
+        JSON.stringify(payload),
+        call.env,
+      ),
     configPath,
     manifestPath: (scope = 'project') =>
       join(scope === 'project' ? root : home, '.aether', 'hosts', `${adapter.id}.json`),
@@ -154,31 +228,6 @@ export function createHostSandbox(adapter: HostAdapter, options: SandboxOptions 
         .filter(Boolean)
         .map((line) => JSON.parse(line) as Record<string, unknown>);
     },
-    run: (command, args, stdin, extraEnv = {}) =>
-      new Promise((done, reject) => {
-        const childEnv: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home };
-        // Markers of an outer agent must not reach the adapter under test.
-        for (const key of Object.keys(childEnv)) {
-          if (/^(COPILOT_|CLAUDE|CODEX_)/i.test(key)) delete childEnv[key];
-        }
-        const start = performance.now();
-        const child = spawn(command, [...args], { env: { ...childEnv, ...extraEnv }, cwd: dir });
-        let stdout = '';
-        let stderr = '';
-        child.stdout.setEncoding('utf8').on('data', (c: string) => (stdout += c));
-        child.stderr.setEncoding('utf8').on('data', (c: string) => (stderr += c));
-        child.stdin.on('error', () => {});
-        child.stdin.end(stdin);
-        const guard = setTimeout(() => {
-          child.kill();
-          reject(new Error('hook did not exit'));
-        }, 15_000);
-        child.on('error', reject);
-        child.on('close', (code) => {
-          clearTimeout(guard);
-          done({ code, stdout, stderr, elapsedMs: performance.now() - start });
-        });
-      }),
     dispose: () => rmSync(dir, { recursive: true, force: true }),
   };
 }
@@ -227,11 +276,21 @@ export interface HostBatteryOptions extends SandboxOptions {
   readonly userEdit: (document: Record<string, unknown>) => void;
   /** Environment that points the user-scope config at a UNC path, when the host has such a variable. */
   readonly uncUserEnv?: Record<string, string>;
-  /** A native payload that injects context (session start or prompt). */
-  readonly latency: {
-    readonly payload: (root: string, attempt: number) => object;
-    readonly event?: string;
-  };
+  /** One case per native event the adapter installs (the battery checks none is missing). */
+  readonly latency: readonly LatencyCase[];
+}
+
+export interface LatencyCase {
+  readonly nativeEvent: string;
+  readonly eventArg?: string;
+  readonly enforce?: boolean;
+  /** Effect the telemetry must record: a fast neutral answer proves nothing. */
+  readonly effect: string;
+  /** Runs once, after install and after a handoff and an active authorization were written. */
+  readonly prepare?: (box: HostSandbox, scope: ScopeRef) => void | Promise<void>;
+  /** A payload that is new for each attempt. */
+  readonly payload: (box: HostSandbox, attempt: number) => object;
+  readonly verify?: (stdout: string) => void;
 }
 
 export function describeHostBattery(options: HostBatteryOptions): void {
@@ -349,24 +408,34 @@ export function describeHostBattery(options: HostBatteryOptions): void {
       expect(snapshotTree(box.root)).toEqual(project);
     });
 
-    it(`AT-539: a cold hook run answers in under ${LATENCY_LIMIT_MS} ms`, async () => {
-      const { scope } = await box.install();
-      box.writeHandoff(scope, 'NONCE-latency');
-      const event = options.latency.event ? ['--event', options.latency.event] : [];
-      const times: number[] = [];
-      for (let attempt = 0; attempt < LATENCY_ATTEMPTS; attempt += 1) {
-        const result = await box.run(
-          process.execPath,
-          [DIST_BIN, 'hook', 'run', '--host', adapter.id, '--root', box.root, ...event],
-          JSON.stringify(options.latency.payload(box.root, attempt)),
-        );
-        // A fast neutral answer would prove nothing.
-        expect(result.stderr).toBe('');
-        expect(result.stdout).toContain('NONCE-latency');
-        times.push(Math.round(result.elapsedMs));
-        if (result.elapsedMs < LATENCY_LIMIT_MS) break;
-      }
-      expect(Math.min(...times), `cold runs: ${times.join(', ')} ms`).toBeLessThan(LATENCY_LIMIT_MS);
-    }, 30_000);
+    it('AT-539: every installed event has a latency case', () => {
+      const installed = adapter.capabilities.filter((c) => c.capability !== 'N/D').flatMap((c) => c.nativeEvents);
+      expect([...new Set(options.latency.map((c) => c.nativeEvent))].sort()).toEqual([...installed].sort());
+    });
+
+    it.each(options.latency)(
+      `AT-539: a cold $nativeEvent hook answers in under ${LATENCY_LIMIT_MS} ms ($effect)`,
+      async (latency) => {
+        const { scope } = await box.install({ enforce: latency.enforce ?? false });
+        box.writeHandoff(scope, 'NONCE-latency');
+        box.writeAuthorization(scope);
+        await latency.prepare?.(box, scope);
+        const times: number[] = [];
+        for (let attempt = 0; attempt < LATENCY_ATTEMPTS; attempt += 1) {
+          await waitForIdleMachine();
+          const result = await box.hook(latency.payload(box, attempt), {
+            ...(latency.eventArg ? { eventArg: latency.eventArg } : {}),
+            ...(latency.enforce ? { enforce: true } : {}),
+          });
+          expect([result.code, result.stderr]).toEqual([0, '']);
+          expect(box.telemetry().at(-1)).toMatchObject({ native_event: latency.nativeEvent, effect: latency.effect });
+          latency.verify?.(result.stdout);
+          times.push(Math.round(result.elapsedMs));
+          if (result.elapsedMs < LATENCY_LIMIT_MS) break;
+        }
+        expect(Math.min(...times), `cold runs: ${times.join(', ')} ms`).toBeLessThan(LATENCY_LIMIT_MS);
+      },
+      90_000,
+    );
   });
 }

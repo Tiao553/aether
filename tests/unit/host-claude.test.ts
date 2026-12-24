@@ -250,3 +250,43 @@ describe('claude installer', () => {
     }
   });
 });
+
+describe('claude review fixes (F2, F8, F10)', () => {
+  it.each([
+    ['claude-code_2-1-358_agent', '2.1.358'],
+    ['claude-code_2-1-358_harness', '2.1.358'],
+    ['claude-code_3-0-0', '3.0.0'],
+    ['other-agent_9', null],
+    ['claude-code_2-1', null],
+    [undefined, null],
+  ])('F2: AI_AGENT=%s gives runtime version %s', (value, version) => {
+    const env: Record<string, string> = value === undefined ? {} : { AI_AGENT: value };
+    expect(translator.runtimeVersion?.({ ...IO, env })).toBe(version);
+  });
+
+  const output = (payload: Record<string, unknown>) => {
+    const result = translator.normalize(invocation(payload), IO);
+    if (!result.ok) throw new Error(result.reason);
+    return result.event.tool!.output;
+  };
+
+  it('F8: only Bash may point at a persisted file', () => {
+    const large = fixture('PostToolUse.Bash-large.stdin.json');
+    expect(output(large)!.external).not.toBeNull();
+    expect(output({ ...large, tool_name: 'mcp__x__y' })!.external).toBeNull();
+  });
+
+  it('F9: a partial Read is only observed, a whole one is replaced', () => {
+    const read = fixture('PostToolUse.Read.stdin.json');
+    const response = read['tool_response'] as { file: Record<string, unknown> };
+    const window = { ...response, file: { ...response.file, startLine: 101, numLines: 100, totalLines: 5000 } };
+    expect(output({ ...read, tool_response: window })!.delivery).toBe('observe');
+    expect(output(read)!.delivery).toBe('replace');
+  });
+
+  it('F10: an image answer is left alone', () => {
+    const bash = fixture('PostToolUse.Bash.stdin.json');
+    const response = { ...(bash['tool_response'] as object), isImage: true };
+    expect(output({ ...bash, tool_response: response })).toBeNull();
+  });
+});

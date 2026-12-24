@@ -21,7 +21,7 @@ import { SqliteHookStateStore } from '../../src/adapters/sqlite/hook-state-store
 import { SqliteStoreAdapter } from '../../src/adapters/sqlite/sqlite-store.js';
 import { appendHookLog } from '../../src/adapters/telemetry/hook-log.js';
 import { CalibratedLexicalTokenCounter } from '../../src/adapters/token-counter/calibrated-lexical.js';
-import { runHook, HOOK_MODEL_PROFILE, type HookRunResult } from '../../src/application/hook-run.js';
+import { binaryIdentity, runHook, HOOK_MODEL_PROFILE, type HookRunResult } from '../../src/application/hook-run.js';
 import { restoreOutputByUri } from '../../src/application/output-restore.js';
 import { createHookDeps } from '../../src/cli/hook-entry.js';
 import type { ScopeRef } from '../../src/domain/layers.js';
@@ -53,7 +53,7 @@ function manifest(base: string, scope: ScopeRef = SCOPE, hostVersion = FAKE_VERS
   mkdirSync(join(base, '.aether', 'hosts'), { recursive: true });
   writeFileSync(
     join(base, '.aether', 'hosts', 'claude.json'),
-    JSON.stringify({ schema: 'aether.HostIntegrationManifest/v1', host: 'claude', host_version: hostVersion, scope }),
+    JSON.stringify({ schema: 'aether.HostIntegrationManifest/v1', host: 'claude', host_version: hostVersion, host_binary: binaryIdentity(process.execPath), scope }),
   );
 }
 
@@ -702,5 +702,121 @@ describe('diagnostics (AT-537, AT-538)', () => {
     appendHookLog(root, record, 10);
     appendHookLog(root, record, 10);
     expect(existsSync(join(root, '.aether', 'telemetry', 'hooks.ndjson.1'))).toBe(true);
+  });
+});
+
+describe('review fixes: reading the original back (F1, F9)', () => {
+  const output = (command: string): FakePayload => post(`restore-${command.length}`, { command });
+
+  it.each([
+    'aether output restore artifact://sha256/abc --db x',
+    'cd "/a b" && node "/opt/aether/bin.js" output restore artifact://sha256/abc',
+  ])('F1: the output of %s is never reduced again', async (command) => {
+    const binPath = join(dir, 'bin.js');
+    const payload = output(command.replace('/opt/aether/bin.js', binPath));
+    const result = await deliver(payload);
+    expect(result.output).toBe('');
+    expect(last(result)).toMatchObject({ effect: 'observe', reason: 'aether_restore' });
+  });
+
+  it('F1: another command that merely mentions restore is still handled', async () => {
+    expect(last(await deliver(output('npm run output restore-db'))).effect).toBe('replace_output');
+  });
+
+  it.each(['replace', 'inject'] as const)('F1: the %s text names a raw file holding the original', async (delivery) => {
+    const result = await deliver(post('t1', { delivery }));
+    const path = /text: "([^"]+)"/.exec(text(result))![1]!;
+    expect(sha(readFileSync(path, 'utf8'))).toBe(sha(BIG));
+    expect(text(result)).toContain('in parts');
+  });
+
+  it('F9: a partial view is only observed', async () => {
+    const result = await deliver(post('t1', { inlineComplete: false, delivery: 'observe' }));
+    expect(result.output).toBe('');
+    expect(last(result)).toMatchObject({ effect: 'observe', reason: 'partial_view' });
+  });
+});
+
+describe('review fixes: version drift and unreadable originals (F2, F5)', () => {
+  const binary = (): string => {
+    const path = join(dir, 'host.bin');
+    writeFileSync(path, 'v1');
+    writeFileSync(
+      join(root, '.aether', 'hosts', 'claude.json'),
+      JSON.stringify({
+        schema: 'aether.HostIntegrationManifest/v1',
+        host: 'claude',
+        host_version: FAKE_VERSION,
+        host_binary: binaryIdentity(path),
+        scope: SCOPE,
+      }),
+    );
+    return path;
+  };
+  const tool: FakePayload = { event: 'pre.tool', id: 't', tool: { name: 'x', callId: 't', output: null } };
+
+  it('F2: a changed host binary makes the version UNKNOWN: no deny, pointer only, context kept', async () => {
+    const path = binary();
+    authorization({ status: 'revoked' });
+    handoff('NONCE-drift');
+    expect(parse(await deliver(tool, { enforce: true }))).toMatchObject({ kind: 'deny' });
+
+    writeFileSync(path, 'a newer host');
+    const denied = await deliver(tool, { enforce: true });
+    expect(denied.output).toBe('');
+    expect(last(denied).host_version).toBe('UNKNOWN');
+    const reduced = await deliver(post('p'));
+    expect(parse(reduced)!.kind).toBe('inject');
+    expect(text(await deliver(prompt('p1')))).toContain('NONCE-drift');
+  });
+
+  it('F2: the version the adapter sees at run time wins over the manifest', async () => {
+    const path = binary();
+    writeFileSync(path, 'updated, same version');
+    expect(last(await deliver(prompt('p1'), { runtimeVersion: FAKE_VERSION })).host_version).toBe(FAKE_VERSION);
+    expect(parse(await deliver(post('p'), { runtimeVersion: '9.9.9' }))!.kind).toBe('inject');
+  });
+
+  it('F2: a pointer the host cannot show at post.tool waits for the next injectable event', async () => {
+    const base = createFakeAdapter('claude', { runtimeVersion: '9.9.9' });
+    const adapter: HostAdapter = {
+      ...base,
+      translator: {
+        ...base.translator,
+        render: (response, input, event) =>
+          event.event === 'post.tool' ? '' : base.translator.render(response, input, event),
+      },
+    };
+    const result = await deliver(post('p'), { adapter });
+    expect(result.output).toBe('');
+    expect(last(result).effect).toBe('deferred');
+    expect(text(await deliver({ event: 'pre.model', id: 'm' }))).toContain(last(result).artifact_uri!);
+  });
+
+  it('F5: a declared external file that cannot be read never replaces the native output', async () => {
+    const external: ExternalOutput = {
+      path: join(dir, 'missing'),
+      allowedRoot: dir,
+      expectedBytes: null,
+      expectedHead: null,
+      maxAgeMs: null,
+    };
+    const result = await deliver(post('t', { external, inlineComplete: false }));
+    expect(parse(result)!.kind).toBe('inject');
+    expect(last(result)).toMatchObject({ effect: 'pointer', original_complete: false });
+  });
+});
+
+describe('review fixes: user scope keeps Aether state out of Git (F3)', () => {
+  it('F3: the first hook in a project writes .aether/.gitignore before any state', async () => {
+    const home = join(dir, 'home');
+    manifest(home);
+    const other = join(dir, 'untouched');
+    mkdirSync(join(other, '.aether'), { recursive: true });
+    await deliver(post('t', {}) , { rootFlag: null, home, adapter: createFakeAdapter('claude') });
+    await deliver({ ...post('u'), root: other }, { rootFlag: null, home });
+    const ignored = readFileSync(join(other, '.aether', '.gitignore'), 'utf8').split('\n');
+    expect(ignored).toEqual(expect.arrayContaining(['/.gitignore', '/aether.db*', '/blobs/', '/telemetry/']));
+    expect(existsSync(join(other, '.aether', 'aether.db'))).toBe(true);
   });
 });

@@ -33,6 +33,13 @@ interface Lib {
   readonly MAX_HEADLESS_CALLS: number;
   createCallBudget(host: string): { take(): number; readonly used: number };
   cleanEnv(env: Record<string, string>): Record<string, string>;
+  spawnHost(spec: {
+    command: string;
+    args: string[];
+    turns: string[];
+    turnDone(line: string): boolean;
+    timeoutMs: number;
+  }): Promise<Result>;
   snapshotGlobalConfigs(home: string): Record<string, string>;
   changedFiles(a: Record<string, string>, b: Record<string, string>): string[];
   formatReport(report: Report): string;
@@ -146,6 +153,30 @@ describe('classification (AT-544)', () => {
     expect(report.experimental).toBeNull();
   });
 
+  it.each(['deadline', 'commit_failed: database is locked'])('F13: %s counts as an Aether error', async (reason) => {
+    const report = await lib.runScenario(
+      { host: 'claude', version: () => '1.0.0', prepare: () => {}, steps: [needsSuccess('a')] },
+      {
+        exec: async (_spec, meta) => {
+          const telemetry = join(meta.ctx.root, '.aether', 'telemetry');
+          mkdirSync(telemetry, { recursive: true });
+          writeFileSync(join(telemetry, 'hooks.ndjson'), `${JSON.stringify({ effect: 'neutral', reason })}\n`);
+          return loginError;
+        },
+        logDir: join(dir, 'logs-f13'),
+        home: join(dir, 'home'),
+      },
+    );
+    expect(report.status).toBe('FAIL');
+  });
+
+  it('F13: words in the general output are not an external cause', async () => {
+    const chatty = { status: 1, stdout: 'the rate limit docs mention 429 and login', stderr: '', timedOut: false };
+    const { report } = await run([needsSuccess('a')], chatty);
+    expect(report.status).toBe('FAIL');
+    expect(report.experimental).toBeNull();
+  });
+
   it('a model that skipped the step is INCONCLUSIVE, never PASS', async () => {
     const skipped = step('a', () => ({ performed: false, checks: [{ name: 'effect', ok: false }] }));
     expect((await run([skipped], ok)).report.status).toBe('INCONCLUSIVE');
@@ -179,6 +210,21 @@ describe('isolation (AT-546)', () => {
     expect(report.globalChanges).toEqual(['.claude/settings.json']);
     expect(report.status).toBe('FAIL');
     expect(lib.changedFiles(before, lib.snapshotGlobalConfigs(home))).toEqual(['.claude/settings.json']);
+  });
+});
+
+describe('turns', () => {
+  it('writes each turn only after the previous one finished', async () => {
+    const echo = "require('node:readline').createInterface({input:process.stdin}).on('line',(l)=>console.log('got '+l+'\\ndone'))";
+    const result = await lib.spawnHost({
+      command: process.execPath,
+      args: ['-e', echo],
+      turns: ['one\n', 'two\n'],
+      turnDone: (line) => line === 'done',
+      timeoutMs: 10_000,
+    });
+    expect(result).toMatchObject({ status: 0, timedOut: false });
+    expect(result.stdout).toBe('got one\ndone\ngot two\ndone\n');
   });
 });
 

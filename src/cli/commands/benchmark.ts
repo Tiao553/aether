@@ -22,6 +22,7 @@ import { loadSchemaRegistry, resolvePackageRoot } from '../../contracts/registry
 import { ContractValidator } from '../../contracts/validator.js';
 import { sha256Prefixed } from '../../domain/authorization.js';
 import { canonicalJson } from '../../domain/prefix-stability.js';
+import { resolveContainedPath } from '../../contracts/path-safety.js';
 import type { SqliteStorePort, StoredTelemetryEventSeen } from '../../ports/sqlite-store.js';
 import {
   assertNotUncPath,
@@ -33,6 +34,7 @@ import {
 export const MAX_TELEMETRY_SEED_BYTES = 20 * 1024 * 1024;
 export const TELEMETRY_SEED_BATCH_SIZE = 250;
 const MAX_STORED_SEED_WARNINGS = 50;
+const SEED_WARNINGS_KEY = 'aether.telemetry_seed.warnings';
 
 export interface SeedTelemetryWarning {
   readonly line: number;
@@ -67,7 +69,7 @@ export function createFsBenchmarkFixtureLoader(fixturesRootDir: string): Benchma
 
   const readText = (relPath: string): string => {
     const normalized = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
-    const fullPath = join(rootResolved, ...normalized.split('/'));
+    const fullPath = resolveContainedPath(rootResolved, normalized, 'fixture de benchmark');
     try {
       return readFileSync(fullPath, 'utf8');
     } catch (err: unknown) {
@@ -98,8 +100,21 @@ export function createFsBenchmarkFixtureLoader(fixturesRootDir: string): Benchma
 }
 
 /**
+ * SPEC-02: otel_mapping is the only open string map in aether.BenchmarkReport/v1, so seed
+ * warnings travel there without changing the contract or writing to stderr on success.
+ */
+function withSeedWarnings(
+  report: BenchmarkReport,
+  warnings: readonly SeedTelemetryWarning[],
+): BenchmarkReport {
+  if (warnings.length === 0) return report;
+  const summary = warnings.map((w) => `line ${w.line}: ${w.reason}`).join('; ');
+  return { ...report, otel_mapping: { ...report.otel_mapping, [SEED_WARNINGS_KEY]: summary } };
+}
+
+/**
  * BL-R4-14: Pré-carrega event_ids já gravados em NDJSON via streaming (createReadStream + readline),
- * teto rígido de bytes (20 MiB), commits em lote (250/tx) e avisos estruturados silenciosos em stderr.
+ * teto rígido de bytes (20 MiB), commits em lote (250/tx) e avisos estruturados devolvidos ao chamador, sem escrever em stderr.
  */
 export async function seedSeenTelemetryEvents(
   telemetryPath: string,
@@ -290,12 +305,17 @@ export async function runBenchmarkCli(
 
   const tempDir = mkdtempSync(join(tmpdir(), 'aether-bench-'));
   let store: SqliteStoreAdapter | undefined;
+  let seedWarnings: readonly SeedTelemetryWarning[] = [];
 
   try {
     store = new SqliteStoreAdapter(join(tempDir, 'bench.db'), { lazy: false });
     const blobStore = new AtomicBlobStore({ rootDir: join(tempDir, 'blobs') });
     if (safeTelemetryPath !== undefined) {
-      await seedSeenTelemetryEvents(safeTelemetryPath, store, nowIso ?? new Date().toISOString());
+      ({ warnings: seedWarnings } = await seedSeenTelemetryEvents(
+        safeTelemetryPath,
+        store,
+        nowIso ?? new Date().toISOString(),
+      ));
     }
     const registry = loadSchemaRegistry(rootDir);
     const validator = new ContractValidator(registry, { eagerCompile: false });
@@ -330,17 +350,20 @@ export async function runBenchmarkCli(
               new SqliteStoreAdapter(join(tempDir, `cmp-${tag}.db`), { lazy: false }),
             coldStartMs,
           })
-        : await runBenchmark({
-            loadBenchmarkFixtures,
-            nowIso,
-            validator,
-            store,
-            blobStore,
-            tokenCounter: new CalibratedLexicalTokenCounter(),
-            providers,
-            createOutputFilter,
-            telemetrySink,
-          });
+        : withSeedWarnings(
+            await runBenchmark({
+              loadBenchmarkFixtures,
+              nowIso,
+              validator,
+              store,
+              blobStore,
+              tokenCounter: new CalibratedLexicalTokenCounter(),
+              providers,
+              createOutputFilter,
+              telemetrySink,
+            }),
+            seedWarnings,
+          );
 
     if (safeOutputPath !== undefined) {
       writeFileAtomicSync(safeOutputPath, `${JSON.stringify(report, null, 2)}\n`, {

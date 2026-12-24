@@ -6,6 +6,7 @@ import {
 } from '../contracts/exit-codes.js';
 import type { ContractValidator } from '../contracts/validator.js';
 import { CtxUriSyntaxError, parseCtxUri } from '../domain/ctx-uri.js';
+import { truncateToTokenBound } from '../domain/token-truncate.js';
 import type { ScopeRef } from '../domain/layers.js';
 import type { ChunkDescriptor } from '../domain/structural-chunker.js';
 import type { ModelProfile } from '../domain/token-budget.js';
@@ -161,46 +162,12 @@ function enforceTokenBound(
     };
   }
 
-  const lines = content.split('\n');
-  const kept: string[] = [];
-  for (const line of lines) {
-    const candidate = kept.length === 0 ? line : `${kept.join('\n')}\n${line}`;
-    if (countTokens(candidate) <= maxTokens) {
-      kept.push(line);
-    } else {
-      break;
-    }
-  }
-
-  if (kept.length > 0) {
-    const truncatedContent = kept.join('\n');
-    return {
-      content: truncatedContent,
-      lineEnd: lineStart + kept.length - 1,
-      byteEnd: byteStart + Buffer.byteLength(truncatedContent, 'utf8'),
-      estimatedTokens: countTokens(truncatedContent),
-      truncated: true,
-    };
-  }
-
-  const chars = Array.from(content);
-  let lo = 0;
-  let hi = chars.length;
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2);
-    const probe = chars.slice(0, mid).join('');
-    if (countTokens(probe) <= maxTokens) {
-      lo = mid;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  const truncatedContent = chars.slice(0, Math.max(1, lo)).join('');
+  const bounded = truncateToTokenBound(content, maxTokens, countTokens);
   return {
-    content: truncatedContent,
-    lineEnd: lineStart,
-    byteEnd: byteStart + Buffer.byteLength(truncatedContent, 'utf8'),
-    estimatedTokens: countTokens(truncatedContent),
+    content: bounded.content,
+    lineEnd: lineStart + bounded.lineCount - 1,
+    byteEnd: byteStart + Buffer.byteLength(bounded.content, 'utf8'),
+    estimatedTokens: bounded.tokens,
     truncated: true,
   };
 }

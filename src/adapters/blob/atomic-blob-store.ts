@@ -14,8 +14,9 @@ import {
   unlinkSync,
   writeSync,
 } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
+import { assertContainedRealPath, assertNotUncPath } from '../../contracts/path-safety.js';
 import { formatArtifactUri, parseArtifactUri } from '../../contracts/sanitizers.js';
 import { compareCodeUnits } from '../../domain/prefix-stability.js';
 import type {
@@ -34,7 +35,6 @@ const BLOB_REL_PATH_RE = /^objects\/([0-9a-f]{2})\/([0-9a-f]{64})\.blob$/;
 const SHARD_DIR_RE = /^[0-9a-f]{2}$/;
 const BLOB_FILE_RE = /^([0-9a-f]{64})\.blob$/;
 
-const WINDOWS_UNC_RE = /^\\\\/;
 const TRANSIENT_NTFS_CODES = new Set(['EPERM', 'EBUSY']);
 const WAIT_BUFFER = new Int32Array(new SharedArrayBuffer(4));
 
@@ -106,29 +106,6 @@ function tryUnlink(filePath: string): void {
   }
 }
 
-function assertNotUnc(rawPath: string, label: string): void {
-  if (WINDOWS_UNC_RE.test(rawPath)) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Caminho UNC proibido para ${label}: ${rawPath}`,
-    );
-  }
-}
-
-function assertContainedRealPath(baseReal: string, targetPath: string, label: string): string {
-  const targetReal = realpathSync(targetPath);
-  const rel = relative(baseReal, targetReal);
-  if (isAbsolute(rel) || rel === '..' || rel.startsWith('../') || rel.startsWith('..\\')) {
-    throw new ProcessError(
-      EXIT_CODES.OPERATIONAL_FAILURE,
-      'OPERATIONAL_FAILURE',
-      `Caminho de ${label} escapa do diretório raiz do Blob Store.`,
-    );
-  }
-  return targetReal;
-}
-
 function ensureSafeDirectory(dirPath: string, label: string): string {
   if (!existsSync(dirPath)) {
     mkdirSync(dirPath, { recursive: true });
@@ -158,7 +135,7 @@ export class AtomicBlobStore implements BlobStorePort {
   private ntfsRetryCount = 0;
 
   constructor(options: AtomicBlobStoreOptions) {
-    assertNotUnc(options.rootDir, 'Blob Store');
+    assertNotUncPath(options.rootDir, 'Blob Store');
     if (
       options.maxBytes !== undefined &&
       (!Number.isInteger(options.maxBytes) || options.maxBytes <= 0)
@@ -192,7 +169,7 @@ export class AtomicBlobStore implements BlobStorePort {
         `Blob existente não é arquivo regular ou é symlink proibido: ${expectedSha256}`,
       );
     }
-    const safePath = assertContainedRealPath(objectsReal, finalPath, `blob ${expectedSha256}`);
+    const safePath = assertContainedRealPath(objectsReal, finalPath, `blob ${expectedSha256}`, EXIT_CODES.OPERATIONAL_FAILURE);
     const content = readFileSync(safePath);
     const actualSha256 = sha256Hex(content);
     if (actualSha256 !== expectedSha256) {
@@ -230,7 +207,7 @@ export class AtomicBlobStore implements BlobStorePort {
       objectsReal = ensureSafeDirectory(this.objectsDir, 'objects');
       tmpReal = ensureSafeDirectory(this.tmpDir, 'tmp');
       const shardReal = ensureSafeDirectory(shardDir, `shard ${shard}`);
-      assertContainedRealPath(objectsReal, shardReal, `shard ${shard}`);
+      assertContainedRealPath(objectsReal, shardReal, `shard ${shard}`, EXIT_CODES.OPERATIONAL_FAILURE);
     } catch (err: unknown) {
       if (err instanceof ProcessError) throw err;
       const msg = err instanceof Error ? err.message : String(err);
@@ -396,7 +373,7 @@ export class AtomicBlobStore implements BlobStorePort {
           `Blob inválido ou symlink proibido: ${artifactUri}`,
         );
       }
-      safePath = assertContainedRealPath(objectsReal, finalPath, artifactUri);
+      safePath = assertContainedRealPath(objectsReal, finalPath, artifactUri, EXIT_CODES.OPERATIONAL_FAILURE);
     } catch (err: unknown) {
       if (err instanceof ProcessError) throw err;
       const msg = err instanceof Error ? err.message : String(err);
@@ -481,7 +458,7 @@ export class AtomicBlobStore implements BlobStorePort {
       if (shardStat.isSymbolicLink() || !shardStat.isDirectory()) {
         continue;
       }
-      const shardReal = assertContainedRealPath(objectsReal, shardPath, `shard ${shard}`);
+      const shardReal = assertContainedRealPath(objectsReal, shardPath, `shard ${shard}`, EXIT_CODES.OPERATIONAL_FAILURE);
       const files = readdirSync(shardReal).sort(compareCodeUnits);
       for (const file of files) {
         const match = BLOB_FILE_RE.exec(file);
@@ -498,7 +475,7 @@ export class AtomicBlobStore implements BlobStorePort {
         if (fileStat.isSymbolicLink() || !fileStat.isFile()) {
           continue;
         }
-        assertContainedRealPath(objectsReal, fullPath, `blob ${sha256}`);
+        assertContainedRealPath(objectsReal, fullPath, `blob ${sha256}`, EXIT_CODES.OPERATIONAL_FAILURE);
         results.push({
           blob_rel_path: `objects/${shard}/${sha256}.blob`,
           sha256,
@@ -545,7 +522,7 @@ export class AtomicBlobStore implements BlobStorePort {
         `Blob alvo de GC inválido ou symlink proibido: ${blobRelPath}`,
       );
     }
-    const safePath = assertContainedRealPath(objectsReal, fullPath, blobRelPath);
+    const safePath = assertContainedRealPath(objectsReal, fullPath, blobRelPath, EXIT_CODES.OPERATIONAL_FAILURE);
     try {
       unlinkSync(safePath);
       return true;

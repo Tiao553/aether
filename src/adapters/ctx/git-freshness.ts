@@ -21,6 +21,11 @@ const SHA40_RE = /^[0-9a-f]{40}$/;
 const EXPECTED_HEX_RE = /^[0-9a-f]{7,40}$/;
 const EXPECTED_GIT_HEX_RE = /^git:([0-9a-f]{7,40})$/;
 
+/** REQ-555: a read killed by timeout must not leave .git/index.lock behind. */
+function gitEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
+}
+
 function runGitAsync(
   rootReal: string,
   args: readonly string[],
@@ -33,6 +38,7 @@ function runGitAsync(
       args,
       {
         cwd: rootReal,
+        env: gitEnv(),
         shell: false,
         timeout: timeoutMs,
         windowsHide: true,
@@ -230,6 +236,7 @@ export function isGitAncestorSync(
   try {
     execFileSync(gitBin, ['merge-base', '--is-ancestor', ancestorSha, descendantSha], {
       cwd: rootReal,
+      env: gitEnv(),
       shell: false,
       timeout: timeoutMs,
       windowsHide: true,

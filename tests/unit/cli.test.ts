@@ -15,6 +15,32 @@ const execFileAsync = promisify(execFile);
 const ROOT = resolvePackageRoot();
 const BIN_PATH = resolve(ROOT, 'dist/cli/bin.js');
 
+const COLD_START_LIMIT_MS = 500;
+const COLD_START_ATTEMPTS = 3;
+
+/** REQ-554: same policy as run-gate.mjs; the first attempt under the limit wins. */
+async function withinColdStartLimit<T>(attempt: () => Promise<{ elapsedMs: number; value: T }>): Promise<T> {
+  let best = Number.POSITIVE_INFINITY;
+  for (let i = 1; i <= COLD_START_ATTEMPTS; i += 1) {
+    const { elapsedMs, value } = await attempt();
+    if (elapsedMs < COLD_START_LIMIT_MS) return value;
+    best = Math.min(best, elapsedMs);
+  }
+  throw new Error(
+    `cold start: best=${Math.round(best)}ms >= ${COLD_START_LIMIT_MS}ms (${COLD_START_ATTEMPTS} attempts)`,
+  );
+}
+
+function execWithinColdStartLimit(args: readonly string[]): Promise<{ stdout: string; stderr: string }> {
+  return withinColdStartLimit(async () => {
+    const start = performance.now();
+    const value = await execFileAsync(process.execPath, [BIN_PATH, ...args]);
+    const elapsedMs = performance.now() - start;
+    expect(value.stderr).toBe('');
+    return { elapsedMs, value };
+  });
+}
+
 function captureIo(): {
   stdout: () => string;
   stderr: () => string;
@@ -37,13 +63,26 @@ function captureIo(): {
 }
 
 describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-006, AT-007, GAP-02, GAP-06, GAP-07)', () => {
+  it('AT-554: a slow first measurement passes when a later attempt is under 500 ms', async () => {
+    const timings = [900, 499, 100];
+    let calls = 0;
+    const value = await withinColdStartLimit(async () => ({ elapsedMs: timings[calls]!, value: ++calls }));
+    expect(value).toBe(2);
+    expect(calls).toBe(2);
+  });
+
+  it('AT-554: fails when all 3 attempts reach 500 ms', async () => {
+    let calls = 0;
+    await expect(
+      withinColdStartLimit(async () => ({ elapsedMs: 500, value: ++calls })),
+    ).rejects.toThrow('3 attempts');
+    expect(calls).toBe(3);
+  });
+
   it('AT-001: doctor --json emits single valid JSON in stdout, empty stderr, exit 0, < 500ms', async () => {
-    const start = performance.now();
-    const { stdout, stderr } = await execFileAsync(process.execPath, [BIN_PATH, 'doctor', '--json']);
-    const elapsedMs = performance.now() - start;
+    const { stdout, stderr } = await execWithinColdStartLimit(['doctor', '--json']);
 
     expect(stderr).toBe('');
-    expect(elapsedMs).toBeLessThan(500);
     const parsed = JSON.parse(stdout) as Record<string, unknown>;
     expect(parsed['status']).toBe('ok');
     expect(parsed['cli_version']).toBe('0.5.0');
@@ -88,12 +127,9 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
   });
 
   it('AT-002: describe --json publishes commands, contracts, and all 6 exit codes in < 500ms', async () => {
-    const start = performance.now();
-    const { stdout, stderr } = await execFileAsync(process.execPath, [BIN_PATH, 'describe', '--json']);
-    const elapsedMs = performance.now() - start;
+    const { stdout, stderr } = await execWithinColdStartLimit(['describe', '--json']);
 
     expect(stderr).toBe('');
-    expect(elapsedMs).toBeLessThan(500);
     const parsed = JSON.parse(stdout) as Record<string, unknown>;
     expect(parsed['name']).toBe('aether');
     const commands = parsed['commands'] as {

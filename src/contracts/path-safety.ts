@@ -128,3 +128,34 @@ export function assertContainedRealPath(
   }
   return targetReal;
 }
+
+/**
+ * Resolves relPath under rootDir and rejects any escape, lexical ("..", absolute) or through
+ * a symlink/junction. A target that does not exist yet is returned for the caller to report.
+ */
+export function resolveContainedPath(
+  rootDir: string,
+  relPath: string,
+  label: string,
+  exitCode: ProcessExitCode = EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+): string {
+  const root = resolve(rootDir);
+  const target = resolve(root, relPath);
+  const escape = (): ProcessError =>
+    new ProcessError(
+      exitCode,
+      codeNameFor(exitCode),
+      `Caminho fora do diretório raiz autorizado para ${label}: ${relPath}`,
+    );
+  if (!isWithinRealRoot(root, target)) throw escape();
+  let targetReal: string;
+  try {
+    targetReal = realpathSync(target);
+  } catch (err: unknown) {
+    const code = (err as NodeJS.ErrnoException | undefined)?.code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return target;
+    throw err;
+  }
+  if (!isWithinRealRoot(realpathSync(root), targetReal)) throw escape();
+  return target;
+}

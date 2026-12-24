@@ -18,7 +18,7 @@
 | Fase 1 Define | PASS | Clarity 14/15; 55 REQ e 55 AT conferidos por script | `f1780df` |
 | Fase 2 Captura | PASS | 4 hosts, no máximo 3 chamadas cada | `6a86faf` |
 | Fase 2 Design | PASS | Checagem de cobertura e de donos sem falha | ver `git log` |
-| Chunk 0 Higiene | PENDING | | |
+| Chunk 0 Higiene | PASS | `npm run verify` exit 0, 37 arquivos, 168 testes; AT-548..555. Limite: com `--comparative` os avisos de seed não aparecem (contrato congelado) | ver `git log` |
 | Chunk 1 Núcleo | PENDING | | |
 | Chunk 2 Piloto Claude Code | PENDING | | |
 | Chunk 3 Codex, Copilot, Antigravity | PENDING | | |

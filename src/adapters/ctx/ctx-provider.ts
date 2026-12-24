@@ -11,6 +11,7 @@ import {
   type ChunkDescriptor,
   type StructuralChunkWithText,
 } from '../../domain/structural-chunker.js';
+import { truncateToTokenBound } from '../../domain/token-truncate.js';
 import type { ModelProfile } from '../../domain/token-budget.js';
 import type {
   CodeExtractionMode,
@@ -160,53 +161,14 @@ function enforceMaxTokensOnSlice(
     };
   }
 
-  const lines = content.split('\n');
-  const kept: string[] = [];
-  for (const line of lines) {
-    const candidate = kept.length === 0 ? line : `${kept.join('\n')}\n${line}`;
-    if (countTokens(candidate) <= maxTokens) {
-      kept.push(line);
-    } else {
-      break;
-    }
-  }
-
-  if (kept.length > 0) {
-    const truncatedContent = kept.join('\n');
-    const finalTokens = countTokens(truncatedContent);
-    return {
-      content: truncatedContent,
-      lineStart,
-      lineEnd: lineStart + kept.length - 1,
-      byteStart,
-      byteEnd: byteStart + Buffer.byteLength(truncatedContent, 'utf8'),
-      estimatedTokens: finalTokens,
-      truncated: true,
-    };
-  }
-
-  // Única linha maior que maxTokens: truncagem determinística por busca binária em code points.
-  const chars = Array.from(content);
-  let lo = 0;
-  let hi = chars.length;
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2);
-    const probe = chars.slice(0, mid).join('');
-    if (countTokens(probe) <= maxTokens) {
-      lo = mid;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  const truncatedContent = chars.slice(0, Math.max(1, lo)).join('');
-  const finalTokens = countTokens(truncatedContent);
+  const bounded = truncateToTokenBound(content, maxTokens, countTokens);
   return {
-    content: truncatedContent,
+    content: bounded.content,
     lineStart,
-    lineEnd: lineStart,
+    lineEnd: lineStart + bounded.lineCount - 1,
     byteStart,
-    byteEnd: byteStart + Buffer.byteLength(truncatedContent, 'utf8'),
-    estimatedTokens: finalTokens,
+    byteEnd: byteStart + Buffer.byteLength(bounded.content, 'utf8'),
+    estimatedTokens: bounded.tokens,
     truncated: true,
   };
 }

@@ -24,7 +24,7 @@
 | Chunk 3 Codex, Copilot, Antigravity | PASS | E2E nativo `PASS` nos 3 hosts (tabela abaixo). `npm run verify` exit 0, 52 arquivos, 567 testes | ver `git log` |
 | Chunk 4 Convivência | PASS | 14 testes em `host-coexistence.test.ts`, com processos reais do `dist/cli/bin.js`; 6 mutações numa cópia do pacote fizeram os testes falhar. Nenhum defeito em `src/` | ver `git log` |
 | Chunk 5 Entrega | PASS | `npm run verify` exit 0, 55 arquivos, 601 testes; `npm run verify:pack` exit 0, 15/15 grupos; `--install-proof` PASS nos 4 hosts | ver `git log` |
-| Fase 3.5 Validate | PENDING | | |
+| Fase 3.5 Validate | EM CURSO | Rodada 1 (`01a24c5`): `BLOCKED`, 79,70 nas cinco dimensões, 1 CRITICAL, 1 HIGH, 12 MEDIUM, 12 LOW. Correções em `ROADMAP_R5_HARNESS_ADAPTERS.md` | `VALIDATION_REPORT_R5_HARNESS_ADAPTERS.md` |
 | Fase 4 Ship | PENDING | | |
 
 ## Itens herdados do R3

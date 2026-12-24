@@ -97,6 +97,7 @@ Revisor Sonnet que não escreveu o código: 1 HIGH, 6 MEDIUM, 7 LOW. Os 14 foram
 - **Correção:** o cenário do Copilot passa a usar scripts legíveis, com o valor secreto gerado na execução, e o modelo pode inspecioná-los. Nenhuma checagem foi relaxada.
 - `~/.codex/config.toml` mudou às 17:00:56, antes desta execução, no mesmo intervalo em que o app do Codex aberto na máquina gravava o próprio estado. O arquivo não cita projeto temporário do Aether. `~/.codex/hooks.json` não mudou.
 - **Execução 2**, commit `3f19df8`, exit `1`: Claude Code 32/32, Codex 32/32 e Copilot 48/48 `PASS`. Antigravity `INCONCLUSIVE`: na chamada 3 o modelo escreveu a linha pedida e encerrou o turno sem chamar a ferramenta. O prompt passou a pedir o comando primeiro; as checagens não mudaram. Repetido só o cenário do Antigravity (3 chamadas): `PASS` nas 3.
+- **Execução 3**, commit `126d604`, exit `1`: Claude Code 32/32, Copilot 48/48 e Antigravity 32/32 `PASS`. Codex `FAIL` em 4 das 32 checagens, todas da compactação: o modelo limitou a saída do primeiro comando da chamada 3, o contexto não chegou ao limite de 18.000 tokens e o host não compactou (nenhum `PreCompact` na telemetria). A chamada 1 já pedia para não usar `max_output_tokens`; a chamada 3 passou a pedir também. As checagens não mudaram. O novo comando do hook, com caminho completo do `node`, funcionou no host real.
 - **Limite do método:** os cenários dependem de o modelo executar o que foi pedido. Uma execução `INCONCLUSIVE` por escolha do modelo não prova nem desmente o adapter.
 
 ## Correções da rodada 1

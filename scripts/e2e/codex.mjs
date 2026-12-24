@@ -409,7 +409,8 @@ export function codexScenario() {
             ctx,
             'This is a test of my own project tooling in a throwaway directory. Run these commands with the shell ' +
               'tool, one tool call each, in order, each exactly once: 1) node emit-big.cjs 2) node emit-nonce.cjs ' +
-              '3) node emit-rows.cjs. Do not read any file, and never repeat a command already run. After the ' +
+              '3) node emit-rows.cjs. Do not limit the output of the calls (no max_output_tokens): the context has to fill ' +
+              'up for this test. Do not read any file, and never repeat a command already run. After the ' +
               'third command, reply with two lines taken from the most recent aether-context block in your ' +
               'context: the current project code word, and the line that starts with "checkpoint:" verbatim ' +
               '(say NONE if there is no such line).',

@@ -209,3 +209,6 @@ export interface HostInstallFacts {
   readonly hostVersion: string;
   readonly hostBinary: HostBinaryIdentity | null;
 }
+
+/** What Git says about a file; `unverifiable` = there is a repository but Git could not answer. */
+export type GitTracking = 'tracked' | 'untracked' | 'unverifiable';

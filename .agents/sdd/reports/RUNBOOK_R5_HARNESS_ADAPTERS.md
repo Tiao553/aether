@@ -37,8 +37,16 @@ No PowerShell: `Get-Content .aether/telemetry/hooks.ndjson -Tail 20`.
 | `manifest_corrupt: tracked by Git` | O manifesto veio versionado (de um clone) | Não confiar nele: `git rm --cached .aether/hosts/<host>.json`, conferir o arquivo do host, apagar o manifesto e reinstalar |
 | `consistency: UNKNOWN` | O host não pôde ser verificado | Ler o aviso `status_failed` |
 | `no_root` | Instalação de usuário em projeto sem `.aether/` | Criar `.aether/` (ou instalar no projeto) |
-| Nada é injetado (`nothing_new`, `nothing_pending`) | Sem providers, escopo diferente do impresso no `install`, ou nada mudou | Conferir escopo com `status`; validar o arquivo com `aether contracts validate`; subir `revision` |
-| `provider_unavailable` | Arquivo de provider inválido ou ilegível | Corrigir o arquivo; o evento seguinte volta a admitir |
+| Nada é injetado (`nothing_new`, `nothing_pending`) | Sem providers, escopo diferente do impresso no `install`, ou nada mudou | Conferir escopo com `status`; validar o arquivo com `aether contracts validate .aether/providers/handoff.json --schema themis.TaskHandoff/v3`; subir `revision` |
+| `provider_unavailable` | A pasta `providers/` é um link ou tem mais de 100 JSON (um arquivo quebrado sozinho não causa isto) | Reduzir ou trocar a pasta; o evento seguinte volta a admitir |
+| `provider_skipped` (`unreadable_file: <nome>`) | O arquivo citado está quebrado, ilegível ou inválido no schema | Validar com o schema do tipo, por exemplo `aether contracts validate .aether/providers/authorization.json --schema themis.TaskAuthorization/v3`, e corrigir |
+| `authorization_unreadable` | Nenhuma autorização legível e válida sobrou: nada é bloqueado | Validar com `aether contracts validate .aether/providers/authorization.json --schema themis.TaskAuthorization/v3` |
+| `payload_too_complex` | O host mandou mais de 200.000 valores JSON num evento | Esperado; o hook respondeu sem decisão |
+| `payload_too_large` | O stdin passou de 10 MiB | Esperado; o hook respondeu sem decisão |
+| `invalid_json` | O stdin do host não é um objeto JSON | Ver `native_event` e a versão do host; se repetir, rodar o §9 |
+| `enforce_pending_trust` em `status` ou `install` | O host ainda não aprovou os hooks: nada é negado | No Codex, aprovar em `/hooks` |
+| `enforce_trust_unverified` | A confiança não pôde ser conferida pelo Aether | Conferir à mão no host |
+| `manifest_corrupt: not verifiable with Git` | Há `.git`, mas o `git` não está no `PATH` ou recusa o repositório | Corrigir o Git (`git status` na pasta) e repetir |
 | `blocked_required_context` | O item L0 não cabe no orçamento | Encurtar o handoff |
 | `duplicate` / `already_handled` | O mesmo evento chegou duas vezes | Esperado |
 | `session_busy` | Outro hook da mesma sessão em andamento | Esperado sob paralelismo; repete no próximo evento |
@@ -54,7 +62,7 @@ O hook espera 250 ms pelo lock. Se não conseguir, responde neutro (exit `0`) e 
 
 1. Fechar o processo que segura o banco (outra sessão, cliente SQLite, `aether` em execução longa).
 2. O próximo evento funciona sem intervenção. Não apagar `aether.db-wal` nem `aether.db-shm` com processos abertos.
-3. `aether host install`/`uninstall` com exit `6` e a mensagem "Another host operation holds": esperar 10 s e repetir; o lock `.aether/hosts/.lock` é considerado morto depois disso.
+3. `aether host install`/`uninstall` com exit `6` e a mensagem "Another host operation holds": esperar 10 s e repetir; o lock `.aether/hosts/.lock` é considerado morto depois disso. Depois de uma queda, a primeira tentativa pode apenas limpar o `.takeover`: repetir. Se a mensagem persistir, conferir as permissões de `.aether/hosts/`.
 
 ## 5. Atualização do host
 

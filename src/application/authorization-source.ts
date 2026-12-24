@@ -4,24 +4,18 @@
  */
 import type { ContractValidator } from '../contracts/validator.js';
 import type { TaskAuthorizationPayload } from '../domain/authorization.js';
+import type { ProviderFile, ProviderFilesResult } from '../ports/provider-files.js';
 
 export const AUTHORIZATION_SCHEMA = 'themis.TaskAuthorization/v3';
 
-export interface ProviderFile {
-  readonly file: string;
-  readonly payload: Record<string, unknown>;
-}
-
-export interface ProviderFilesResult {
-  readonly files: readonly ProviderFile[];
-  /** Names of the files that could not be read or parsed. */
-  readonly unreadable: readonly string[];
-}
+export type { ProviderFile, ProviderFilesResult };
 
 export interface AuthorizationRead {
   readonly authorizations: readonly TaskAuthorizationPayload[];
   /** Unreadable files plus authorization files that fail their schema. */
   readonly unreadable: readonly string[];
+  /** The folder holds more files than admission takes. */
+  readonly overLimit: boolean;
 }
 
 /** Throws only when the directory itself cannot be trusted or listed. */
@@ -34,7 +28,8 @@ export async function readAuthorizations(input: {
   const unreadable = [...loaded.unreadable];
   const authorizations: TaskAuthorizationPayload[] = [];
   const raw = loaded.files.filter((f) => f.payload['schema'] === AUTHORIZATION_SCHEMA);
-  if (raw.length === 0) return { authorizations, unreadable };
+  const overLimit = loaded.overLimit === true;
+  if (raw.length === 0) return { authorizations, unreadable, overLimit };
   const validator = await input.validator();
   for (const { file, payload } of raw) {
     if (validator.validate(AUTHORIZATION_SCHEMA, payload).valid) {
@@ -43,5 +38,5 @@ export async function readAuthorizations(input: {
       unreadable.push(file);
     }
   }
-  return { authorizations, unreadable };
+  return { authorizations, unreadable, overLimit };
 }

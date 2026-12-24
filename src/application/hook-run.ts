@@ -194,6 +194,14 @@ function readBinary(value: unknown): HostBinaryIdentity | null {
     : null;
 }
 
+/**
+ * The version the hook works with: the one the running host names, else the installed one while its
+ * executable is unchanged, else UNKNOWN. `host status` applies the same rule.
+ */
+export function hookHostVersion(files: HostFiles, runtime: string | null, facts: HostInstallFacts): string {
+  return runtime ?? (isSameBinary(files, facts.hostBinary) ? facts.hostVersion : 'UNKNOWN');
+}
+
 /** Light read (no Ajv) of the facts the install wrote down. */
 export function readInstallFacts(files: HostFiles, base: string, host: HostId): HostInstallFacts | null {
   const path = join(base, '.aether', 'hosts', `${host}.json`);
@@ -291,20 +299,16 @@ function providerUnavailable(err: unknown): Error {
   return new Error(`provider_unavailable: ${safeErrorMessage(err)}`);
 }
 
-interface SyncResult {
-  readonly blocked: boolean;
-  /** Some file was ignored: its items are absent from the admission, not gone. */
-  readonly partial: boolean;
-}
-
 /** Admits only when the non-authorization provider files changed. */
-async function syncProviders(ctx: Context, runtime: HookRuntime): Promise<SyncResult> {
+async function syncProviders(ctx: Context, runtime: HookRuntime): Promise<{ readonly blocked: boolean }> {
   let loaded: ProviderFilesResult;
   try {
     loaded = await ctx.input.deps.loadProviderFiles(ctx.providersDir);
   } catch (err: unknown) {
     throw providerUnavailable(err);
   }
+  // Admission keeps its file cap; only the authorizations are read past it.
+  if (loaded.overLimit) throw providerUnavailable(new Error('providers_too_many_files'));
   const validator = await ctx.input.deps.validator();
   const invalid: string[] = [];
   const files = loaded.files.filter(({ file, payload }) => {
@@ -316,14 +320,12 @@ async function syncProviders(ctx: Context, runtime: HookRuntime): Promise<SyncRe
     }
     return true;
   });
-  const skipped = [...loaded.unreadable, ...invalid];
-  noteSkipped(ctx, skipped);
-  const partial = skipped.length > 0;
+  noteSkipped(ctx, [...loaded.unreadable, ...invalid]);
   const material = [...files]
     .sort((a, b) => compareCodeUnits(a.file, b.file))
     .map((f) => [f.file, f.payload]);
   const digest = createHash('sha256').update(canonicalJson(material), 'utf8').digest('hex');
-  if (runtime.state.getSession(ctx.sessionId).providersDigest === digest) return { blocked: false, partial };
+  if (runtime.state.getSession(ctx.sessionId).providersDigest === digest) return { blocked: false };
 
   const [{ admitContext }, { SessionMutex }] = await Promise.all([
     import('./admit.js'),
@@ -353,11 +355,11 @@ async function syncProviders(ctx: Context, runtime: HookRuntime): Promise<SyncRe
   } catch (err: unknown) {
     if (err instanceof ProcessError && err.code !== 'OPERATIONAL_FAILURE') throw providerUnavailable(err);
     if (!(err instanceof DomainDecisionError)) throw err;
-    if (err.code === 'BLOCKED_REQUIRED_CONTEXT') return { blocked: true, partial };
+    if (err.code === 'BLOCKED_REQUIRED_CONTEXT') return { blocked: true };
     await admit(); // one retry after a CAS conflict
   }
   runtime.state.updateSession(ctx.sessionId, { providersDigest: digest });
-  return { blocked: false, partial };
+  return { blocked: false };
 }
 
 /** Restore runs before admission, so the checkpoint still matches the live revision. */
@@ -435,16 +437,13 @@ async function onInjectable(ctx: Context, runtime: HookRuntime): Promise<Outcome
   let delta: Delta = { changed: [], removed: [] };
   let blocked = false;
   if (ctx.input.deps.files.exists(ctx.providersDir)) {
-    const sync = await syncProviders(ctx, runtime);
-    blocked = sync.blocked;
+    blocked = (await syncProviders(ctx, runtime)).blocked;
     const session = runtime.store.getSession(sessionId);
     if (!blocked && session && isScopeEqual(session.scope, ctx.facts.scope)) {
       const items = runtime.store
         .getSessionItems(sessionId)
         .filter((i) => i.layer === 'L0' || i.layer === 'L1');
       delta = computeDelta(items, reinject ? new Map() : runtime.state.getInjected(sessionId));
-      // A file that only became unreadable must not announce its item as removed.
-      if (sync.partial) delta = { changed: delta.changed, removed: [] };
     }
   }
   if (state.pendingNote !== null) notes.push(...state.pendingNote.split('\n'));
@@ -625,9 +624,7 @@ export async function runHook(input: HookRunInput): Promise<HookRunResult> {
     if (root === null) return silent('neutral', 'no_root');
     const facts = readInstallFacts(deps.files, input.rootFlag !== null ? root : io.homeDir, host);
     if (!facts) return silent('neutral', 'not_installed');
-    hostVersion =
-      adapter.translator.runtimeVersion?.(io) ??
-      (isSameBinary(deps.files, facts.hostBinary) ? facts.hostVersion : 'UNKNOWN');
+    hostVersion = hookHostVersion(deps.files, adapter.translator.runtimeVersion?.(io) ?? null, facts);
     if (!NATIVE_SESSION_ID_RE.test(event.nativeSessionId)) return silent('neutral', 'invalid_session_id');
 
     const sessionId = `${host}:${event.nativeSessionId}`;

@@ -66,13 +66,30 @@ function isStale(path: string): boolean {
   }
 }
 
+/**
+ * How a file operation fails when contenders race for the same lock: taken, already gone, or (on
+ * Windows) delete pending.
+ */
+const CONTENTION = new Set(['EEXIST', 'ENOENT', 'EPERM', 'EACCES']);
+
+/** Removes a lock or claim; false when another process is in the way. */
+function discard(path: string): boolean {
+  try {
+    unlinkSync(path);
+    return true;
+  } catch (err: unknown) {
+    if (!CONTENTION.has((err as NodeJS.ErrnoException).code ?? '')) throw err;
+    return false;
+  }
+}
+
 /** Creates the file holding `token`; false when someone else already has it. */
 function createExclusive(path: string, token: string): boolean {
   try {
     writeFileSync(path, token, { flag: 'wx', mode: 0o600 });
     return true;
   } catch (err: unknown) {
-    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+    if (!CONTENTION.has((err as NodeJS.ErrnoException).code ?? '')) throw err;
     return false;
   }
 }
@@ -91,13 +108,17 @@ function clearStaleLock(path: string, token: string): boolean {
   if (!existsSync(path)) return true;
   if (!isStale(path)) return false;
   const claim = `${path}.takeover`;
-  if (isStale(claim)) unlinkSync(claim); // left by a takeover that crashed
+  // Left by a takeover that crashed: removed now and claimed by a later call, never both at once,
+  // so two contenders that saw it stale cannot replace each other's claim.
+  if (isStale(claim)) {
+    discard(claim);
+    return false;
+  }
   if (!createExclusive(claim, token)) return false;
   try {
     // Looked at again under the claim: the lock may have been taken over in the meantime.
     if (existsSync(path)) {
-      if (!isStale(path)) return false;
-      unlinkSync(path);
+      if (!isStale(path) || !discard(path)) return false;
     }
     return true;
   } finally {

@@ -109,7 +109,7 @@ export function createHookDeps(files: HostFiles): HookRunDeps {
         ([registry, contracts]) =>
           new contracts.ContractValidator(registry.loadSchemaRegistry(), { eagerCompile: false }),
       )),
-    loadProviderFiles: async (dir) => (await import('./provider-files.js')).loadProviderFiles(dir),
+    loadProviderFiles: async (dir) => (await import('../adapters/fixture-providers/provider-files.js')).loadProviderFiles(dir),
     openRuntime,
   };
 }

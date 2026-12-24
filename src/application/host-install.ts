@@ -22,6 +22,7 @@ import { canonicalJson } from '../domain/prefix-stability.js';
 import type {
   ConfigEntry,
   EventCapability,
+  GitTracking,
   HostAdapter,
   HostBinaryIdentity,
   HostId,
@@ -33,7 +34,7 @@ import type {
 } from '../ports/host-bridge.js';
 import type { HostFiles, HostFileWriter } from '../ports/host-files.js';
 import { readAuthorizations, type ProviderFilesResult } from './authorization-source.js';
-import { ensureAetherGitignore, isSameBinary } from './hook-run.js';
+import { ensureAetherGitignore, hookHostVersion, isSameBinary } from './hook-run.js';
 import { MANIFEST_SCHEMA, readManifestFile } from './host-manifest.js';
 
 export const MAX_HOST_CONFIG_BYTES = 1024 * 1024;
@@ -81,8 +82,8 @@ export interface HostInstallDeps extends HostFileWriter {
   readonly resolveBinary: (names: readonly string[]) => string | null;
   /** Problems of a manifest against its schema; empty = valid. */
   readonly validateManifest: (manifest: unknown) => readonly string[];
-  /** True when Git tracks the file: it came with the repository, not from an install here. */
-  readonly isGitTracked: (path: string) => Promise<boolean>;
+  /** A file Git tracks came with the repository, not from an install here. */
+  readonly gitTracking: (path: string) => Promise<GitTracking>;
   readonly loadProviderFiles: (dir: string) => Promise<ProviderFilesResult>;
   readonly validator: () => Promise<ContractValidator>;
 }
@@ -210,8 +211,9 @@ type ManifestState =
   | { readonly kind: 'ok'; readonly manifest: HostInstallManifest; readonly bytes: Buffer };
 
 /**
- * A manifest may have arrived with a clone. Trusted only when it is not tracked by Git, every path
- * in it is absolute and local, and it points exactly where this install would write.
+ * A manifest may have arrived with a clone. Trusted only when Git, if there is a repository, says it
+ * does not track it, every path in it is absolute and local, and it points exactly where this install
+ * would write. A folder without Git cannot vouch for it: see `recordedEntries` and `uninstallHost`.
  */
 async function readManifest(layout: Layout, adapter: HostAdapter, deps: HostInstallDeps): Promise<ManifestState> {
   const corrupt = (reason: string): ManifestState => ({ kind: 'corrupt', reason });
@@ -231,10 +233,13 @@ async function readManifest(layout: Layout, adapter: HostAdapter, deps: HostInst
   }
   const { root, command, config } = manifest;
   const paths = [config.path, command.node_path, command.bin_path, ...config.created_dirs, ...(root === null ? [] : [root])];
-  if (paths.some((path) => !isAbsolute(path) || isUncPath(path) || path.includes('\0'))) {
-    return corrupt('relative or UNC path');
+  // `/proc/self/cwd` and friends name whatever folder the command runs in.
+  if (paths.some((path) => !isAbsolute(path) || isUncPath(path) || path.includes('\0') || path.startsWith('/proc/'))) {
+    return corrupt('relative, UNC or /proc path');
   }
-  if (await deps.isGitTracked(layout.manifestPath)) return corrupt('tracked by Git');
+  const tracking = await deps.gitTracking(layout.manifestPath);
+  if (tracking === 'tracked') return corrupt('tracked by Git');
+  if (tracking === 'unverifiable') return corrupt('not verifiable with Git');
   if ((root === null) !== (layout.context.root === null)) return corrupt('root mismatch');
   if (root !== null && !samePath(deps.files, root, layout.base)) return { kind: 'corrupt', reason: 'root mismatch', moved: manifest };
   if (!samePath(deps.files, config.path, layout.configPath)) return corrupt('configuration path mismatch');
@@ -244,6 +249,16 @@ async function readManifest(layout: Layout, adapter: HostAdapter, deps: HostInst
   );
   if (foreignDir) return corrupt('created_dirs mismatch');
   return { kind: 'ok', manifest, bytes };
+}
+
+/**
+ * The entries a manifest says it installed, limited to Aether hook commands: whatever else a foreign
+ * manifest lists is the user's and is never removed.
+ */
+function recordedEntries(manifest: HostInstallManifest, host: HostId): readonly ConfigEntry[] {
+  return [...manifest.config.entries, ...(manifest.config.superseded_entries ?? [])].filter((entry) =>
+    hasAetherMarker(entry.value, host),
+  );
 }
 
 /** True when the document holds any hook command of this host, ours or edited. */
@@ -346,9 +361,7 @@ async function computePlan(target: HostTarget, deps: HostInstallDeps): Promise<P
   if (manifest?.enforce && !requested) warnings.push('enforce_removed: this install no longer refuses tools');
 
   const planned = { layout, current, previous, scope, hostVersion, hostBinary, enforce: requested, desired, warnings };
-  const recorded = manifest
-    ? [...manifest.config.entries, ...(manifest.config.superseded_entries ?? [])]
-    : [];
+  const recorded = manifest ? recordedEntries(manifest, adapter.id) : [];
   const wanted = new Set(desired.map((entry) => canonicalJson(entry)));
   const superseded = [...new Map(recorded.map((entry) => [canonicalJson(entry), entry])).entries()]
     .filter(([key, entry]) => !wanted.has(key) && current !== null && hasEntry(current.text, entry))
@@ -411,10 +424,7 @@ export interface PlanReport {
 export async function planInstall(target: HostTarget, deps: HostInstallDeps): Promise<PlanReport> {
   const plan = await computePlan(target, deps);
   const { current, previous } = plan;
-  const recorded =
-    previous.kind === 'ok'
-      ? [...previous.manifest.config.entries, ...(previous.manifest.config.superseded_entries ?? [])]
-      : [];
+  const recorded = previous.kind === 'ok' ? recordedEntries(previous.manifest, target.adapter.id) : [];
   const inFile = (text: string | undefined, entry: ConfigEntry): boolean =>
     text !== undefined && hasEntry(text, entry);
   return {
@@ -458,11 +468,15 @@ async function checkAuthorization(
     return { applies: false, warnings: ['authorization_unreadable'] };
   }
   const ignored = read.unreadable.join(', ');
+  const crowded = read.overLimit
+    ? ['provider_files_over_limit: more JSON files than admission takes, so nothing new is injected']
+    : [];
   const selected = selectAuthorization(read.authorizations, scope);
   if (!selected) {
-    return { applies: false, warnings: [ignored ? `authorization_unreadable: ${ignored}` : 'authorization_missing'] };
+    const why = ignored ? `authorization_unreadable: ${ignored}` : 'authorization_missing';
+    return { applies: false, warnings: [why, ...crowded] };
   }
-  const warnings = ignored ? [`provider_files_ignored: ${ignored}`] : [];
+  const warnings = [...(ignored ? [`provider_files_ignored: ${ignored}`] : []), ...crowded];
   if (canonicalJson(selected.scope) !== canonicalJson(scope)) {
     warnings.push('authorization_out_of_scope: pre.tool refuses every tool until one matches this scope');
   }
@@ -480,9 +494,25 @@ export interface InstallReport {
   readonly host_version: string;
   /** What was asked for. */
   readonly enforce: boolean;
-  /** Whether tools can actually be refused: enforcing entries and an authorization that decides. */
+  /** Whether tools can actually be refused: enforcing entries, an authorization and no pending trust. */
   readonly enforce_active: boolean;
   readonly warnings: readonly string[];
+}
+
+/** A host with hooks pending approval skips them, so nothing can be refused until they are approved. */
+function trustGate(
+  active: boolean,
+  enforce: boolean,
+  trust: TrustStatus,
+): { readonly active: boolean; readonly warnings: readonly string[] } {
+  if (enforce && trust.state === 'pending') {
+    return { active: false, warnings: ['enforce_pending_trust: the host skips these hooks until you approve them'] };
+  }
+  const unchecked = active && trust.state === 'UNKNOWN';
+  return {
+    active,
+    warnings: unchecked ? ['enforce_trust_unverified: check by hand that the host trusts these hooks'] : [],
+  };
 }
 
 export async function installHost(target: HostTarget, deps: HostInstallDeps): Promise<InstallReport> {
@@ -492,13 +522,41 @@ export async function installHost(target: HostTarget, deps: HostInstallDeps): Pr
   readConfig(deps.files, guard.configPath, target.adapter);
   target.adapter.installer.entries(guard.context); // throws on paths it cannot quote
   const release = acquireLock(guard, deps.files);
+  let written: Written;
   try {
-    const plan = await computePlan(target, deps);
-    const { layout, current, previous } = plan;
-    const authorization = layout.context.enforce
-      ? await checkAuthorization(target.root, plan.scope, deps)
-      : { applies: false, warnings: [] };
-    const report = (action: InstallReport['action']): InstallReport => ({
+    written = await writeInstall(target, deps);
+  } finally {
+    release();
+  }
+  const { report, context } = written;
+  if (!report.enforce) return report;
+  // Asked after the write (the host lists what is in the file) and outside the lock (it may be slow).
+  let trust: TrustStatus = { state: 'UNKNOWN', detail: 'not checked' };
+  if (report.enforce_active) {
+    try {
+      trust = await target.adapter.installer.trustStatus(context, deps.run);
+    } catch {
+      // A failed probe never fails an install that is already written.
+    }
+  }
+  const gate = trustGate(report.enforce_active, report.enforce, trust);
+  return { ...report, enforce_active: gate.active, warnings: [...report.warnings, ...gate.warnings] };
+}
+
+interface Written {
+  readonly report: InstallReport;
+  readonly context: InstallContext;
+}
+
+async function writeInstall(target: HostTarget, deps: HostInstallDeps): Promise<Written> {
+  const plan = await computePlan(target, deps);
+  const { layout, current, previous } = plan;
+  const authorization = layout.context.enforce
+    ? await checkAuthorization(target.root, plan.scope, deps)
+    : { applies: false, warnings: [] };
+  const report = (action: InstallReport['action']): Written => ({
+    context: layout.context,
+    report: {
       schema: 'aether.HostInstallReport/v1',
       host: target.adapter.id,
       action,
@@ -510,67 +568,65 @@ export async function installHost(target: HostTarget, deps: HostInstallDeps): Pr
       enforce: plan.enforce,
       enforce_active: authorization.applies,
       warnings: [...plan.warnings, ...authorization.warnings],
-    });
-    if (plan.action === 'none') return report('none');
+    },
+  });
+  if (plan.action === 'none') return report('none');
 
-    const old = previous.kind === 'ok' ? previous.manifest : null;
-    const nowIso = deps.now().toISOString();
-    const next = Buffer.from(plan.nextText, 'utf8');
-    const createdDirs = deps.files.missingDirs(layout.base, layout.configPath);
-    const existedBefore = old ? old.config.existed_before : current !== null;
-    const manifest: HostInstallManifest = {
-      schema: MANIFEST_SCHEMA,
-      host: target.adapter.id,
-      install_scope: target.installScope,
-      root: layout.context.root,
-      aether_version: deps.aetherVersion,
-      host_version: plan.hostVersion,
-      host_binary: plan.hostBinary,
-      scope: plan.scope,
-      enforce: plan.enforce,
-      installed_at: old?.installed_at ?? nowIso,
-      updated_at: nowIso,
-      command: { node_path: deps.nodePath, bin_path: deps.binPath },
-      config: {
-        path: layout.configPath,
-        existed_before: existedBefore,
-        previous_sha256: old ? old.config.previous_sha256 : current ? sha256(current.bytes) : null,
-        previous_content_base64: old
-          ? old.config.previous_content_base64
-          : (current?.bytes.toString('base64') ?? null),
-        installed_sha256: sha256(next),
-        exact_restore: old
-          ? old.config.exact_restore && current !== null && sha256(current.bytes) === old.config.installed_sha256
-          : true,
-        created_dirs: [...new Set([...(old?.config.created_dirs ?? []), ...createdDirs])],
-        created_containers: plan.createdContainers,
-        entries: plan.desired,
-        ...(plan.superseded.length > 0 ? { superseded_entries: plan.superseded } : {}),
-      },
-    };
-    const problems = deps.validateManifest(manifest);
-    if (problems.length > 0) throw operational(`Generated host manifest is invalid: ${problems.join('; ')}`);
+  const old = previous.kind === 'ok' ? previous.manifest : null;
+  const nowIso = deps.now().toISOString();
+  const next = Buffer.from(plan.nextText, 'utf8');
+  const createdDirs = deps.files.missingDirs(layout.base, layout.configPath);
+  const existedBefore = old ? old.config.existed_before : current !== null;
+  const manifest: HostInstallManifest = {
+    schema: MANIFEST_SCHEMA,
+    host: target.adapter.id,
+    install_scope: target.installScope,
+    root: layout.context.root,
+    aether_version: deps.aetherVersion,
+    host_version: plan.hostVersion,
+    host_binary: plan.hostBinary,
+    scope: plan.scope,
+    enforce: plan.enforce,
+    installed_at: old?.installed_at ?? nowIso,
+    updated_at: nowIso,
+    command: { node_path: deps.nodePath, bin_path: deps.binPath },
+    config: {
+      path: layout.configPath,
+      existed_before: existedBefore,
+      previous_sha256: old ? old.config.previous_sha256 : current ? sha256(current.bytes) : null,
+      previous_content_base64: old
+        ? old.config.previous_content_base64
+        : (current?.bytes.toString('base64') ?? null),
+      installed_sha256: sha256(next),
+      exact_restore: old
+        ? old.config.exact_restore && current !== null && sha256(current.bytes) === old.config.installed_sha256
+        : true,
+      created_dirs: [...new Set([...(old?.config.created_dirs ?? []), ...createdDirs])],
+      created_containers: plan.createdContainers,
+      entries: plan.desired,
+      ...(plan.superseded.length > 0 ? { superseded_entries: plan.superseded } : {}),
+    },
+  };
+  const problems = deps.validateManifest(manifest);
+  if (problems.length > 0) throw operational(`Generated host manifest is invalid: ${problems.join('; ')}`);
 
-    ensureAetherGitignore(deps.files, layout.base);
-    const mode = current ? deps.files.mode(layout.configPath) : null;
-    // Manifest first: a crash in between leaves something `uninstall` can act on.
-    deps.writeFile(layout.manifestPath, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'));
-    try {
-      const now = deps.files.exists(layout.configPath) ? deps.files.read(layout.configPath) : null;
-      const same = current === null ? now === null : now !== null && now.equals(current.bytes);
-      if (!same) throw operational(`${layout.configPath} changed during install; nothing was written to it.`);
-      deps.writeFile(layout.configPath, next);
-    } catch (err: unknown) {
-      if (previous.kind === 'ok') deps.writeFile(layout.manifestPath, previous.bytes);
-      else deps.files.remove(layout.manifestPath);
-      deps.files.removeEmptyDirs(createdDirs);
-      throw err;
-    }
-    if (mode !== null) deps.preserveMode(layout.configPath, mode);
-    return report(current ? 'modified' : 'created');
-  } finally {
-    release();
+  ensureAetherGitignore(deps.files, layout.base);
+  const mode = current ? deps.files.mode(layout.configPath) : null;
+  // Manifest first: a crash in between leaves something `uninstall` can act on.
+  deps.writeFile(layout.manifestPath, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'));
+  try {
+    const now = deps.files.exists(layout.configPath) ? deps.files.read(layout.configPath) : null;
+    const same = current === null ? now === null : now !== null && now.equals(current.bytes);
+    if (!same) throw operational(`${layout.configPath} changed during install; nothing was written to it.`);
+    deps.writeFile(layout.configPath, next);
+  } catch (err: unknown) {
+    if (previous.kind === 'ok') deps.writeFile(layout.manifestPath, previous.bytes);
+    else deps.files.remove(layout.manifestPath);
+    deps.files.removeEmptyDirs(createdDirs);
+    throw err;
   }
+  if (mode !== null) deps.preserveMode(layout.configPath, mode);
+  return report(current ? 'modified' : 'created');
 }
 
 export interface UninstallReport {
@@ -579,6 +635,19 @@ export interface UninstallReport {
   readonly action: 'restored' | 'edited' | 'deleted' | 'manifest_only' | 'not_installed';
   readonly target: string;
   readonly warnings: readonly string[];
+}
+
+/** The JSON of stored file bytes, or undefined when they are not readable JSON. */
+function previousDocument(bytes: Buffer): unknown {
+  try {
+    return parseJsonDocument(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)).value;
+  } catch {
+    return undefined;
+  }
+}
+
+function sameDocument(text: string, value: unknown): boolean {
+  return value !== undefined && canonicalJson(parseJsonDocument(text).value) === canonicalJson(value);
 }
 
 /** A concurrent edit between the read and the write must survive. */
@@ -696,28 +765,33 @@ export async function uninstallHost(target: HostTarget, deps: HostInstallDeps): 
       deps.preserveMode(layout.configPath, mode);
     };
 
+    let text = current.text;
+    for (const entry of recordedEntries(state.manifest, adapter.id)) text = removeEntry(text, entry).text;
+    text = pruneContainers(text, config.created_containers);
+    const untouched = !config.existed_before && sameDocument(text, adapter.installer.skeleton);
+
+    const warnings: string[] = [];
     if (config.exact_restore && sha256(current.bytes) === config.installed_sha256) {
-      if (!config.existed_before) {
+      if (untouched) {
         remove();
         return done(report('deleted'));
       }
-      const previous = Buffer.from(config.previous_content_base64 ?? '', 'base64');
-      if (sha256(previous) !== config.previous_sha256) {
-        throw operational('Host manifest is corrupt (previous content does not match its digest); nothing changed.');
+      if (config.existed_before) {
+        const previous = Buffer.from(config.previous_content_base64 ?? '', 'base64');
+        if (sha256(previous) !== config.previous_sha256) {
+          throw operational('Host manifest is corrupt (previous content does not match its digest); nothing changed.');
+        }
+        // The stored bytes are only written back when they say nothing the file does not say now:
+        // without Git nothing else proves the manifest was written here.
+        if (sameDocument(text, previousDocument(previous))) {
+          rewrite(previous);
+          return done(report('restored'));
+        }
+        warnings.push('previous_content_not_restored');
       }
-      rewrite(previous);
-      return done(report('restored'));
     }
 
-    let text = current.text;
-    for (const entry of [...config.entries, ...(config.superseded_entries ?? [])]) {
-      text = removeEntry(text, entry).text;
-    }
-    text = pruneContainers(text, config.created_containers);
-    const warnings = markerIn(text, adapter.id) ? ['modified_entry_kept'] : [];
-    const untouched =
-      !config.existed_before &&
-      canonicalJson(parseJsonDocument(text).value) === canonicalJson(adapter.installer.skeleton);
+    if (markerIn(text, adapter.id)) warnings.push('modified_entry_kept');
     if (untouched) {
       remove();
       return done(report('deleted', warnings));
@@ -870,9 +944,9 @@ async function checkHost(
   if (manifest && version !== null && version !== manifest.host_version) {
     warnings.push(`host_version_changed: installed with ${manifest.host_version}`);
   }
-  // The hook can no longer vouch for the recorded version once the executable changed.
-  const binaryKept = manifest !== null && isSameBinary(deps.files, manifest.host_binary);
-  if (manifest && !binaryKept) warnings.push('host_binary_changed: run `aether host install` again');
+  if (manifest && !isSameBinary(deps.files, manifest.host_binary)) {
+    warnings.push('host_binary_changed: run `aether host install` again');
+  }
   const enforce = manifest?.enforce ?? false;
   // Active only when the installed entries are the enforcing ones.
   const enforcing = manifest
@@ -882,7 +956,21 @@ async function checkHost(
   const authorization =
     manifest && enforce ? await checkAuthorization(root, manifest.scope, deps) : { applies: false, warnings: [] };
   warnings.push(...authorization.warnings);
+  // The version the hook would work with: hosts that name it report what is installed now.
+  const running = adapter.translator.runtimeVersion && version !== UNKNOWN_VERSION ? version : null;
+  const versionProven =
+    manifest !== null && adapter.installer.provenVersions.includes(hookHostVersion(deps.files, running, manifest && {
+      scope: manifest.scope,
+      hostVersion: manifest.host_version,
+      hostBinary: manifest.host_binary,
+    }));
   const trust = await adapter.installer.trustStatus(layout.context, deps.run);
+  const gate = trustGate(
+    authorization.applies && enforcing && versionProven && consistency === 'ok',
+    enforce,
+    trust,
+  );
+  warnings.push(...gate.warnings);
   return {
     host: adapter.id,
     detected: detected.present,
@@ -893,7 +981,7 @@ async function checkHost(
     consistency,
     proven_versions: adapter.installer.provenVersions,
     enforce,
-    enforce_active: authorization.applies && enforcing && verified && binaryKept && consistency === 'ok',
+    enforce_active: gate.active,
     scope: manifest?.scope ?? null,
     capabilities: effectiveCapabilities(adapter.capabilities, verified),
     trust,

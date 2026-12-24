@@ -44,7 +44,7 @@
 4. Continuidade do Copilot provada no host real com provedor stub local, rotulada como tal.
 5. Entrada do Claude Code leva `powershell` e `bash` com no-op: sem isso o Copilot executa `node` sem argumentos e nega ferramentas no mesmo repositório.
 6. Em `pre.model` o Aether só observa em todos os hosts (decisão fechada no GOAL, rodada 1).
-7. Codex no Windows: o comando nomeia o `node.exe` por caminho absoluto, com as aspas depois da unidade (`C:\"Program Files\nodejs\node.exe"`). A versão provada no E2E nativo do Codex usava `node` por nome: **a forma nova ainda precisa do E2E**. O comando de restore no ponteiro continua com `node` por nome.
+7. Codex no Windows: o comando nomeia o `node.exe` por caminho absoluto, com as aspas depois da unidade (`C:\"Program Files\nodejs\node.exe"`). A forma nova passou no E2E nativo do Codex em `7e7b6d7`. O comando de restore no ponteiro continua com `node` por nome.
 8. `writeFile` e `preserveMode` seguem injetados pela CLI (`writeFileAtomicSync`); a porta `host-files.ts` os declara, sem segunda implementação da escrita atômica.
 9. O `hook run` não recusa manifesto cuja raiz não bate com a do `--root`. Num projeto movido sem editar o comando ele já responde `no_root`; recusar só mudaria o caso de quem corrigiu o `--root` à mão, que hoje segue com o bloqueio e passaria a falhar aberto.
 10. Antigravity 1.6.4: os `*.stdout.json` são reconstruídos do efeito que o host registrou (o gravador só vê o `stdin`); `read_file`, `background` e `Stop.error` só têm captura da 1.5.32. O cenário foi rodado por `scripts/e2e/antigravity.mjs`, porque `e2e-hosts.mjs --host antigravity` também roda o piloto do Claude.
@@ -140,6 +140,32 @@ Itens do `ROADMAP_R5_HARNESS_ADAPTERS.md`. Os itens 1 a 21 e 24 entraram em `665
 - **Não refeito:** `verify`, `verify:pack`, E2E nativo de Claude Code, Codex e Copilot.
 
 
+## Correções da rodada 2
+
+Os 14 achados da rodada 2 (`ROADMAP_R5_HARNESS_ADAPTERS.md`). `N` = `tests/unit/r5-round2.test.ts`; `M` = `tests/integration/host-enforce-mirror.test.ts`.
+
+| Item | Achado | Correção | Teste |
+| :--- | :--- | :--- | :--- |
+| 1 | CODE-R5-13 | Supressão de `removed:` e campo `partial` apagados (`hook-run.ts`) | N "CODE-R5-13"; `hook-remediation.test.ts` "item 3" segue verde |
+| 2 | DEL-R5-13 | `trust = pending` dá `enforce_active: false` e `enforce_pending_trust`, no `status` e no `install` (sonda depois da escrita, fora do lock, falha não derruba); `UNKNOWN` avisa `enforce_trust_unverified` | N "DEL-R5-13" |
+| 3 | DEL-R5-14 | Com `.git` acima, git ausente ou exit diferente de 0/1 recusa o manifesto; `/proc/` recusado; `uninstall` só remove comandos de hook do Aether e só regrava a cópia guardada se ela for o mesmo JSON que o arquivo sem eles | N "DEL-R5-14"; byte a byte nos 4 hosts |
+| 4 | DEL-R5-15 | `contracts validate` informa só a posição do erro de JSON | M "never repeats the content" |
+| 5 | SPEC-R5-07 | `GIT_OPTIONAL_LOCKS=0` na consulta do manifesto | N "SPEC-R5-07" |
+| 6 | DEL-R5-17 | Autorizações lidas acima de 100 arquivos (as de nome `authorization` primeiro; o excedente por até 500 ms); admissão mantém o teto; `provider_files_over_limit` | N "DEL-R5-17" |
+| 7 | CODE-R5-14 | `ENOENT`/`EPERM`/`EACCES` no lock viram "ocupado"; claim velho é removido numa chamada e tomado na seguinte | N "CODE-R5-14 and 16" |
+| 8 | CODE-R5-15 | Item gigante sozinho é anunciado uma vez; remoções que não cabem viram `removed: N item(s)` | N "CODE-R5-15" (inclui propriedade com `fast-check`, 300 execuções); `hook-run.test.ts` AT-525 atualizado: fixava o silêncio |
+| 9 | SPEC-R5-09 | `enforce_active` usa `hookHostVersion`, a mesma regra do hook | M "SPEC-R5-09" (4 hosts x 7 cenários, status contra o hook do `dist`) |
+| 10 | SPEC-R5-08 | Troubleshooting cobre `root mismatch` e os avisos novos | N "documents" |
+| 11 | DEL-R5-16 | RUNBOOK §3 com as razões que faltavam e `--schema` | N "documents"; M "runs as written" |
+| 12 | SPEC-R5-10 | DESIGN `status` lista `proven_versions` e `UNKNOWN` | N "documents" |
+| 13 | CODE-R5-16 | Três testes; os três mutantes falham em cópia | N "CODE-R5-13", "CODE-R5-16", "another takeover holds the claim" |
+| 14 | CODE-R5-17 | Um leitor em `adapters/fixture-providers/` com política de erro; consulta ao Git em `adapters/hosts/shared/git-tracking.ts` | N "CODE-R5-17" |
+
+- **Vermelho antes** (contra `7e7b6d7`): 26 falhas e 74 passando nos três arquivos de teste. Os casos (a) e (c) do CODE-R5-16 passam lá, por serem lacuna de teste; falham com o mutante.
+- **Depois:** `typecheck` e `build` limpos; `npx vitest run` com 61 arquivos e 750 testes, todos passando, nenhum pulado.
+- **Lock sob disputa:** 150 rodadas de 6 processos sobre lock órfão (metade com claim órfão): 0 sobreposições, 0 erros crus.
+- **Não refeito:** `verify`, `verify:pack`, `e2e:hosts`; nenhum host real.
+
 ## Rastreabilidade AT -> prova
 
 Gerada por script a partir das citações nos testes (primeira linha de cada arquivo). `host-harness.ts` roda para os 4 hosts por `tests/integration/host-<host>.test.ts`.
@@ -164,26 +190,26 @@ Gerada por script a partir das citações nos testes (primeira linha de cada arq
 | AT-516 | `hook-entry.test.ts:171` | — |
 | AT-517 | `hook-entry.test.ts:179` | — |
 | AT-518 | `hook-entry.test.ts:188` | — |
-| AT-519 | `hook-entry.test.ts:341`, `hook-run.test.ts:577`, `host-coexistence.test.ts:619` | — |
-| AT-520 | `hook-run.test.ts:265` | — |
+| AT-519 | `hook-entry.test.ts:341`, `hook-run.test.ts:579`, `host-coexistence.test.ts:619` | — |
+| AT-520 | `hook-run.test.ts:267` | — |
 | AT-521 | `hook-entry.test.ts:212` | — |
 | AT-522 | `hook-entry.test.ts:386`, `host-antigravity.test.ts:205`, `host-claude.test.ts:192`, `host-codex.test.ts:225` | — |
 | AT-523 | `host-antigravity.test.ts:50`, `host-claude.test.ts:33`, `host-codex.test.ts:39`, `host-copilot.test.ts:42` | — |
 | AT-524 | `hook-run.test.ts:165` | — |
 | AT-525 | `hook-run.test.ts:165`, `host-copilot.test.ts:175` | sim |
 | AT-526 | `hook-run.test.ts:165` | — |
-| AT-527 | `hook-run.test.ts:281`, `host-claude.test.ts:215`, `host-codex.test.ts:266`, `host-copilot.test.ts:184` | sim |
-| AT-528 | `hook-run.test.ts:281`, `host-antigravity.test.ts:239`, `host-claude.test.ts:226`, `host-codex.test.ts:277`, `host-copilot.test.ts:191` | sim |
-| AT-529 | `hook-run.test.ts:376`, `host-antigravity.test.ts:251`, `host-claude.test.ts:256`, `host-codex.test.ts:299`, `host-copilot.test.ts:221` | sim |
-| AT-530 | `hook-run.test.ts:376`, `host-antigravity.test.ts:137`, `host-claude.test.ts:105`, `host-codex.test.ts:104`, `host-copilot.test.ts:122` | — |
-| AT-531 | `hook-run.test.ts:499`, `host-claude.test.ts:354`, `host-codex.test.ts:319`, `host-copilot.test.ts:245` | — |
-| AT-532 | `hook-run.test.ts:499`, `host-claude.test.ts:354`, `host-codex.test.ts:319`, `host-copilot.test.ts:245` | Copilot só `host-stub`; Antigravity `N/D` |
-| AT-533 | `hook-run.test.ts:499`, `host-antigravity.test.ts:226`, `host-claude.test.ts:139`, `host-codex.test.ts:134` | — |
+| AT-527 | `hook-run.test.ts:283`, `host-claude.test.ts:215`, `host-codex.test.ts:266`, `host-copilot.test.ts:184` | sim |
+| AT-528 | `hook-run.test.ts:283`, `host-antigravity.test.ts:239`, `host-claude.test.ts:226`, `host-codex.test.ts:277`, `host-copilot.test.ts:191` | sim |
+| AT-529 | `hook-run.test.ts:378`, `host-antigravity.test.ts:251`, `host-claude.test.ts:256`, `host-codex.test.ts:299`, `host-copilot.test.ts:221` | sim |
+| AT-530 | `hook-run.test.ts:378`, `host-antigravity.test.ts:137`, `host-claude.test.ts:105`, `host-codex.test.ts:104`, `host-copilot.test.ts:122` | — |
+| AT-531 | `hook-run.test.ts:501`, `host-claude.test.ts:354`, `host-codex.test.ts:319`, `host-copilot.test.ts:245` | — |
+| AT-532 | `hook-run.test.ts:501`, `host-claude.test.ts:354`, `host-codex.test.ts:319`, `host-copilot.test.ts:245` | Copilot só `host-stub`; Antigravity `N/D` |
+| AT-533 | `hook-run.test.ts:501`, `host-antigravity.test.ts:226`, `host-claude.test.ts:139`, `host-codex.test.ts:134` | — |
 | AT-534 | `host-coexistence.test.ts:378` | Copilot com Claude instalado, no host real |
-| AT-535 | `hook-entry.test.ts:411`, `hook-run.test.ts:577`, `host-antigravity.test.ts:280`, `host-claude.test.ts:366`, `host-codex.test.ts:333`, `host-coexistence.test.ts:529`, `host-copilot.test.ts:259` | — |
-| AT-536 | `hook-run.test.ts:577`, `host-coexistence.test.ts:662` | — |
-| AT-537 | `hook-entry.test.ts:443`, `hook-run.test.ts:456`, `host-fixtures.test.ts:24` | — |
-| AT-538 | `hook-run.test.ts:679` | — |
+| AT-535 | `hook-entry.test.ts:411`, `hook-run.test.ts:579`, `host-antigravity.test.ts:280`, `host-claude.test.ts:366`, `host-codex.test.ts:333`, `host-coexistence.test.ts:529`, `host-copilot.test.ts:259` | — |
+| AT-536 | `hook-run.test.ts:579`, `host-coexistence.test.ts:662` | — |
+| AT-537 | `hook-entry.test.ts:443`, `hook-run.test.ts:458`, `host-fixtures.test.ts:24` | — |
+| AT-538 | `hook-run.test.ts:681` | — |
 | AT-539 | `host-harness.ts:45` | — |
 | AT-540 | `hook-entry.test.ts:361`, `host-coexistence.test.ts:818` | — |
 | AT-541 | `host-matrix.test.ts:2` | — |

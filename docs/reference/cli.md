@@ -353,7 +353,7 @@ The reports are `aether.HostDetectReport/v1`, `aether.HostPlanReport/v1`, `aethe
 | Field | Report | Meaning |
 |-------|--------|---------|
 | `enforce` | install, status | `--enforce` was asked for. |
-| `enforce_active` | install, status | What the hook would do: tools can be refused. Needs enforcing entries on a proven version and a readable, valid `TaskAuthorization`. A revoked, expired or other-scope authorization counts too: it refuses every tool. |
+| `enforce_active` | install, status | What the hook would do: tools can be refused. Needs enforcing entries, a readable, valid `TaskAuthorization`, a proven version by the hook's own rule (the running version on Claude Code and Copilot; the installed one, while the executable is unchanged, on Codex and Antigravity) and no pending trust. A revoked, expired or other-scope authorization counts too: it refuses every tool. |
 | `proven_versions` | status | Host versions the adapter was run against. |
 | `consistency` | status | `ok`, `entries_missing`, `entries_modified`, `manifest_corrupt`, `not_installed`, or `UNKNOWN` when the host could not be checked. |
 
@@ -365,11 +365,15 @@ The reports are `aether.HostDetectReport/v1`, `aether.HostPlanReport/v1`, `aethe
 | `authorization_unreadable` | The same, and the named provider files could not be read or are invalid. |
 | `authorization_out_of_scope` | Only authorizations of other scopes exist: blocking is active and every tool is refused. |
 | `provider_files_ignored` | A valid authorization decides; the named files were skipped. |
+| `provider_files_over_limit` | More than 100 provider files: authorizations are still read, nothing new is injected. |
+| `enforce_pending_trust` | The host still waits for you to approve the hooks, so `enforce_active` is `false`. |
+| `enforce_trust_unverified` | Aether could not check the trust: check it by hand. `enforce_active` stays as computed. |
+| `previous_content_not_restored` | `uninstall` removed only Aether's entries: the saved copy did not match the rest of the file. |
 | `unverified_host_version` | The host is not a proven version. |
 | `enforce_removed` | `install` or `plan` without `--enforce` over an install that had it. |
 | `manifest_root_mismatch` | `uninstall` of a moved project removed the entries it recognized. |
 
-A manifest is not trusted when Git tracks it, when a path in it is relative or UNC, or when it points elsewhere: `plan` and `install` exit `6`, and `uninstall` changes nothing. The one exception is a project that was moved or renamed, where `uninstall` removes only the entries Aether itself would have written and deletes the stale manifest.
+A manifest is not trusted when Git tracks it, when there is a `.git` folder but Git cannot answer, when a path in it is relative, UNC or under `/proc`, or when it points elsewhere: `plan` and `install` exit `6`, and `uninstall` changes nothing. The one exception is a project that was moved or renamed, where `uninstall` removes only the entries Aether itself would have written and deletes the stale manifest.
 
 ### hook run
 

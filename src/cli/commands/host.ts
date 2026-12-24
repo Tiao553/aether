@@ -1,7 +1,9 @@
 /** `aether host …`: wires the install use case to the real process, filesystem and adapters. */
 import { chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, relative, resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
+import { loadProviderFiles } from '../../adapters/fixture-providers/provider-files.js';
+import { gitTracking } from '../../adapters/hosts/shared/git-tracking.js';
 import { HOST_BINARY_NAMES, loadHostAdapter } from '../../adapters/hosts/registry.js';
 import { hostFiles } from '../../adapters/hosts/shared/host-files.js';
 import { createProcessRunner, resolveBinary } from '../../adapters/hosts/shared/host-process.js';
@@ -26,7 +28,6 @@ import {
   type HostId,
   type InstallScope,
 } from '../../ports/host-bridge.js';
-import { loadProviderFiles } from '../provider-files.js';
 import { writeFileAtomicSync } from '../shared.js';
 
 export const HOST_SUBCOMMANDS = ['detect', 'plan', 'install', 'status', 'uninstall'] as const;
@@ -52,27 +53,6 @@ function usage(message: string): ProcessError {
   return new ProcessError(EXIT_CODES.INVALID_SCHEMA_OR_ARGS, 'INVALID_SCHEMA_OR_ARGS', message);
 }
 
-const GIT_TIMEOUT_MS = 3000;
-
-/**
- * Asks Git from the project root (which also sees a committed look-alike of a bare repository below
- * it) and from the file's own directory (which sees a submodule). No Git or no repository = not
- * tracked; a check that does not answer in time counts as tracked.
- */
-async function isGitTracked(path: string): Promise<boolean> {
-  const git = resolveBinary(['git'], process.env);
-  if (git === null) return false;
-  const run = createProcessRunner(process.env);
-  for (const cwd of [dirname(dirname(dirname(path))), dirname(path)]) {
-    // Any casing: a clone may spell the directory differently on a case-insensitive disk.
-    const spec = `:(icase)${relative(cwd, path).split(sep).join('/')}`;
-    const args = ['-c', 'core.fsmonitor=false', 'ls-files', '--error-unmatch', '--', spec];
-    const result = await run(git, args, { cwd, timeoutMs: GIT_TIMEOUT_MS });
-    if (result.status === 0 || result.timedOut) return true;
-  }
-  return false;
-}
-
 export function createHostInstallDeps(packageRoot: string): HostInstallDeps {
   const manifest = loadManifest(packageRoot);
   let validator: ContractValidator | undefined;
@@ -92,7 +72,7 @@ export function createHostInstallDeps(packageRoot: string): HostInstallDeps {
     preserveMode: (path, mode) => {
       if (process.platform !== 'win32') chmodSync(path, mode);
     },
-    isGitTracked,
+    gitTracking: (path) => gitTracking(path, process.env),
     loadProviderFiles,
     validator: async () => contracts(),
     validateManifest: (document) => {

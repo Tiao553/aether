@@ -448,7 +448,7 @@ Guardas → calcula `entries` e o texto resultante em memória → retorna `{act
 
 ### `install`
 
-1. Guardas; lock exclusivo `.aether/hosts/.lock` (`O_EXCL`, considerado morto após 10 s; ocupado → exit `6`).
+1. Guardas; lock exclusivo `.aether/hosts/.lock` (`O_EXCL`, considerado morto após 10 s; ocupado → exit `6`; um `.takeover` deixado por queda é removido numa chamada e o lock é tomado na seguinte).
 2. `host_version`: executa o binário com `--version` (5 s); falha → `UNKNOWN`. Versão fora de `provenVersions`: aviso, e `--enforce` fica inativo (`enforce_inactive_unverified_version`).
 3. Manifesto existente: se todas as entradas desejadas já estão no arquivo (igualdade canônica) e `enforce`/`command`/`scope` não mudaram → **não escreve nada**, nem o manifesto (REQ-504).
 4. Se o desejado mudou (novo `bin.js`, `--enforce`): remove as entradas registradas e insere as novas. `previous_*` mantém o original do primeiro install; se o arquivo diferia de `installed_sha256`, `exact_restore=false`.
@@ -465,7 +465,7 @@ Dois installs simultâneos: o segundo falha no lock ou encontra o estado instala
 |----------|------|
 | Manifesto ausente, sem entradas do Aether | `not_installed`, exit `0` |
 | Manifesto ausente ou corrompido, com entradas parecidas | relata, exit `6`, nenhum byte muda (REQ-513) |
-| Digest atual = `installed_sha256` e `exact_restore` | grava os bytes originais; se `existed_before=false`, apaga o arquivo e os `created_dirs` vazios |
+| Digest atual = `installed_sha256` e `exact_restore` | grava os bytes originais, se forem o mesmo JSON que o arquivo sem as entradas do Aether (senão cai na linha de baixo, com `previous_content_not_restored`); se `existed_before=false` e sobrar o `skeleton`, apaga o arquivo e os `created_dirs` vazios. Só entradas com comando de hook do Aether são removidas |
 | Arquivo editado depois | `json-edit` remove só as entradas iguais às registradas e os `created_containers` que ficaram vazios; arquivo criado pelo Aether que voltou ao `skeleton` é apagado |
 | Entrada do Aether modificada pelo usuário | mantida, relatada `modified_entry_kept` |
 | Arquivo não existe mais | apaga só o manifesto |
@@ -475,7 +475,7 @@ O manifesto é apagado por último. `.aether/aether.db`, blobs e providers ficam
 
 ### `status`
 
-Para cada host: `detected`, `version`, `verified`, `installed`, `consistency` (`ok` | `entries_missing` | `entries_modified` | `manifest_corrupt` | `not_installed`), `enforce`, `enforce_active`, `scope`, `capabilities[]`, `trust`, `experimental`, `warnings`. Versão não provada ou `UNKNOWN`: `INJ`/`TRF` rebaixados para `OBS`, `blocks=false` (REQ-514). Confiança: codex via `codex app-server` `hooks/list` (sem modelo; arquivo presente e hook ausente da lista = `pending`; falha = `UNKNOWN`); os outros três = `UNKNOWN` com o passo manual. Nunca lê `~/.claude.json`, `config.json` do Copilot nem `config.toml`. Entradas com `node`/`bin.js` inexistente geram `broken_command`. `enforce_active` reflete o que o hook faria: com autorização válida só de outro escopo ele nega todas as ferramentas, então é `true`, com `authorization_out_of_scope`.
+Para cada host: `detected`, `version`, `verified`, `installed`, `consistency` (`ok` | `entries_missing` | `entries_modified` | `manifest_corrupt` | `not_installed`, ou `UNKNOWN`, quando o host não pôde ser verificado), `proven_versions`, `enforce`, `enforce_active`, `scope`, `capabilities[]`, `trust`, `experimental`, `warnings`. Versão não provada ou `UNKNOWN`: `INJ`/`TRF` rebaixados para `OBS`, `blocks=false` (REQ-514). Confiança: codex via `codex app-server` `hooks/list` (sem modelo; arquivo presente e hook ausente da lista = `pending`; falha = `UNKNOWN`); os outros três = `UNKNOWN` com o passo manual. Nunca lê `~/.claude.json`, `config.json` do Copilot nem `config.toml`. Entradas com `node`/`bin.js` inexistente geram `broken_command`. `enforce_active` reflete o que o hook faria: com autorização válida só de outro escopo ele nega todas as ferramentas, então é `true`, com `authorization_out_of_scope`. A versão segue a regra do hook (`hookHostVersion`): a em execução nos hosts que a informam (claude, copilot: a detectada), senão a do manifesto enquanto o executável não muda. `trust = pending` dá `false` e `enforce_pending_trust`, também no relatório do `install` (a sonda roda depois da escrita, fora do lock, e uma falha não derruba o install); `UNKNOWN` mantém o valor e avisa `enforce_trust_unverified`. Mais de 100 arquivos em `providers/`: `provider_files_over_limit`.
 
 `detect`: resolve cada binário no `PATH`×`PATHEXT` (`.exe` direto; `.cmd` via `cmd.exe /d /s /c` com argumento fixo `--version`), 5 s; ausente = `present:false`.
 
@@ -535,7 +535,7 @@ CREATE TABLE IF NOT EXISTS hook_injections (session_id TEXT NOT NULL, ref TEXT N
 
 **Claim e prazo:** ao estourar o prazo, `hook-entry` devolve o claim e o lease, para a reentrega produzir o efeito.
 
-**Sync:** digest = sha256 de (nome, bytes) dos JSON de providers, **exceto** os de autorização. Igual ao salvo → não admite. Diferente → `admitContext` (um retry em conflito CAS) e salva o digest. Sem diretório `providers/` → nada. Os arquivos são lidos um a um: o quebrado, ilegível ou inválido no schema é ignorado (`provider_skipped`), os demais são admitidos, e enquanto houver ignorado nenhuma linha `removed:` é emitida. Diretório inválido (link, mais de 100 arquivos) → neutro (`provider_unavailable`, REQ-521).
+**Sync:** digest = sha256 de (nome, bytes) dos JSON de providers, **exceto** os de autorização. Igual ao salvo → não admite. Diferente → `admitContext` (um retry em conflito CAS) e salva o digest. Sem diretório `providers/` → nada. Os arquivos são lidos um a um: o quebrado, ilegível ou inválido no schema é ignorado (`provider_skipped`), os demais são admitidos. A admissão mantém o item cujo arquivo quebra ou some, então `removed:` só sai para remoção real (revogação, dependência invalidada, orçamento). Diretório inválido (link, mais de 100 arquivos) → neutro (`provider_unavailable`, REQ-521). As autorizações são lidas mesmo acima de 100 arquivos: primeiro os de nome com `authorization`, os demais excedentes por até 500 ms; os tetos por arquivo e de 20 MiB continuam.
 
 **Restore bloqueado** (revogada, expirada, revisão divergente): registra `restore_blocked`, não injeta a linha do checkpoint; a projeção dos providers segue. `side_effects_replayed: 0` sempre.
 
@@ -562,7 +562,7 @@ removed: ontology:p-2
 </aether-context>
 ```
 
-Ocorrências de `</aether-context` no conteúdo são escapadas. Só o que coube é marcado como injetado; o que ficou de fora segue no delta do turno seguinte, e só recebe a marca `omitted:` o item que não cabe nem sozinho. Limites: claude `maxChars 10000`; copilot `maxBytes 9500`; codex `maxTokens 2300` (folga sob 2500, contado por `CalibratedLexicalTokenCounter`); antigravity `maxChars 10000` (limite do host não documentado).
+Ocorrências de `</aether-context` no conteúdo são escapadas. Só o que coube é marcado como injetado; o que ficou de fora segue no delta do turno seguinte, e só recebe a marca `omitted:` o item que não cabe nem sozinho, depois que o aviso entrou de fato no texto (mesmo que ele seja o único conteúdo). Remoções que sozinhas não cabem viram `removed: N item(s)`. Limites: claude `maxChars 10000`; copilot `maxBytes 9500`; codex `maxTokens 2300` (folga sob 2500, contado por `CalibratedLexicalTokenCounter`); antigravity `maxChars 10000` (limite do host não documentado).
 
 ### Saída extensa
 
@@ -763,7 +763,7 @@ Dono = agente. Chunks 0, 1, 2, 4, 5 são sequenciais; só o 3 é paralelo (3X = 
 | 89 | 5 | delivery | `design/CAPABILITY_MATRIX_HOSTS.md` | Modify | AT-541 |
 | 90 | 5 | delivery | `tests/unit/host-matrix.test.ts` | Create | AT-541, AT-545, AT-547 |
 | 91 | R1 | fix-b | `src/application/authorization-source.ts` | Create | rodada 1, itens 3, 4 |
-| 92 | R1 | fix-b | `src/cli/provider-files.ts` | Create | rodada 1, itens 3, 4 |
+| 92 | R1 | fix-b | `src/adapters/fixture-providers/provider-files.ts` (era `src/cli/provider-files.ts`) | Create | rodada 1, itens 3, 4; rodada 2, CODE-R5-17 |
 | 93 | R1 | fix-b | `src/contracts/safe-error.ts` | Create | rodada 1, item 5 |
 | 94 | R1 | fix-b | `src/contracts/safe-exec.ts` | Create | rodada 1, item 1 |
 | 95 | R1 | fix-b | `tests/unit/hook-remediation.test.ts` | Create | rodada 1, itens 2, 3, 5, 11, 14, 21, 24 |
@@ -777,6 +777,10 @@ Dono = agente. Chunks 0, 1, 2, 4, 5 são sequenciais; só o 3 é paralelo (3X = 
 | 103 | R1 | fix-c | `src/adapters/hosts/shared/translate.ts` | Create | rodada 1, item 23 |
 | 104 | R1 | fix-c | `tests/unit/architecture.test.ts` | Create | rodada 1, item 23 |
 | 105 | R1 | fix-c | `tests/fixtures/hosts/antigravity/1.6.4/*.json` | Create | rodada 1, item 22 |
+| 106 | R2 | fix-r2 | `src/ports/provider-files.ts` | Create | rodada 2, CODE-R5-17 |
+| 107 | R2 | fix-r2 | `src/adapters/hosts/shared/git-tracking.ts` | Create | rodada 2, DEL-R5-14, SPEC-R5-07, CODE-R5-17 |
+| 108 | R2 | fix-r2 | `tests/unit/r5-round2.test.ts` | Create | rodada 2, itens 1 a 3, 5 a 8, 10 a 14 |
+| 109 | R2 | fix-r2 | `tests/integration/host-enforce-mirror.test.ts` | Create | rodada 2, SPEC-R5-09, DEL-R5-15, DEL-R5-16 |
 
 Ninguém além do dono edita a linha. `tests/helpers/*`, `scripts/e2e/lib.mjs` e tudo do chunk 1 são somente leitura para o chunk 3; defeito no núcleo achado por um agente do chunk 3 é relatado ao orquestrador.
 
@@ -1012,6 +1016,7 @@ Limites não cobertos: campos `powershell`/`bash` em `.claude` não são documen
 | 1.0 | `2026-12-24` | `design-agent` | Versão inicial, após a captura nativa dos 4 hosts |
 | 1.1 | `2026-12-24` | `build-agent` | Revisão independente do piloto (F1–F14): leitura do original pelo blob bruto, versão do host no hook (`runtimeVersion`, `host_binary`), ponteiro em vez de troca sem original ou sem versão provada, claim devolvido no prazo, `.gitignore`, `superseded_entries`, latência por evento. O schema do manifesto 15 ganhou `host_binary` (obrigatório) e `superseded_entries`; o texto em §Contrato é o resumo, o arquivo em `contracts/` é a fonte |
 | 1.2 | `2026-12-24` | `build-agent` | Correções da rodada 1 de validação: porta `host-files.ts`, tipos de capacidade no domínio, helpers comuns dos adapters, comando do Codex com `node` por caminho no Windows, fixtures do Antigravity 1.6.4, `enforce_active` igual ao que o hook faria |
+| 1.3 | `2026-12-24` | `build-agent` | Correções da rodada 2 de validação: `enforce_active` espelha o hook e a confiança, `removed:` sem supressão, autorizações lidas acima de 100 arquivos, leitor único de providers em `adapters/`, consulta ao Git que falha fechada e `uninstall` que não regrava conteúdo estranho |
 
 ## Next Step
 

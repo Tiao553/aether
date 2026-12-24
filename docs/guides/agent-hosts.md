@@ -105,9 +105,11 @@ When you change a file, raise its `revision` (`v1`, `v2`, ...). The next prompt 
 aether contracts validate .aether/providers/handoff.json --schema themis.TaskHandoff/v3
 ```
 
-The injected block is marked as untrusted data, and each host limits its size. Items that do not fit are listed as omitted and follow on the next prompts, without repeating what was already delivered. An item that is too big even on its own is listed once and then left out until you change it.
+The injected block is marked as untrusted data, and each host limits its size. Items that do not fit are listed as omitted and follow on the next prompts, without repeating what was already delivered. An item that is too big even on its own is listed once and then left out until you change it. Removals too many to list are counted (`removed: 400 item(s)`).
 
-A file that cannot be read or parsed, or that fails its schema, is skipped and named in the telemetry (`provider_skipped`, `unreadable_file: <name>`). The other files keep working. While a file is skipped, Aether announces no removal, so a half-saved file does not look deleted. The skipped item itself is missing from a reinjection after compaction until you fix the file.
+A file that cannot be read or parsed, or that fails its schema, is skipped and named in the telemetry (`provider_skipped`, `unreadable_file: <name>`). The other files keep working. A file that breaks or disappears after its item was injected does not make the item look removed: the session keeps it, also in a reinjection after compaction, and `removed:` appears only for a real removal such as a revocation. A new session does not get the item until you fix the file.
+
+With more than 100 JSON files in the folder, nothing new is injected (`provider_unavailable`). Authorization files are still read: those with `authorization` in the name first, the others for up to half a second.
 
 ## See that it works
 
@@ -164,7 +166,7 @@ With `"status": "revoked"`, **every tool call is refused**, with the `authorizat
 
 A file that cannot be read is ignored: the other authorization files still decide. When no readable and valid authorization is left, nothing is blocked.
 
-`aether host status` shows `enforce_active: true` only when blocking can actually happen. Run `install` again without `--enforce` to turn it off.
+`aether host status` shows `enforce_active: true` only when blocking can actually happen. On Codex it stays `false`, with `enforce_pending_trust`, until you approve the hooks. Aether cannot ask Claude Code, Copilot or Antigravity whether they trust the hooks, and a failed Codex check reads the same way: there `status` warns `enforce_trust_unverified`, and **you have to check the trust by hand** (see each host below). Run `install` again without `--enforce` to turn blocking off.
 
 ## Claude Code
 
@@ -246,13 +248,16 @@ To read a stored output, use the path or the `restore:` command that Aether show
 | No telemetry line | The host did not run the hook. Check trust, check that the session started in the project folder, and run `host status` |
 | `reason: not_installed` | `--root` does not point to the project where you installed |
 | `effect: observe`, `reason: nothing_new` | Nothing changed since the last injection, there is no provider file, or their scope does not match |
-| Telemetry shows `provider_skipped` | The named file in `.aether/providers/` is broken or invalid. Run `aether contracts validate` on it |
+| Telemetry shows `provider_skipped` | The named file in `.aether/providers/` is broken or invalid. Check it with `aether contracts validate` and the `--schema` of its kind, from the table above |
 | Telemetry shows `provider_unavailable` | The providers folder cannot be used: it is a link, or it holds more than 100 JSON files |
 | Telemetry shows `payload_too_complex` | The host sent more than 200,000 JSON values in one event. Aether answers without a decision |
 | `database is locked` | Another process holds `.aether/aether.db`. Aether answers without blocking; the next event works when it is released |
 | `status` warns `host_binary_changed` or `host_version_changed` | The host was updated. Run `aether host install` again |
 | `verified: false` | This host version is not proven: no blocking and no replacement |
 | `status` warns `broken_command` | Node.js or Aether moved. Run `aether host install` again |
+| `manifest_corrupt: root mismatch` | The project was moved or renamed. Run `aether host uninstall` for that host, then `aether host install` again with the same flags |
+| `manifest_corrupt: not verifiable with Git` | The folder has a `.git`, but Git is not on `PATH` or cannot read the repository (ownership, damaged index). Fix that and run the command again |
+| `uninstall` warns `previous_content_not_restored` | The saved copy of your settings does not match the file without Aether's entries, so only those entries were removed |
 | `install` fails with exit `6` | Another install is running, or the file holds Aether entries that the manifest does not know. Remove those entries by hand |
 | `install` fails with exit `2` | The host file is not valid JSON, is a link, or is on a network share. Nothing was written |
 

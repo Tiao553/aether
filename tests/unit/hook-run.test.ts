@@ -232,9 +232,11 @@ describe('projection (AT-524, AT-525, AT-526)', () => {
       const base = project(`limit-${Object.keys(limit)[0]}`);
       handoff(`big ${'word '.repeat(400)}`, 'v1', base);
       const block = text(await deliver(prompt('p1'), { base, limit }));
-      expect(block).toBe(''); // nothing fits, so nothing is claimed as delivered
-      const fits = text(await deliver(prompt('p2'), { base }));
-      expect(fits).toContain('word word');
+      expect(block).toContain('omitted (limit): handoff:T-1'); // never fits: said once, nothing delivered
+      expect(block).not.toContain('word word');
+      expect((await deliver(prompt('p2'), { base, limit })).output).toBe('');
+      handoff('small NONCE', 'v2', base);
+      expect(text(await deliver(prompt('p3'), { base, limit: { maxChars: 10_000 } }))).toContain('small NONCE');
     }
     const base = project('partial');
     handoff(`big ${'word '.repeat(400)}`, 'v1', base);

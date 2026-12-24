@@ -101,10 +101,12 @@ export function renderProjection(input: {
 }): Projection | null {
   const { delta, limit, countTokens } = input;
   if (delta.changed.length === 0 && delta.removed.length === 0 && input.notes.length === 0) return null;
-  const tail = [
-    ...delta.removed.map((ref) => `removed: ${oneLine(ref)}`),
-    ...input.notes.map(oneLine),
-  ];
+  const notes = input.notes.map(oneLine);
+  let tail = [...delta.removed.map((ref) => `removed: ${oneLine(ref)}`), ...notes];
+  // Removals that cannot even be listed are counted: they must reach the model and leave the state.
+  if (delta.removed.length > 0 && !fitsLimit(renderBlock(tail), limit, countTokens)) {
+    tail = [`removed: ${delta.removed.length} item(s)`, ...notes];
+  }
   const blocks = delta.changed.map(
     (item) =>
       `[${item.layer}] ${oneLine(item.ref)} ${oneLine(item.source_revision)}\n${escapeDelimiter(canonicalJson(item.content))}`,
@@ -137,16 +139,23 @@ export function renderProjection(input: {
       omitted.push(i);
     }
   }
-  if (included.length === 0 && tail.length === 0) return null;
+  const worthSaying = included.length > 0 || tail.length > 0;
+  if (!worthSaying && !omitted.some(neverFits)) return null;
 
   let text = compose(included, omitted, false);
   if (!fitsLimit(text, limit, countTokens)) text = compose(included, omitted, true);
-  if (!fitsLimit(text, limit, countTokens)) text = compose(included, [], false);
+  let announced = true;
+  if (!fitsLimit(text, limit, countTokens)) {
+    if (!worthSaying) return null;
+    text = compose(included, [], false);
+    announced = false;
+  }
   if (!fitsLimit(text, limit, countTokens)) return null;
   // Whatever was left for later gets no row, so it stays in the delta of the next turn.
   const upserts = delta.changed.flatMap((item, i): [string, string][] => {
     if (included.includes(i)) return [[item.ref, itemDigest(item)]];
-    return neverFits(i) ? [[item.ref, OMITTED_PREFIX + itemDigest(item)]] : [];
+    // Marked only once the notice is really in the text.
+    return announced && neverFits(i) ? [[item.ref, OMITTED_PREFIX + itemDigest(item)]] : [];
   });
   return { text, upserts };
 }

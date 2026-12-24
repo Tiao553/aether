@@ -45,6 +45,7 @@ SQL always uses bound parameters, and `git` runs without a shell. A pre-commit h
 | A tool output points at a file outside the host's output folder | Does not read it; keeps the native output. Network (UNC) and device paths are refused before any file access |
 | A project plants `taskkill.exe`, `node.exe`, `git.exe` or `rg.exe` | Never runs a program from the current directory: system tools are called by full path, others are found on `PATH`, and child processes get `NoDefaultCurrentDirectoryInExePath=1` |
 | A provider or settings file is broken | Reports the file name and position, never its content |
+| An install manifest arrives with the project | Refuses it when Git tracks it, or when there is a `.git` and Git cannot say. `uninstall` removes only Aether hook commands, and writes the saved copy of your settings back only when it says the same as the file without them |
 | Injected context tries to close its own block | Escapes the delimiter and labels the block as untrusted data |
 | A secret is in a prompt, argument or output | Keeps prompts out of telemetry and redacts known patterns in it |
 
@@ -57,14 +58,14 @@ What the hooks do **not** do:
 - **Offloading is not redaction.** `.aether/blobs/` keeps the original output, secrets included, and Antigravity keeps its own copy.
 - **`--enforce` is not a sandbox.** It applies only to proven host versions and when the authorization file can be read. When the hook cannot decide (an error or its internal deadline), the tool runs. If Node.js itself cannot start, Copilot refuses tools. Modes that approve tools on their own are not all covered.
 - **Project hook files hold absolute paths of your machine.** Do not commit them.
-- **The install manifest keeps a copy of your host settings** in `.aether/hosts/`, kept out of Git by `.aether/.gitignore`.
+- **The install manifest keeps a copy of your host settings** in `.aether/hosts/`, kept out of Git by `.aether/.gitignore`. In a folder without Git (a ZIP, a copy) Aether cannot tell where a manifest came from. It can then make `uninstall` remove Aether hooks, or nothing, but it cannot add content to your settings.
 
 ## Size limits
 
 | Input | Limit |
 | :--- | ---: |
 | A request, log, contract, candidate file or stored output | 10 MiB |
-| All provider files together | 100 files, 20 MiB |
+| All provider files together | 100 files, 20 MiB (authorizations are also read past 100 files) |
 | A source file in `ctx read` | 2 MiB |
 | One MCP message | 1 MiB |
 | A full-text query | 1,024 characters, 32 terms |

@@ -14,6 +14,7 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { EXIT_CODES, ProcessError } from '../contracts/exit-codes.js';
+import { safeErrorMessage } from '../contracts/safe-error.js';
 import {
   assertNoSymlinkAncestors,
   assertNotUncPath,
@@ -345,11 +346,10 @@ export function readRegularJsonFileSync(
   try {
     return JSON.parse(raw) as unknown;
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
     throw new ProcessError(
       EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
       'INVALID_SCHEMA_OR_ARGS',
-      `JSON malformado em ${source}: ${message}`,
+      `JSON malformado em ${source}: ${safeErrorMessage(err)}`,
     );
   }
 }
@@ -400,11 +400,10 @@ export async function parseJsonFileOrStdin(
   try {
     return JSON.parse(raw) as unknown;
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
     throw new ProcessError(
       EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
       'INVALID_SCHEMA_OR_ARGS',
-      `JSON malformado em ${source}: ${message}`,
+      `JSON malformado em ${source}: ${safeErrorMessage(err)}`,
     );
   }
 }

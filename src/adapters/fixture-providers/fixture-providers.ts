@@ -82,17 +82,17 @@ function assertRealPathInsideDir(realDir: string, fullPath: string, label: strin
   return realTarget;
 }
 
-export function loadJsonFiles(
-  dir: string,
-  maxFileBytes: number = MAX_CANDIDATE_FILE_BYTES,
-  options: Omit<LoadJsonFilesOptions, 'maxFileBytes'> = {},
-): readonly LoadedFixtureFile[] {
-  if (!existsSync(dir)) {
-    return [];
-  }
-  const maxFiles = options.maxFiles ?? MAX_FIXTURE_FILES;
-  const maxTotalBytes = options.maxTotalBytes ?? MAX_TOTAL_FIXTURE_BYTES;
+export interface JsonDirectory {
+  readonly realDir: string;
+  /** `*.json` names in code unit order. */
+  readonly names: readonly string[];
+}
 
+/** Null when the directory does not exist; throws when it cannot be trusted or listed. */
+export function listJsonDirectory(dir: string): JsonDirectory | null {
+  if (!existsSync(dir)) {
+    return null;
+  }
   let dirStat;
   let realDir: string;
   try {
@@ -115,11 +115,11 @@ export function loadJsonFiles(
     );
   }
 
-  let files: string[];
   try {
-    files = readdirSync(dir)
+    const names = readdirSync(dir)
       .filter((entry) => entry.endsWith('.json'))
       .sort(compareCodeUnits);
+    return { realDir, names };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     throw new ProcessError(
@@ -128,85 +128,126 @@ export function loadJsonFiles(
       `Erro ao listar diretório de fixtures ${dir}: ${msg}`,
     );
   }
+}
 
-  if (files.length > maxFiles) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Diretório de fixtures excede o limite máximo de arquivos (${files.length} > ${maxFiles}).`,
-      [{ file_count: files.length, max_files: maxFiles }],
-    );
-  }
+export interface JsonReadPolicy {
+  readonly maxFileBytes: number;
+  readonly maxTotalBytes: number;
+  /** One file failed a guard: throw to refuse the whole directory, return to skip the file. */
+  readonly reject: (file: string, error: ProcessError) => void;
+  /** Asked before each file; false leaves it and the following ones unread. */
+  readonly more?: (index: number) => boolean;
+}
 
+/** The one reader of a JSON directory: same guards for every caller, the policy decides the outcome. */
+export function readJsonDirectory(
+  dir: string,
+  directory: JsonDirectory,
+  policy: JsonReadPolicy,
+): readonly LoadedFixtureFile[] {
+  const { maxFileBytes, maxTotalBytes } = policy;
   const loaded: LoadedFixtureFile[] = [];
   let totalBytes = 0;
-  for (const file of files) {
-    const fullPath = join(dir, file);
-    let stats;
-    let safePath: string;
+  for (const [index, file] of directory.names.entries()) {
+    if (policy.more && !policy.more(index)) break;
     try {
-      stats = lstatSync(fullPath);
-      if (stats.isSymbolicLink()) {
+      const fullPath = join(dir, file);
+      let stats;
+      let safePath: string;
+      try {
+        stats = lstatSync(fullPath);
+        if (stats.isSymbolicLink()) {
+          throw new ProcessError(
+            EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+            'INVALID_SCHEMA_OR_ARGS',
+            `Symlink proibido no diretório de fixtures: ${file}`,
+          );
+        }
+        if (!stats.isFile()) continue;
+        safePath = assertRealPathInsideDir(directory.realDir, fullPath, `fixture "${file}"`);
+      } catch (err: unknown) {
+        if (err instanceof ProcessError) throw err;
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new ProcessError(
+          EXIT_CODES.OPERATIONAL_FAILURE,
+          'OPERATIONAL_FAILURE',
+          `Erro ao inspecionar fixture ${fullPath}: ${msg}`,
+        );
+      }
+      if (stats.size > maxFileBytes) {
         throw new ProcessError(
           EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
           'INVALID_SCHEMA_OR_ARGS',
-          `Symlink proibido no diretório de fixtures: ${file}`,
+          `Fixture excede o limite máximo permitido (${stats.size} > ${maxFileBytes} bytes): ${file}`,
+          [{ file, size_bytes: stats.size, max_bytes: maxFileBytes }],
         );
       }
-      if (!stats.isFile()) continue;
-      safePath = assertRealPathInsideDir(realDir, fullPath, `fixture "${file}"`);
+      if (totalBytes + stats.size > maxTotalBytes) {
+        const total = totalBytes + stats.size;
+        throw new ProcessError(
+          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+          'INVALID_SCHEMA_OR_ARGS',
+          `Tamanho agregado de fixtures excede o limite máximo (${total} > ${maxTotalBytes} bytes).`,
+          [{ total_bytes: total, max_total_bytes: maxTotalBytes }],
+        );
+      }
+      totalBytes += stats.size;
+      let raw: string;
+      try {
+        raw = readFileSync(safePath, 'utf8');
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new ProcessError(
+          EXIT_CODES.OPERATIONAL_FAILURE,
+          'OPERATIONAL_FAILURE',
+          `Erro ao ler fixture ${fullPath}: ${msg}`,
+        );
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw) as unknown;
+      } catch (err: unknown) {
+        throw new ProcessError(
+          EXIT_CODES.OPERATIONAL_FAILURE,
+          'OPERATIONAL_FAILURE',
+          `Fixture JSON malformada em ${fullPath}: ${safeErrorMessage(err)}`,
+        );
+      }
+      if (isRecord(parsed)) {
+        loaded.push({ file, payload: parsed });
+      }
     } catch (err: unknown) {
-      if (err instanceof ProcessError) throw err;
-      const msg = err instanceof Error ? err.message : String(err);
-      throw new ProcessError(
-        EXIT_CODES.OPERATIONAL_FAILURE,
-        'OPERATIONAL_FAILURE',
-        `Erro ao inspecionar fixture ${fullPath}: ${msg}`,
-      );
-    }
-    if (stats.size > maxFileBytes) {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        `Fixture excede o limite máximo permitido (${stats.size} > ${maxFileBytes} bytes): ${file}`,
-        [{ file, size_bytes: stats.size, max_bytes: maxFileBytes }],
-      );
-    }
-    totalBytes += stats.size;
-    if (totalBytes > maxTotalBytes) {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        `Tamanho agregado de fixtures excede o limite máximo (${totalBytes} > ${maxTotalBytes} bytes).`,
-        [{ total_bytes: totalBytes, max_total_bytes: maxTotalBytes }],
-      );
-    }
-    let raw: string;
-    try {
-      raw = readFileSync(safePath, 'utf8');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      throw new ProcessError(
-        EXIT_CODES.OPERATIONAL_FAILURE,
-        'OPERATIONAL_FAILURE',
-        `Erro ao ler fixture ${fullPath}: ${msg}`,
-      );
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw) as unknown;
-    } catch (err: unknown) {
-      throw new ProcessError(
-        EXIT_CODES.OPERATIONAL_FAILURE,
-        'OPERATIONAL_FAILURE',
-        `Fixture JSON malformada em ${fullPath}: ${safeErrorMessage(err)}`,
-      );
-    }
-    if (isRecord(parsed)) {
-      loaded.push({ file, payload: parsed });
+      if (!(err instanceof ProcessError)) throw err;
+      policy.reject(file, err);
     }
   }
   return loaded;
+}
+
+export function loadJsonFiles(
+  dir: string,
+  maxFileBytes: number = MAX_CANDIDATE_FILE_BYTES,
+  options: Omit<LoadJsonFilesOptions, 'maxFileBytes'> = {},
+): readonly LoadedFixtureFile[] {
+  const directory = listJsonDirectory(dir);
+  if (directory === null) return [];
+  const maxFiles = options.maxFiles ?? MAX_FIXTURE_FILES;
+  const count = directory.names.length;
+  if (count > maxFiles) {
+    throw new ProcessError(
+      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+      'INVALID_SCHEMA_OR_ARGS',
+      `Diretório de fixtures excede o limite máximo de arquivos (${count} > ${maxFiles}).`,
+      [{ file_count: count, max_files: maxFiles }],
+    );
+  }
+  return readJsonDirectory(dir, directory, {
+    maxFileBytes,
+    maxTotalBytes: options.maxTotalBytes ?? MAX_TOTAL_FIXTURE_BYTES,
+    reject: (_file, error) => {
+      throw error;
+    },
+  });
 }
 
 function filterArtifactsByScope(

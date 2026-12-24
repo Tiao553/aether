@@ -1,0 +1,9 @@
+{
+  "service": "aether-ctx-fixture",
+  "mode": "deterministic-d3",
+  "limits": {
+    "maxTokens": 4096,
+    "timeoutMs": 2000
+  },
+  "languages": ["typescript", "javascript", "python", "sql", "rust"]
+}

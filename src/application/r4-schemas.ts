@@ -1,6 +1,6 @@
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
-import addFormatsImport from 'ajv-formats';
 import { EXIT_CODES, ProcessError } from '../contracts/exit-codes.js';
+import { installAjvFormats } from '../contracts/validator.js';
 
 const SCOPE_SCHEMA = {
   type: 'object',
@@ -241,31 +241,6 @@ export const BENCHMARK_REPORT_V1_SCHEMA = {
   },
 } as const;
 
-type FormatsInstaller = (
-  instance: Ajv2020,
-  options?: { readonly formats?: readonly string[]; readonly keywords?: boolean },
-) => unknown;
-
-function installFormats(ajv: Ajv2020): void {
-  const options = { formats: ['date-time', 'uri'], keywords: false };
-  const candidate = addFormatsImport as unknown as
-    | FormatsInstaller
-    | { readonly default?: FormatsInstaller };
-  if (typeof candidate === 'function') {
-    candidate(ajv, options);
-    return;
-  }
-  if (candidate && typeof candidate.default === 'function') {
-    candidate.default(ajv, options);
-    return;
-  }
-  throw new ProcessError(
-    EXIT_CODES.OPERATIONAL_FAILURE,
-    'OPERATIONAL_FAILURE',
-    'Não foi possível inicializar ajv-formats para validadores R4.',
-  );
-}
-
 let cachedAjv: Ajv2020 | undefined;
 let cachedCheckpointValidator: ValidateFunction | undefined;
 let cachedRestoreValidator: ValidateFunction | undefined;
@@ -274,7 +249,7 @@ let cachedBenchmarkValidator: ValidateFunction | undefined;
 function getAjv(): Ajv2020 {
   if (cachedAjv === undefined) {
     cachedAjv = new Ajv2020({ strict: true, allErrors: true, validateFormats: true });
-    installFormats(cachedAjv);
+    installAjvFormats(cachedAjv);
   }
   return cachedAjv;
 }

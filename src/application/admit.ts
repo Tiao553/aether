@@ -147,11 +147,12 @@ export async function admitContext(input: AdmitContextInput): Promise<ContextPro
       );
     }
 
+    // BL-R4-11: uniformiza cross-scope em exit 6 não-vazador (alinhado a window/session).
     if (existingSession && !isScopeEqual(existingSession.scope, req.scope)) {
       throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        'Violação de isolamento de escopo para a sessão solicitada.',
+        EXIT_CODES.OPERATIONAL_FAILURE,
+        'OPERATIONAL_FAILURE',
+        'Sessão não encontrada no escopo autorizado.',
       );
     }
 
@@ -259,9 +260,9 @@ export async function admitContext(input: AdmitContextInput): Promise<ContextPro
     } catch (err: unknown) {
       if (err instanceof ScopeViolationError) {
         throw new ProcessError(
-          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-          'INVALID_SCHEMA_OR_ARGS',
-          err.message,
+          EXIT_CODES.OPERATIONAL_FAILURE,
+          'OPERATIONAL_FAILURE',
+          'Sessão não encontrada no escopo autorizado.',
         );
       }
       const msg = err instanceof Error ? err.message : String(err);

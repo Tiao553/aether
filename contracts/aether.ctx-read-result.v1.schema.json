@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/aether.ctx-read-result.v1.schema.json",
+  "title": "aether.CtxReadResult/v1",
+  "description": "Resultado determinístico (D3) de leitura estrutural ou AST via handle ctx:// com isolamento estrito de AST fora de L0-L3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "uri",
+    "path",
+    "symbol",
+    "language",
+    "extraction_mode",
+    "fallback_reason",
+    "source_revision",
+    "git_dirty",
+    "content_digest",
+    "line_start",
+    "line_end",
+    "byte_start",
+    "byte_end",
+    "estimated_tokens",
+    "truncated",
+    "untrusted_data",
+    "ast_excluded_from_context",
+    "chunk",
+    "content"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aether.CtxReadResult/v1"
+    },
+    "status": {
+      "const": "ok"
+    },
+    "uri": {
+      "type": "string",
+      "minLength": 7,
+      "pattern": "^ctx://"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "symbol": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "language": {
+      "type": "string",
+      "enum": [
+        "typescript",
+        "tsx",
+        "javascript",
+        "python",
+        "sql",
+        "rust",
+        "markdown",
+        "json",
+        "yaml",
+        "log",
+        "text"
+      ]
+    },
+    "extraction_mode": {
+      "type": "string",
+      "enum": [
+        "treesitter_wasm",
+        "structural_fallback",
+        "line_range"
+      ]
+    },
+    "fallback_reason": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "git_dirty": {
+      "type": "boolean"
+    },
+    "content_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "line_start": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "line_end": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "byte_start": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "byte_end": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "estimated_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "untrusted_data": {
+      "const": true
+    },
+    "ast_excluded_from_context": {
+      "const": true
+    },
+    "chunk": {
+      "$ref": "https://olimpo.aether/contracts/aether.chunk-descriptor.v1.schema.json"
+    },
+    "content": {
+      "type": "string"
+    }
+  }
+}

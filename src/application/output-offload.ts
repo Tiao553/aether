@@ -1,14 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { EXIT_CODES, ProcessError } from '../contracts/exit-codes.js';
-import type { ScopeRef } from '../domain/layers.js';
-import type { ModelProfile } from '../domain/token-budget.js';
-import type { BlobStorePort } from '../ports/blob-store.js';
 import {
   validateExclusiveEngine,
   type ExclusiveEngineSelection,
-  type OutputFilter,
-  type OutputFilterEngine,
-  type OutputMetadataExtractor,
+} from '../contracts/sanitizers.js';
+import type { ScopeRef } from '../domain/layers.js';
+import type { ModelProfile } from '../domain/token-budget.js';
+import type { BlobStorePort } from '../ports/blob-store.js';
+import type {
+  OutputFilter,
+  OutputFilterEngine,
+  OutputMetadataExtractor,
 } from '../ports/output-filter.js';
 import type { SqliteStorePort, StoredArtifact } from '../ports/sqlite-store.js';
 import type { TokenCounter } from '../ports/token-counter.js';

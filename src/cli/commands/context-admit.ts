@@ -1,4 +1,3 @@
-import { lstatSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createFixtureProviders } from '../../adapters/fixture-providers/fixture-providers.js';
 import { SqliteStoreAdapter } from '../../adapters/sqlite/sqlite-store.js';
@@ -9,10 +8,16 @@ import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
 import { loadSchemaRegistry, resolvePackageRoot } from '../../contracts/registry.js';
 import { ContractValidator } from '../../contracts/validator.js';
 import type { ContextProjectionPayload } from '../../ports/sqlite-store.js';
-import { assertNotUncPath, resolveDbPath } from '../shared.js';
+import {
+  DEFAULT_DB_RELATIVE_PATH,
+  MAX_CLI_INPUT_BYTES,
+  assertNotUncPath,
+  parseJsonFileOrStdin,
+  resolveDbPath,
+} from '../shared.js';
 
-export const MAX_REQUEST_BYTES = 10 * 1024 * 1024;
-export const DEFAULT_DB_RELATIVE_PATH = join('.aether', 'aether.db');
+export const MAX_REQUEST_BYTES = MAX_CLI_INPUT_BYTES;
+export { DEFAULT_DB_RELATIVE_PATH };
 
 export interface ContextAdmitOptions {
   readonly requestPath: string;
@@ -24,88 +29,6 @@ export interface ContextAdmitOptions {
 }
 
 const sharedMutex = new SessionMutex();
-
-async function readRequestJson(options: ContextAdmitOptions): Promise<unknown> {
-  let raw: string;
-
-  if (options.requestPath === '-') {
-    if (!options.readStdin) {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        'Leitura de stdin ("-") não está disponível neste contexto.',
-      );
-    }
-    raw = await options.readStdin();
-    if (Buffer.byteLength(raw, 'utf8') > MAX_REQUEST_BYTES) {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        `Payload via stdin excede o limite de ${MAX_REQUEST_BYTES} bytes.`,
-      );
-    }
-  } else {
-    assertNotUncPath(options.requestPath, 'request-file');
-    const fullPath = resolve(options.requestPath);
-    let stats;
-    try {
-      stats = lstatSync(fullPath);
-    } catch (err: unknown) {
-      const code = (err as NodeJS.ErrnoException | undefined)?.code;
-      if (code === 'ENOENT' || code === 'ENOTDIR') {
-        throw new ProcessError(
-          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-          'INVALID_SCHEMA_OR_ARGS',
-          `Arquivo de requisição não encontrado: ${options.requestPath}`,
-        );
-      }
-      const message = err instanceof Error ? err.message : String(err);
-      throw new ProcessError(
-        EXIT_CODES.OPERATIONAL_FAILURE,
-        'OPERATIONAL_FAILURE',
-        `Erro de I/O ao inspecionar ${options.requestPath}: ${message}`,
-      );
-    }
-
-    if (stats.isSymbolicLink() || !stats.isFile()) {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        `Caminho de requisição deve ser um arquivo regular (symlinks e diretórios proibidos): ${options.requestPath}`,
-      );
-    }
-
-    if (stats.size > MAX_REQUEST_BYTES) {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        `Arquivo de requisição excede o limite (${stats.size} > ${MAX_REQUEST_BYTES} bytes).`,
-      );
-    }
-
-    try {
-      raw = readFileSync(fullPath, 'utf8');
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      throw new ProcessError(
-        EXIT_CODES.OPERATIONAL_FAILURE,
-        'OPERATIONAL_FAILURE',
-        `Falha ao ler arquivo de requisição ${options.requestPath}: ${message}`,
-      );
-    }
-  }
-
-  try {
-    return JSON.parse(raw) as unknown;
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `JSON malformado na requisição: ${message}`,
-    );
-  }
-}
 
 export async function runContextAdmit(
   options: ContextAdmitOptions,
@@ -119,7 +42,11 @@ export async function runContextAdmit(
     );
   }
 
-  const rawRequest = await readRequestJson(options);
+  const rawRequest = await parseJsonFileOrStdin(options.requestPath, {
+    readStdin: options.readStdin,
+    maxBytes: MAX_REQUEST_BYTES,
+    label: 'requisição',
+  });
   const registry = loadSchemaRegistry(rootDir);
   const validator = new ContractValidator(registry, { eagerCompile: false });
 

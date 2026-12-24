@@ -43,6 +43,77 @@ export interface ReconciliationPlan {
 const INT_REV_RE = /^v?(\d+)$/;
 const SEMVER_REV_RE = /^v?(\d+)\.(\d+)\.(\d+)$/;
 const ISO_TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const GIT_CLEAN_REV_RE = /^git:([0-9a-f]{40})$/;
+const GIT_DIRTY_REV_RE = /^git:([0-9a-f]{40})\+dirty:([0-9a-f]{12})$/;
+const FS_REV_RE = /^fs:([0-9a-f]{12})$/;
+
+export type SourceRevisionComparator = (a: string, b: string) => -1 | 0 | 1 | null;
+
+export type ParsedCtxGitRevision =
+  | { readonly kind: 'git_clean'; readonly sha: string }
+  | { readonly kind: 'git_dirty'; readonly sha: string; readonly dirtyHash: string }
+  | { readonly kind: 'fs'; readonly contentHash: string };
+
+export interface GitRevisionAncestry {
+  /** Predicado puro pré-resolvido pelo adapter (ex.: git merge-base --is-ancestor). */
+  readonly isAncestor?: ((ancestorSha: string, descendantSha: string) => boolean) | undefined;
+  /** Revisão observada diretamente no working tree atual durante este turno. */
+  readonly observedFreshRevision?: string | undefined;
+}
+
+export function parseCtxGitRevision(revision: string): ParsedCtxGitRevision | null {
+  const clean = GIT_CLEAN_REV_RE.exec(revision);
+  if (clean?.[1]) {
+    return { kind: 'git_clean', sha: clean[1] };
+  }
+  const dirty = GIT_DIRTY_REV_RE.exec(revision);
+  if (dirty?.[1] && dirty[2]) {
+    return { kind: 'git_dirty', sha: dirty[1], dirtyHash: dirty[2] };
+  }
+  const fsRev = FS_REV_RE.exec(revision);
+  if (fsRev?.[1]) {
+    return { kind: 'fs', contentHash: fsRev[1] };
+  }
+  return null;
+}
+
+export function compareCtxGitRevisions(
+  a: string,
+  b: string,
+  ancestry: GitRevisionAncestry = {},
+): -1 | 0 | 1 | null {
+  if (a === b) return 0;
+
+  const parsedA = parseCtxGitRevision(a);
+  const parsedB = parseCtxGitRevision(b);
+  if (parsedA === null || parsedB === null) {
+    return compareSourceRevisions(a, b);
+  }
+
+  if (parsedA.kind !== 'fs' && parsedB.kind !== 'fs') {
+    if (parsedA.sha === parsedB.sha) {
+      if (parsedA.kind === 'git_clean' && parsedB.kind === 'git_dirty') return -1;
+      if (parsedA.kind === 'git_dirty' && parsedB.kind === 'git_clean') return 1;
+      if (ancestry.observedFreshRevision === a) return 1;
+      if (ancestry.observedFreshRevision === b) return -1;
+      return null;
+    }
+
+    if (ancestry.isAncestor?.(parsedA.sha, parsedB.sha)) return -1;
+    if (ancestry.isAncestor?.(parsedB.sha, parsedA.sha)) return 1;
+    return null;
+  }
+
+  if (ancestry.observedFreshRevision === a) return 1;
+  if (ancestry.observedFreshRevision === b) return -1;
+  return null;
+}
+
+export function createCtxGitRevisionComparator(
+  ancestry: GitRevisionAncestry = {},
+): SourceRevisionComparator {
+  return (a: string, b: string) => compareCtxGitRevisions(a, b, ancestry);
+}
 
 /**
  * Compara revisões de origem de forma determinística (sem localeCompare):
@@ -145,9 +216,11 @@ export interface ReconcileContextItemsInput {
   readonly existingItems: readonly AdmittedContextItem[];
   readonly candidates: readonly ReconciliationCandidate[];
   readonly requiredRefs: readonly string[];
+  readonly compareRevisions?: SourceRevisionComparator | undefined;
 }
 
 export function reconcileContextItems(input: ReconcileContextItemsInput): ReconciliationPlan {
+  const compareRev = input.compareRevisions ?? compareSourceRevisions;
   const requiredSet = new Set(input.requiredRefs);
   const existingByRef = new Map<string, AdmittedContextItem>();
   for (const item of input.existingItems) {
@@ -222,7 +295,7 @@ export function reconcileContextItems(input: ReconcileContextItemsInput): Reconc
           revocationApplies = true;
           break;
         }
-        const cmp = compareSourceRevisions(revCand.draft.source_revision, existing.source_revision);
+        const cmp = compareRev(revCand.draft.source_revision, existing.source_revision);
         if (cmp === null || cmp >= 0) {
           chosenRevoked = revCand;
           revocationApplies = true;
@@ -291,7 +364,7 @@ export function reconcileContextItems(input: ReconcileContextItemsInput): Reconc
 
     for (let i = 1; i < validCandidates.length; i += 1) {
       const next = validCandidates[i] as ContextItemDraft;
-      const cmp = compareSourceRevisions(next.source_revision, winner.source_revision);
+      const cmp = compareRev(next.source_revision, winner.source_revision);
       if (cmp === 0) {
         if (next.digest !== winner.digest) {
           intraBatchConflict = true;
@@ -344,7 +417,7 @@ export function reconcileContextItems(input: ReconcileContextItemsInput): Reconc
     }
 
     // 5. Reconciliação contra item persistido.
-    const cmp = compareSourceRevisions(winner.source_revision, existing.source_revision);
+    const cmp = compareRev(winner.source_revision, existing.source_revision);
     if (cmp === 0) {
       if (winner.digest === existing.digest) {
         actions.push({ ref, action: 'deduplicate' });

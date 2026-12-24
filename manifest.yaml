@@ -1,5 +1,5 @@
 name: aether
-cli_version: 0.4.1
+cli_version: 0.5.0
 ecosystem: olimpo
 contract_standard: r05.local.v1
 json_schema_draft: "https://json-schema.org/draft/2020-12/schema"
@@ -29,14 +29,19 @@ commands:
       description: "Inspeciona métricas de orçamento TCP/AIMD, Lacuna e razão de prefixo L0+L1"
     - id: "window maintain"
       description: "Executa step AIMD/micro_fold exclusivo em L3 com CAS e sinalização COMPACTION D3"
+  active_r3:
+    - id: "ctx read"
+      description: "Lê recorte determinístico (D3) via handle ctx:// (AST web-tree-sitter WASM ou fallback estrutural) com frescor Git"
+    - id: "mcp serve --read-only"
+      description: "Expõe servidor MCP read-only opt-in via stdio JSON-RPC 2.0 (estritamente ctx_read e output_restore)"
+    - id: "output gc"
+      description: "Executa garbage collection mark-and-sweep de blobs órfãos e .tmp expirados preservando 100% dos artefatos referenciados"
   active_r4:
     - id: "session checkpoint|restore"
       description: "Persiste snapshots determinísticos D3 e restaura sessão com revalidação de TaskAuthorization/v3"
     - id: "benchmark run"
       description: "Executa benchmark reproduzível sobre fixtures F1-A com UNKNOWN explícito e mapeamento OTel"
-  planned:
-    - id: "ctx read"
-      round: R3
+  planned: []
 contracts:
   - id: "r05.Envelope/v1"
     file: "contracts/r05.envelope.v1.schema.json"
@@ -90,6 +95,10 @@ contracts:
     file: "contracts/aether.comparative-benchmark-report.v1.schema.json"
     producer: "aether"
     consumer: "telemetry"
+  - id: "aether.CtxReadResult/v1"
+    file: "contracts/aether.ctx-read-result.v1.schema.json"
+    producer: "aether"
+    consumer: "harness"
 exit_codes:
   0: OK
   2: INVALID_SCHEMA_OR_ARGS

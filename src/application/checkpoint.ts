@@ -20,7 +20,7 @@ import {
 import type { ScopeRef, WindowState } from '../domain/layers.js';
 import { computePrefixDigest } from '../domain/prefix-stability.js';
 import type { SqliteStorePort } from '../ports/sqlite-store.js';
-import type { TelemetrySinkPort } from '../ports/telemetry-sink.js';
+import type { TelemetryEmitResult, TelemetrySinkPort } from '../ports/telemetry-sink.js';
 import { assertValidCheckpointResult } from './r4-schemas.js';
 import type { SessionMutex } from './session-mutex.js';
 
@@ -59,6 +59,7 @@ export interface CreateCheckpointInput {
   readonly mutex: SessionMutex;
   readonly telemetrySink?: TelemetrySinkPort | undefined;
   readonly telemetryEventId?: string | undefined;
+  readonly onTelemetryEmit?: ((result: TelemetryEmitResult) => void) | undefined;
 }
 
 export function assertValidAvailableB(availableB: number | undefined): void {
@@ -284,7 +285,7 @@ export async function createCheckpoint(input: CreateCheckpointInput): Promise<Ch
       const activeTokens = items.reduce((sum, item) => sum + item.tokens, 0);
       // Evolução para lacuna_tokens: ObservableInt / persistência de available_b em window_states: BL-R4-12.
       const lacunaTokens = resolveSessionLacunaTokens(activeTokens, effectiveAvailableB);
-      input.telemetrySink.emit({
+      const emitResult = input.telemetrySink.emit({
         schema: 'aether.MetricEvent/v1',
         event_id: input.telemetryEventId ?? `met-cp-${checkpointId}`,
         session_id: session.session_id,
@@ -297,6 +298,7 @@ export async function createCheckpoint(input: CreateCheckpointInput): Promise<Ch
         restore_count: 'UNKNOWN',
         scope: session.scope,
       });
+      input.onTelemetryEmit?.(emitResult);
     }
 
     return result;

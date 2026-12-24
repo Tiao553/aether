@@ -46,7 +46,7 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
     expect(elapsedMs).toBeLessThan(500);
     const parsed = JSON.parse(stdout) as Record<string, unknown>;
     expect(parsed['status']).toBe('ok');
-    expect(parsed['cli_version']).toBe('0.4.1');
+    expect(parsed['cli_version']).toBe('0.5.0');
     expect(parsed['platform']).toBe(process.platform);
     expect(parsed['node_version']).toBe(process.version);
     expect(parsed['node_min']).toBe('24.0.0');
@@ -55,19 +55,19 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
     expect(sqlite['driver']).toBe('node:sqlite');
     expect(sqlite['fts5']).toBe(true);
     const contracts = parsed['contracts'] as Record<string, unknown>;
-    expect(contracts['loaded']).toBe(13);
+    expect(contracts['loaded']).toBe(14);
     expect(contracts['draft_2020_12_verified']).toBe(true);
     expect(contracts['strict_compiled']).toBe(false);
   });
 
-  it('AT-001b: doctor --strict-compile --json compiles all 13 schemas with Ajv2020 strict', async () => {
+  it('AT-001b: doctor --strict-compile --json compiles all 14 schemas with Ajv2020 strict', async () => {
     const cap = captureIo();
     const code = await runCli(['doctor', '--strict-compile', '--json'], cap.io, ROOT);
     expect(code).toBe(EXIT_CODES.OK);
     expect(cap.stderr()).toBe('');
     const parsed = JSON.parse(cap.stdout()) as Record<string, unknown>;
     const contracts = parsed['contracts'] as Record<string, unknown>;
-    expect(contracts['loaded']).toBe(13);
+    expect(contracts['loaded']).toBe(14);
     expect(contracts['draft_2020_12_verified']).toBe(true);
     expect(contracts['strict_compiled']).toBe(true);
   });
@@ -106,7 +106,7 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
     expect(Array.isArray(commands.active_r1)).toBe(true);
     expect(commands.active_r1.length).toBe(1);
     expect(Array.isArray(parsed['contracts'])).toBe(true);
-    expect((parsed['contracts'] as unknown[]).length).toBe(13);
+    expect((parsed['contracts'] as unknown[]).length).toBe(14);
     expect(Array.isArray(parsed['exit_codes'])).toBe(true);
     expect((parsed['exit_codes'] as unknown[]).length).toBe(6);
   });
@@ -242,7 +242,7 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
       const code = await runCli(argv, cap.io, ROOT);
       expect(code).toBe(EXIT_CODES.OK);
       expect(cap.stderr()).toBe('');
-      expect(cap.stdout()).toContain('aether 0.4.1');
+      expect(cap.stdout()).toContain('aether 0.5.0');
       expect(cap.stdout()).toContain('Comandos:');
       expect(cap.stdout()).toContain('contracts list');
     }
@@ -253,7 +253,7 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
     const helpJson = JSON.parse(helpJsonCap.stdout()) as { schema: string; topic: string; cli_version: string };
     expect(helpJson.schema).toBe('aether.HelpReport/v1');
     expect(helpJson.topic).toBe('root');
-    expect(helpJson.cli_version).toBe('0.4.1');
+    expect(helpJson.cli_version).toBe('0.5.0');
 
     // Version invocations
     for (const argv of [['--version'], ['-v'], ['-V'], ['version']] as const) {
@@ -261,7 +261,7 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
       const code = await runCli(argv, cap.io, ROOT);
       expect(code).toBe(EXIT_CODES.OK);
       expect(cap.stderr()).toBe('');
-      expect(cap.stdout()).toContain('aether 0.4.1');
+      expect(cap.stdout()).toContain('aether 0.5.0');
     }
 
     const verJsonCap = captureIo();
@@ -269,7 +269,7 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
     expect(verJsonCap.stderr()).toBe('');
     const verJson = JSON.parse(verJsonCap.stdout()) as { schema: string; cli_version: string };
     expect(verJson.schema).toBe('aether.VersionReport/v1');
-    expect(verJson.cli_version).toBe('0.4.1');
+    expect(verJson.cli_version).toBe('0.5.0');
 
     // Per-subcommand help (including before required positional in contracts validate)
     const subHelpCases: readonly (readonly string[])[] = [
@@ -284,6 +284,14 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
       ['context', 'admit', '--help'],
       ['help', 'context', 'admit'],
       ['help', 'contracts', 'validate'],
+      ['ctx'],
+      ['ctx', '--help'],
+      ['ctx', 'read', '--help'],
+      ['mcp'],
+      ['mcp', '--help'],
+      ['mcp', 'serve', '--help'],
+      ['help', 'ctx', 'read'],
+      ['help', 'mcp', 'serve'],
       ['version', '--help'],
     ];
     for (const argv of subHelpCases) {
@@ -306,8 +314,8 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
     expect(listJsonCap.stderr()).toBe('');
     const listJson = JSON.parse(listJsonCap.stdout()) as { schema: string; count: number; contracts: unknown[] };
     expect(listJson.schema).toBe('aether.ContractsListReport/v1');
-    expect(listJson.count).toBe(13);
-    expect(listJson.contracts.length).toBe(13);
+    expect(listJson.count).toBe(14);
+    expect(listJson.contracts.length).toBe(14);
 
     // Unknown help topic -> exit 2
     const badHelpCap = captureIo();
@@ -322,6 +330,6 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
 
     const verSub = await execFileAsync(process.execPath, [BIN_PATH, '--version']);
     expect(verSub.stderr).toBe('');
-    expect(verSub.stdout).toContain('aether 0.4.1');
+    expect(verSub.stdout).toContain('aether 0.5.0');
   });
 });

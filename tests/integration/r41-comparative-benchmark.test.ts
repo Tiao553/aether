@@ -14,6 +14,7 @@ import {
   runComparativeBenchmark,
   type ComparativeBenchmarkReport,
 } from '../../src/application/benchmark.js';
+import { createFsBenchmarkFixtureLoader } from '../../src/cli/commands/benchmark.js';
 import { runCli } from '../../src/cli/index.js';
 import { EXIT_CODES } from '../../src/contracts/exit-codes.js';
 import { loadSchemaRegistry, resolvePackageRoot } from '../../src/contracts/registry.js';
@@ -61,7 +62,7 @@ describe('R4.1 Section 10 & GAP-05: 5-turn replay, comparative 4x12 benchmark & 
       const replay = await replaySessionPressureTrace({
         trace,
         baseRequest,
-        fixturesRootDir: ASSETS_DIR,
+        loadBenchmarkFixtures: createFsBenchmarkFixtureLoader(ASSETS_DIR),
         runTimestamp: '2026-12-23T12:00:00.000Z',
         validator,
         store,
@@ -163,7 +164,7 @@ describe('R4.1 Section 10 & GAP-05: 5-turn replay, comparative 4x12 benchmark & 
       });
 
       const report = await runComparativeBenchmark({
-        fixturesRootDir: ASSETS_DIR,
+        loadBenchmarkFixtures: createFsBenchmarkFixtureLoader(ASSETS_DIR),
         nowIso: '2026-12-23T12:00:00.000Z',
         validator,
         store,
@@ -216,7 +217,7 @@ describe('R4.1 Section 10 & GAP-05: 5-turn replay, comparative 4x12 benchmark & 
       const unobsStore = new SqliteStoreAdapter(join(tempDir, 'cmp-unobs.db'));
       try {
         const unobsReport = await runComparativeBenchmark({
-          fixturesRootDir: ASSETS_DIR,
+          loadBenchmarkFixtures: createFsBenchmarkFixtureLoader(ASSETS_DIR),
           nowIso: '2026-12-23T12:00:00.000Z',
           validator,
           store: unobsStore,

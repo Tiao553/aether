@@ -1,5 +1,3 @@
-import { lstatSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { AtomicBlobStore } from '../../adapters/blob/atomic-blob-store.js';
 import { createOutputFilter } from '../../adapters/output-filter/registry.js';
 import { SqliteStoreAdapter } from '../../adapters/sqlite/sqlite-store.js';
@@ -12,14 +10,15 @@ import {
   type WindowMaintainReport,
 } from '../../application/window-control.js';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
+import { validateExclusiveEngine } from '../../contracts/sanitizers.js';
 import type { ModelProfile } from '../../domain/token-budget.js';
-import { validateExclusiveEngine } from '../../ports/output-filter.js';
 import {
   DEFAULT_BLOB_DIR_RELATIVE_PATH,
   DEFAULT_DB_RELATIVE_PATH,
   buildScope,
   parseFloatFlag,
   parseIntFlag,
+  readRegularJsonFileSync,
   resolveBlobDir,
   resolveDbPath,
 } from '../shared.js';
@@ -35,36 +34,11 @@ function resolveModelProfile(options: {
   readonly lacunaRatio?: string | undefined;
 }): ModelProfile {
   if (options.profilePath !== undefined) {
-    const fullPath = resolve(options.profilePath);
-    let stats;
-    try {
-      stats = lstatSync(fullPath);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        `Arquivo --profile inválido ou não encontrado: ${msg}`,
-      );
-    }
-    if (stats.isSymbolicLink() || !stats.isFile() || stats.size > 1024 * 1024) {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        'Arquivo --profile inválido, symlink proibido ou acima de 1 MiB.',
-      );
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(readFileSync(fullPath, 'utf8')) as unknown;
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        `JSON inválido em --profile: ${msg}`,
-      );
-    }
+    // BL-R4-07 & BL-R41-01: delega leitura segura (UNC + ancestral symlink + tamanho <= 1 MiB) a shared.ts.
+    const parsed = readRegularJsonFileSync(options.profilePath, {
+      maxBytes: 1024 * 1024,
+      label: '--profile',
+    });
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new ProcessError(
         EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
@@ -160,7 +134,6 @@ export interface WindowMaintainCliOptions {
   readonly inputLimit?: string | undefined;
   readonly outputReserve?: string | undefined;
   readonly lacunaRatio?: string | undefined;
-  readonly engine?: string | undefined;
   readonly engines?: readonly string[] | undefined;
   readonly snip?: boolean | undefined;
   readonly rtk?: boolean | undefined;
@@ -187,7 +160,6 @@ export async function runWindowMaintain(
     );
   }
   const engine = validateExclusiveEngine({
-    engineFlag: options.engine,
     engines: options.engines,
     snip: options.snip,
     rtk: options.rtk,

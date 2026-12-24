@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { DomainDecisionError, EXIT_CODES, ProcessError } from '../contracts/exit-codes.js';
-import {
-  isScopeEqual,
-  type AdmittedContextItem,
-  type OmissionRecord,
-  type ScopeRef,
-  type WindowState,
+import { isExactScopeEqual } from '../domain/authorization.js';
+import type {
+  AdmittedContextItem,
+  OmissionRecord,
+  ScopeRef,
+  WindowState,
 } from '../domain/layers.js';
 import { computeLacunaThresholds } from '../domain/lacuna-policy.js';
 import { computePrefixDigest } from '../domain/prefix-stability.js';
@@ -213,8 +213,8 @@ export function inspectWindow(input: WindowInspectInput): WindowInspectReport {
   const config = input.config ?? DEFAULT_TCP_WINDOW_CONFIG;
 
   const session = input.store.getSession(input.sessionId);
-  // BL-R2-09: lookup não-vazador (exit 6 idêntico para inexistente ou cross-scope).
-  if (!session || !isScopeEqual(session.scope, input.scope)) {
+  // BL-R2-09 & BL-R4-06: lookup não-vazador com escopo exato (workspace_id + project_id + role).
+  if (!session || !isExactScopeEqual(session.scope, input.scope)) {
     throw new ProcessError(
       EXIT_CODES.OPERATIONAL_FAILURE,
       'OPERATIONAL_FAILURE',
@@ -275,8 +275,8 @@ export async function maintainWindow(input: WindowMaintainInput): Promise<Window
 
   return input.mutex.runExclusive(input.sessionId, async () => {
     const session = input.store.getSession(input.sessionId);
-    // BL-R2-09: lookup não-vazador (exit 6 idêntico para inexistente ou cross-scope).
-    if (!session || !isScopeEqual(session.scope, input.scope)) {
+    // BL-R2-09 & BL-R4-06: lookup não-vazador com escopo exato (workspace_id + project_id + role).
+    if (!session || !isExactScopeEqual(session.scope, input.scope)) {
       throw new ProcessError(
         EXIT_CODES.OPERATIONAL_FAILURE,
         'OPERATIONAL_FAILURE',

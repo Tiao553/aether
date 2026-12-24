@@ -16,18 +16,23 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
+import { formatArtifactUri, parseArtifactUri } from '../../contracts/sanitizers.js';
 import { compareCodeUnits } from '../../domain/prefix-stability.js';
-import {
-  formatArtifactUri,
-  parseArtifactUri,
-  type BlobGetResult,
-  type BlobPutResult,
-  type BlobStorePort,
+import type {
+  BlobGetResult,
+  BlobPutResult,
+  BlobStorePort,
+  StoredBlobEntry,
 } from '../../ports/blob-store.js';
 
 export const DEFAULT_MAX_RETRIES = 5;
 export const DEFAULT_RETRY_DELAYS_MS: readonly number[] = [15, 30, 60, 120, 240];
 export const DEFAULT_ORPHAN_MAX_AGE_MS = 60_000;
+export const DEFAULT_MAX_BLOB_BYTES = 10 * 1024 * 1024;
+
+const BLOB_REL_PATH_RE = /^objects\/([0-9a-f]{2})\/([0-9a-f]{64})\.blob$/;
+const SHARD_DIR_RE = /^[0-9a-f]{2}$/;
+const BLOB_FILE_RE = /^([0-9a-f]{64})\.blob$/;
 
 const WINDOWS_UNC_RE = /^\\\\/;
 const TRANSIENT_NTFS_CODES = new Set(['EPERM', 'EBUSY']);
@@ -40,6 +45,7 @@ export interface AtomicBlobStoreFsHooks {
 
 export interface AtomicBlobStoreOptions {
   readonly rootDir: string;
+  readonly maxBytes?: number;
   readonly maxRetries?: number;
   readonly retryDelaysMs?: readonly number[];
   readonly fsHooks?: AtomicBlobStoreFsHooks;
@@ -142,6 +148,7 @@ export class AtomicBlobStore implements BlobStorePort {
   private readonly rootDir: string;
   private readonly objectsDir: string;
   private readonly tmpDir: string;
+  private readonly maxBytes: number;
   private readonly maxRetries: number;
   private readonly retryDelaysMs: readonly number[];
   private readonly renameFn: (oldPath: string, newPath: string) => void;
@@ -152,9 +159,20 @@ export class AtomicBlobStore implements BlobStorePort {
 
   constructor(options: AtomicBlobStoreOptions) {
     assertNotUnc(options.rootDir, 'Blob Store');
+    if (
+      options.maxBytes !== undefined &&
+      (!Number.isInteger(options.maxBytes) || options.maxBytes <= 0)
+    ) {
+      throw new ProcessError(
+        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+        'INVALID_SCHEMA_OR_ARGS',
+        `maxBytes inválido para Blob Store (esperado inteiro > 0): ${String(options.maxBytes)}`,
+      );
+    }
     this.rootDir = resolve(options.rootDir);
     this.objectsDir = join(this.rootDir, 'objects');
     this.tmpDir = join(this.rootDir, 'tmp');
+    this.maxBytes = options.maxBytes ?? DEFAULT_MAX_BLOB_BYTES;
     this.maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
     this.retryDelaysMs = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
     this.renameFn = options.fsHooks?.renameSync ?? renameSync;
@@ -188,6 +206,16 @@ export class AtomicBlobStore implements BlobStorePort {
   }
 
   put(raw: Buffer): BlobPutResult {
+    // BL-R2-12: valida teto programático de payload antes de qualquer I/O em disco.
+    if (raw.byteLength > this.maxBytes) {
+      throw new ProcessError(
+        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+        'INVALID_SCHEMA_OR_ARGS',
+        `Payload excede o limite máximo do Blob Store (${raw.byteLength} > ${this.maxBytes} bytes).`,
+        [{ byte_size: raw.byteLength, max_bytes: this.maxBytes }],
+      );
+    }
+
     const sha256 = sha256Hex(raw);
     const artifactUri = formatArtifactUri(sha256);
     const shard = sha256.slice(0, 2);
@@ -423,6 +451,149 @@ export class AtomicBlobStore implements BlobStorePort {
           ? 'UNKNOWN'
           : Number((this.putDedupHits / this.putTotal).toFixed(6)),
     };
+  }
+
+  listBlobs(): readonly StoredBlobEntry[] {
+    if (!existsSync(this.objectsDir)) {
+      return [];
+    }
+    const objStat = lstatSync(this.objectsDir);
+    if (objStat.isSymbolicLink() || !objStat.isDirectory()) {
+      throw new ProcessError(
+        EXIT_CODES.OPERATIONAL_FAILURE,
+        'OPERATIONAL_FAILURE',
+        'Diretório objects do Blob Store é inválido ou symlink proibido.',
+      );
+    }
+    const objectsReal = realpathSync(this.objectsDir);
+    const shards = readdirSync(objectsReal).sort(compareCodeUnits);
+    const results: StoredBlobEntry[] = [];
+
+    for (const shard of shards) {
+      if (!SHARD_DIR_RE.test(shard)) continue;
+      const shardPath = join(objectsReal, shard);
+      let shardStat;
+      try {
+        shardStat = lstatSync(shardPath);
+      } catch {
+        continue;
+      }
+      if (shardStat.isSymbolicLink() || !shardStat.isDirectory()) {
+        continue;
+      }
+      const shardReal = assertContainedRealPath(objectsReal, shardPath, `shard ${shard}`);
+      const files = readdirSync(shardReal).sort(compareCodeUnits);
+      for (const file of files) {
+        const match = BLOB_FILE_RE.exec(file);
+        if (!match || !match[1]) continue;
+        const sha256 = match[1];
+        if (sha256.slice(0, 2) !== shard) continue;
+        const fullPath = join(shardReal, file);
+        let fileStat;
+        try {
+          fileStat = lstatSync(fullPath);
+        } catch {
+          continue;
+        }
+        if (fileStat.isSymbolicLink() || !fileStat.isFile()) {
+          continue;
+        }
+        assertContainedRealPath(objectsReal, fullPath, `blob ${sha256}`);
+        results.push({
+          blob_rel_path: `objects/${shard}/${sha256}.blob`,
+          sha256,
+          byte_size: fileStat.size,
+          mtime_ms: fileStat.mtimeMs,
+        });
+      }
+    }
+
+    results.sort((a, b) => compareCodeUnits(a.blob_rel_path, b.blob_rel_path));
+    return results;
+  }
+
+  deleteBlob(blobRelPath: string): boolean {
+    const match = BLOB_REL_PATH_RE.exec(blobRelPath);
+    if (!match || !match[1] || !match[2] || match[2].slice(0, 2) !== match[1]) {
+      throw new ProcessError(
+        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+        'INVALID_SCHEMA_OR_ARGS',
+        `Caminho relativo de blob inválido para remoção: "${blobRelPath}"`,
+      );
+    }
+    if (!existsSync(this.objectsDir)) {
+      return false;
+    }
+    const objStat = lstatSync(this.objectsDir);
+    if (objStat.isSymbolicLink() || !objStat.isDirectory()) {
+      throw new ProcessError(
+        EXIT_CODES.OPERATIONAL_FAILURE,
+        'OPERATIONAL_FAILURE',
+        'Diretório objects do Blob Store é inválido ou symlink proibido.',
+      );
+    }
+    const objectsReal = realpathSync(this.objectsDir);
+    const fullPath = join(this.objectsDir, match[1], `${match[2]}.blob`);
+    if (!existsSync(fullPath)) {
+      return false;
+    }
+    const stat = lstatSync(fullPath);
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      throw new ProcessError(
+        EXIT_CODES.OPERATIONAL_FAILURE,
+        'OPERATIONAL_FAILURE',
+        `Blob alvo de GC inválido ou symlink proibido: ${blobRelPath}`,
+      );
+    }
+    const safePath = assertContainedRealPath(objectsReal, fullPath, blobRelPath);
+    try {
+      unlinkSync(safePath);
+      return true;
+    } catch (err: unknown) {
+      const code = getErrnoCode(err);
+      if (code === 'ENOENT') {
+        return false;
+      }
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new ProcessError(
+        EXIT_CODES.OPERATIONAL_FAILURE,
+        'OPERATIONAL_FAILURE',
+        `Falha ao remover blob órfão ${blobRelPath}: ${msg}`,
+      );
+    }
+  }
+
+  listOrphanTemps(maxAgeMs: number = DEFAULT_ORPHAN_MAX_AGE_MS): readonly string[] {
+    if (!existsSync(this.tmpDir)) {
+      return [];
+    }
+    const stat = lstatSync(this.tmpDir);
+    if (stat.isSymbolicLink() || !stat.isDirectory()) {
+      return [];
+    }
+    const tmpReal = realpathSync(this.tmpDir);
+    const entries = readdirSync(tmpReal).sort(compareCodeUnits);
+    const now = Date.now();
+    const candidates: string[] = [];
+
+    for (const entry of entries) {
+      if (!entry.endsWith('.tmp')) continue;
+      const fullPath = join(tmpReal, entry);
+      let entryStat;
+      try {
+        entryStat = lstatSync(fullPath);
+      } catch {
+        continue;
+      }
+      if (entryStat.isSymbolicLink() || !entryStat.isFile()) {
+        continue;
+      }
+      if (now - entryStat.mtimeMs >= maxAgeMs) {
+        candidates.push(entry);
+      }
+    }
+
+    return candidates;
   }
 
   cleanupOrphanTemps(maxAgeMs: number = DEFAULT_ORPHAN_MAX_AGE_MS): number {

@@ -16,6 +16,33 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 - `README.md` reformulado como página principal pública com hero banner, badges de CI/Docs/versão/testes, diagramas embutidos, índice de documentação e correção do exemplo de `stdin` em `aether context admit` (argumento posicional `-` no lugar de `--stdin`).
 
+## [0.5.0-r3] - 2026-12-24
+
+### Added
+
+- **Round 3 (`R3-CTX-DATA-PLANE` / `AE-03`) — Onda 2 (Plano de Dados `CTX`, `100% D3`):** tags `r3-ctx-data-plane` / `v0.5.0-r3`, veredito `/validate PASS 96.61/100` (5-dim) / `96.29/100` (3-crew), `0` Critical/High/Medium, zero waivers, com `18/18` itens residuais de backlog fechados.
+- **Adapter `ctx_treesitter` (`src/adapters/ctx/`, `scripts/copy-wasm-grammars.mjs` — `ADR-009`):** implementação do port congelado `CodeProvider` usando `web-tree-sitter@^0.27.3` WASM *lazy-loaded* (`0` `node-gyp`), `6` gramáticas ABI-15 MIT empacotadas em `dist/grammars/` (`typescript`, `tsx`, `javascript`, `python`, `rust`, `sql` + `LICENSE.tree-sitter-wasm`) a partir de `tree-sitter-wasm` (`devDependencies`), `tree.delete()`/`parser.delete()` em `finally` e fallback estrutural puro (`structural-chunker.ts`).
+- **Busca lexical `ripgrep` + fallback Node puro (`src/adapters/ctx/ripgrep-search.ts`):** `rg --json --no-follow --fixed-strings` (`shell: false`, timeout rígido, `stdio` `['ignore', 'pipe', 'ignore']`) com fallback determinístico em Node puro, contenção de symlinks e ordenação `compareCodeUnits`.
+- **Frescor Git & `reconciliation.ts` (`src/adapters/ctx/git-freshness.ts`, `src/domain/ctx-uri.ts`, `src/domain/reconciliation.ts`):** resolução `ctx://<path>[#<symbol>|#L<start>-L<end>]`, estados `git:<sha>`, `git:<sha>+dirty:<sha12>` e `fs:<sha12>`, flag `--expected-git-rev` (exit `3` `stale_git_revision`) e comparador puro integrado ao CAS SQLite.
+- **CLI `aether ctx read` e contrato aditivo `aether.CtxReadResult/v1` (`src/application/ctx-read.ts`, `src/cli/commands/ctx.ts`, `contracts/aether.ctx-read-result.v1.schema.json`):** `14` schemas registrados no total (`9` R0 + `4` R4.1 byte-a-byte intactos + `1` R3 aditivo), `untrusted_data: true`, `ast_excluded_from_context: true`, cold start `< 500ms` e `stderr === ''` em exit `0`.
+- **Servidor MCP read-only *opt-in* (`src/adapters/mcp/mcp-readonly-server.ts`, `src/cli/commands/mcp.ts`):** servidor zero-dependências JSON-RPC 2.0 sobre `stdio` (`aether mcp serve --read-only`), expondo apenas `ctx_read` e `output_restore` (`readOnlyHint: true`, `output_restore` `limit <= 50`), escopo/raiz fixados no startup e cap de `1 MiB`/linha.
+- **Garbage Collection de blobs (`src/application/output-gc.ts`, `aether output gc` — `BL-R2-11`):** mark-and-sweep determinístico com `--dry-run` e `--max-temp-age-ms`, preservando 100% dos blobs referenciados no SQLite.
+- **Módulos compartilhados de segurança e fixtures (`src/contracts/path-safety.ts`, `src/contracts/sanitizers.ts`, `tests/fixtures/ctx-repo/`, `design/ADR-009-ctx-data-plane-wasm-treesitter-and-mcp-readonly.md`):** `36/36` suítes e `150/150` testes Vitest (`AT-301..AT-320` + negativos `DEL-R3-01`/`BL-R4-08`), `RUNBOOK_R3_CTX_DATA_PLANE.md` e `SHIPPED_2026-12-24.md` em `.agents/sdd/archive/R3-CTX-DATA-PLANE/`.
+
+### Changed
+
+- Versão da CLI elevada de `0.4.1` para `0.5.0` (`package.json`, `package-lock.json`, `manifest.yaml`, `src/adapters/mcp/mcp-readonly-server.ts`, `tests/unit/cli.test.ts`), registrando `commands.active_r3` (`ctx read`, `mcp serve --read-only`, `output gc`) e `aether.CtxReadResult/v1` em `manifest.yaml`.
+- Fechados todos os `18/18` itens residuais de backlog (`BL-R2-06, 11..15`, `BL-R4-03..11, 13..14`, `BL-R41-01`): `BlobStorePort.getStats()` obrigatório, `BenchmarkFixtureLoader` DI (zero `node:fs`/`node:path` em `src/application/benchmark.ts`), escrita atômica em `--output`, lockfile cooperativo `.rollback.lock`, `isExactScopeEqual` em `window`, streaming em lotes em `seedSeenTelemetryEvents` (`20 MiB`), contagem `{ written }` de telemetria, deduplicação de `verify:r4` em `.github/workflows/ci.yml`, regexes compartilhadas em `metadata-extractor.ts`, `maxBytes` (10 MiB) em `AtomicBlobStore`, helper `parseIntFlag` em `output restore --limit` e `engines` unificado.
+- `scripts/run-gate.mjs` e `scripts/verify-pack.mjs` atualizados para validar `14` contratos, `6` `.wasm` + `LICENSE.tree-sitter-wasm`, `0` `.node`, `0` BPE/`tree-sitter-wasm` em `dist/`, `13/13` grupos CLI e `24` smokes reais em instalação limpa `--omit=dev`.
+- `README.md` e `design/ROUND_CONTROL.md` atualizados refletindo `R3 SHIPPED` (`v0.5.0-r3`) e `R5` como próximo passo opcional.
+
+### Security
+
+- Rejeição determinística de symlinks/junctions vivos **e** pendentes (*dangling*) antes de I/O, `mkdirSync` ou `openSync` em `src/contracts/path-safety.ts`, `src/cli/shared.ts` e `src/adapters/telemetry/telemetry-ndjson.ts` (exit `2`, sem `existsSync` antes de `lstatSync` — `DEL-R3-01` / `BL-R4-09`).
+- Paridade UNC (`assertNotUncPath`) estendida para `window --profile`, `contracts validate` e `FixtureCandidatesProvider` (`BL-R41-01`, `BL-R2-06`).
+- Reutilização estrita de `redactMessage`/`redactValue` de `src/contracts/exit-codes.ts` no servidor MCP (`CODE-R3-01`) e ampliação de boundary para chaves prefixadas (`client_secret=`, `db_password=`, etc.) sem falsos positivos em `*tokens` (`BL-R4-10`).
+- Zero binários `.node`, zero `tree-sitter-wasm`/BPE no bundle `dist/`, isolamento AST fora de `L0–L3`, `EPIPE` seguro no MCP `stdio` e `0/13` schemas anteriores modificados.
+
 ## [0.4.1-r4.1] - 2026-12-23
 
 ### Added

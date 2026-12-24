@@ -118,7 +118,7 @@ export class ProcessError extends Error {
 }
 
 export const SECRET_KEY_PATTERN =
-  /(?:^(?:access|auth|refresh|bearer|id|api|session|oauth|csrf|jwt)?[_-]?token$|secret|password|api[_-]?key|authorization|private[_-]?key|cookie)/i;
+  /(?:^(?:[a-z0-9_-]*[_-])?(?:access|auth|refresh|bearer|id|api|session|oauth|csrf|jwt)[_-]?token$|^token$|secret|password|passwd|api[_-]?key|authorization|private[_-]?key|cookie)/i;
 
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -143,7 +143,7 @@ export function redactMessage(message: string): string {
       '$1$2[REDACTED]',
     )
     .replace(
-      /\b(token|access_token|auth_token|refresh_token|secret|password|api[_-]?key|x-api-key|authorization)\s*([:=])\s*(?!(?:Basic|Digest|Token|Bearer)\s+\[REDACTED\])(?:"[^"]*"|'[^']*'|\S+)/gi,
+      /\b((?:[a-z0-9_-]*[_-])?(?:secret(?:[_-][a-z0-9_-]+)?|password|passwd|api[_-]?key|private[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|bearer[_-]?token|id[_-]?token|session[_-]?token|oauth[_-]?token|csrf[_-]?token|jwt[_-]?token)|token|x-api-key|authorization)\s*([:=])\s*(?!(?:Basic|Digest|Token|Bearer)\s+\[REDACTED\])(?:"[^"]*"|'[^']*'|\S+)/gi,
       '$1$2[REDACTED]',
     )
     .replace(/\bghp_[A-Za-z0-9]{20,}\b/g, '[REDACTED_TOKEN]')

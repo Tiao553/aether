@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AtomicBlobStore } from '../../src/adapters/blob/atomic-blob-store.js';
 import { EXIT_CODES, ProcessError } from '../../src/contracts/exit-codes.js';
-import { parseArtifactUri } from '../../src/ports/blob-store.js';
+import { parseArtifactUri } from '../../src/contracts/sanitizers.js';
 
 describe('AtomicBlobStore (AT-203, AT-204)', () => {
   it('writes atomically, deduplicates idempotently, and restores exact bytes', () => {

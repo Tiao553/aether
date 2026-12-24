@@ -1,10 +1,13 @@
 import type { ScopeRef } from '../domain/layers.js';
 import type { ChunkDescriptor } from '../domain/structural-chunker.js';
 
+export type CodeExtractionMode = 'treesitter_wasm' | 'structural_fallback' | 'line_range';
+
 export interface CodeResolveQuery {
   readonly scope: ScopeRef;
   readonly timeoutMs: number;
   readonly expectedRevision?: string | undefined;
+  readonly maxTokens?: number | undefined;
 }
 
 export interface CodeSliceResult {
@@ -17,6 +20,14 @@ export interface CodeSliceResult {
   readonly line_end: number;
   readonly content: string;
   readonly chunk?: ChunkDescriptor | undefined;
+  readonly language?: string | undefined;
+  readonly extraction_mode?: CodeExtractionMode | undefined;
+  readonly fallback_reason?: string | null | undefined;
+  readonly git_dirty?: boolean | undefined;
+  readonly byte_start?: number | undefined;
+  readonly byte_end?: number | undefined;
+  readonly truncated?: boolean | undefined;
+  readonly estimated_tokens?: number | undefined;
 }
 
 export interface LexicalSearchQuery {

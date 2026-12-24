@@ -21,7 +21,7 @@ type FormatsOptions = {
 };
 type FormatsInstaller = (instance: Ajv2020, options?: FormatsOptions) => unknown;
 
-function installFormats(ajv: Ajv2020): void {
+export function installAjvFormats(ajv: Ajv2020): void {
   const options: FormatsOptions = { formats: ['date-time', 'uri'], keywords: false };
   const candidate = addFormatsImport as unknown as
     | FormatsInstaller
@@ -56,7 +56,7 @@ export class ContractValidator {
       allErrors: true,
       validateFormats: true,
     });
-    installFormats(this.ajv);
+    installAjvFormats(this.ajv);
 
     for (const entry of registry.list()) {
       this.ajv.addSchema(entry.schema, entry.$id);

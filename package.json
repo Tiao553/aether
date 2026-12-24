@@ -1,6 +1,6 @@
 {
   "name": "@olimpo/aether",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "CLI determinística de Context Engineering do ecossistema Olimpo",
   "type": "module",
   "engines": {
@@ -16,7 +16,8 @@
     "manifest.yaml"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/copy-wasm-grammars.mjs",
+    "copy:grammars": "node scripts/copy-wasm-grammars.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
     "fixtures:generate": "node tests/fixtures/generate-fixtures.ts",
     "calibrate:tokens": "node scripts/calibrate-token-counter.mjs",
@@ -27,6 +28,7 @@
     "verify:r0": "npm run typecheck && npm run build && npm run test",
     "verify:r1": "npm run typecheck && npm run build && npm run test",
     "verify:r2": "npm run typecheck && npm run build && npm run test",
+    "verify:r3": "npm run typecheck && npm run build && npm run test",
     "verify:r4": "npm run typecheck && npm run build && npm run test",
     "verify": "node scripts/run-gate.mjs verify",
     "verify:pack": "node scripts/verify-pack.mjs",
@@ -38,6 +40,7 @@
   "dependencies": {
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
+    "web-tree-sitter": "^0.27.3",
     "yaml": "^2.7.0"
   },
   "devDependencies": {
@@ -45,6 +48,7 @@
     "fast-check": "^3.23.2",
     "gpt-tokenizer": "^4.1.2",
     "js-tiktoken": "^1.0.21",
+    "tree-sitter-wasm": "^2.0.5",
     "typescript": "^5.8.2",
     "vitest": "^3.1.1"
   }

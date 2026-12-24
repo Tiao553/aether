@@ -1,6 +1,11 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
+import {
+  assertContainedRealPath,
+  assertNoSymlinkAncestors,
+  assertNotUncPath,
+} from '../../contracts/path-safety.js';
 import type { ContractValidator } from '../../contracts/validator.js';
 import {
   isScopeEqual,
@@ -492,7 +497,10 @@ export class FixtureCandidatesProvider implements ContextProvider {
       );
     }
 
+    // BL-R2-06: valida UNC, ancestrais symlink/junction e contenção realpath antes da leitura.
+    assertNotUncPath(this.candidatesPath, 'candidates');
     const fullPath = resolve(this.candidatesPath);
+    assertNoSymlinkAncestors(fullPath, 'candidates', EXIT_CODES.INVALID_SCHEMA_OR_ARGS);
     let stats;
     try {
       stats = lstatSync(fullPath);
@@ -521,9 +529,17 @@ export class FixtureCandidatesProvider implements ContextProvider {
       );
     }
 
+    const parentReal = realpathSync(dirname(fullPath));
+    const safePath = assertContainedRealPath(
+      parentReal,
+      fullPath,
+      'candidates',
+      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+    );
+
     let parsed: unknown;
     try {
-      parsed = JSON.parse(readFileSync(fullPath, 'utf8')) as unknown;
+      parsed = JSON.parse(readFileSync(safePath, 'utf8')) as unknown;
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       throw new ProcessError(

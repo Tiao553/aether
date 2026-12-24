@@ -4,6 +4,10 @@ import { createOutputFilter } from '../../adapters/output-filter/registry.js';
 import { SqliteStoreAdapter } from '../../adapters/sqlite/sqlite-store.js';
 import { CalibratedLexicalTokenCounter } from '../../adapters/token-counter/calibrated-lexical.js';
 import {
+  runOutputGcService,
+  type OutputGcResult,
+} from '../../application/output-gc.js';
+import {
   filterOutput,
   offloadOutput,
   type OutputFilterServiceResult,
@@ -16,12 +20,12 @@ import {
   type OutputSearchFtsResult,
 } from '../../application/output-restore.js';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
-import type { ModelProfile } from '../../domain/token-budget.js';
-import { ARTIFACT_URI_RE } from '../../ports/blob-store.js';
 import {
+  ARTIFACT_URI_RE,
   validateExclusiveEngine,
   type ExclusiveEngineSelection,
-} from '../../ports/output-filter.js';
+} from '../../contracts/sanitizers.js';
+import type { ModelProfile } from '../../domain/token-budget.js';
 import {
   DEFAULT_BLOB_DIR_RELATIVE_PATH,
   DEFAULT_DB_RELATIVE_PATH,
@@ -198,14 +202,13 @@ export function runOutputRestore(
 
   const scope = buildScope(options.workspace, options.project, options.role);
   const store = new SqliteStoreAdapter(resolveDbPath(options.dbPath), { lazy: true });
-  const blobStore = new AtomicBlobStore({ rootDir: resolveBlobDir(options.blobDir) });
 
   try {
     if (hasQuery && options.query !== undefined) {
       let limit: number | undefined;
       if (options.limit !== undefined) {
-        const parsed = Number.parseInt(options.limit, 10);
-        if (!Number.isInteger(parsed) || parsed < 1 || parsed > 200) {
+        const parsed = parseIntFlag(options.limit, '--limit');
+        if (parsed < 1 || parsed > 200) {
           throw new ProcessError(
             EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
             'INVALID_SCHEMA_OR_ARGS',
@@ -223,9 +226,45 @@ export function runOutputRestore(
       });
     }
 
+    // BL-R2-14: instancia AtomicBlobStore apenas no ramo de restore por URI (nunca em --query).
+    const blobStore = new AtomicBlobStore({ rootDir: resolveBlobDir(options.blobDir) });
     return restoreOutputByUri({
       artifactUri: options.artifactUri ?? '',
       scope,
+      blobStore,
+      store,
+    });
+  } finally {
+    store.close();
+  }
+}
+
+export interface OutputGcCliOptions {
+  readonly dryRun?: boolean | undefined;
+  readonly maxTempAgeMs?: string | undefined;
+  readonly dbPath?: string | undefined;
+  readonly blobDir?: string | undefined;
+}
+
+export function runOutputGc(options: OutputGcCliOptions): OutputGcResult {
+  const maxTempAgeMs =
+    options.maxTempAgeMs !== undefined
+      ? parseIntFlag(options.maxTempAgeMs, '--max-temp-age-ms')
+      : undefined;
+  if (maxTempAgeMs !== undefined && maxTempAgeMs < 0) {
+    throw new ProcessError(
+      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+      'INVALID_SCHEMA_OR_ARGS',
+      `Flag --max-temp-age-ms deve ser >= 0 (recebido: ${maxTempAgeMs}).`,
+    );
+  }
+
+  const blobStore = new AtomicBlobStore({ rootDir: resolveBlobDir(options.blobDir) });
+  const store = new SqliteStoreAdapter(resolveDbPath(options.dbPath), { lazy: true });
+  try {
+    return runOutputGcService({
+      dryRun: options.dryRun,
+      maxTempAgeMs,
       blobStore,
       store,
     });

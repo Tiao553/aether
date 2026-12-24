@@ -8,6 +8,8 @@ const DIFF_GIT_RE = /^diff --git a\/(\S+) b\/(\S+)\s*$/;
 const TSC_ERROR_RE = /^([^\s(]+)\((\d+),(\d+)\):\s*error\s+(TS\d{4}):\s*(.+)$/;
 const PY_TRACE_FILE_RE = /^\s*File\s+"([^"]+)",\s*line\s+(\d+)/;
 const PY_NODE_FAILED_RE = /^([^\s:]+\.py::\S+)\s+FAILED\b/;
+const PY_PASSED_RE = /\bPASSED\b/;
+const HEADER_META_RE = /^(?:#\s*fixture:|cwd:|command:|exit_code:)\s*/i;
 const GENERIC_PATH_RE =
   /(?:[A-Za-z]:[\\/][^\s"'():]+|(?:src|tests|lib|app|pkg|packages|scripts|contracts|design|docs)[\\/][A-Za-z0-9._\\/-]+\.[A-Za-z0-9]+)/g;
 
@@ -133,7 +135,9 @@ export function extractOutputMetadata(
 
 export {
   DIFF_GIT_RE,
+  HEADER_META_RE,
   PY_NODE_FAILED_RE,
+  PY_PASSED_RE,
   PY_TRACE_FILE_RE,
   TSC_ERROR_RE,
 };

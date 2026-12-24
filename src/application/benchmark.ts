@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { DomainDecisionError, EXIT_CODES, ProcessError } from '../contracts/exit-codes.js';
+import { formatArtifactUri } from '../contracts/sanitizers.js';
 import type { ContractValidator } from '../contracts/validator.js';
 import {
   toObservableInt,
@@ -23,7 +22,7 @@ import { rankByRelevanceD3, SCORING_VERSION } from '../domain/relevance.js';
 import { chunkContentStructurally } from '../domain/structural-chunker.js';
 import { createInitialTcpWindowState } from '../domain/tcp-aimd-window.js';
 import { computeBudgetLimits, type ModelProfile } from '../domain/token-budget.js';
-import { formatArtifactUri, type BlobGetResult, type BlobPutResult, type BlobStorePort } from '../ports/blob-store.js';
+import type { BlobGetResult, BlobPutResult, BlobStorePort } from '../ports/blob-store.js';
 import type { ContextMaterializer } from '../ports/context-materializer.js';
 import type { ContextProvider, ProviderArtifact } from '../ports/context-provider.js';
 import type { OutputFilter, OutputFilterEngine } from '../ports/output-filter.js';
@@ -214,8 +213,13 @@ export interface ComparativeBenchmarkReport {
   };
 }
 
+export interface BenchmarkFixtureLoader {
+  readText(relPath: string): string;
+  readJson<T>(relPath: string): T;
+}
+
 export interface RunBenchmarkInput {
-  readonly fixturesRootDir: string;
+  readonly loadBenchmarkFixtures: BenchmarkFixtureLoader;
   readonly nowIso?: string | undefined;
   readonly validator: ContractValidator;
   readonly store: SqliteStorePort;
@@ -341,42 +345,14 @@ class InMemoryBlobStore implements BlobStorePort {
   }
 }
 
-function readTextFixture(filePath: string): string {
-  try {
-    return readFileSync(filePath, 'utf8');
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Fixture de benchmark ausente ou ilegível (${filePath}): ${msg}`,
-    );
-  }
-}
-
-function readJsonFixture<T>(filePath: string): T {
-  const raw = readTextFixture(filePath);
-  try {
-    return JSON.parse(raw) as T;
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `JSON de fixture inválido (${filePath}): ${msg}`,
-    );
-  }
-}
-
 function computeReductionRatio(rawTokens: number, filteredTokens: number): number {
   if (rawTokens <= 0) return 0;
   const ratio = (rawTokens - filteredTokens) / rawTokens;
   return Number(Math.max(0, Math.min(1, ratio)).toFixed(6));
 }
 
-function resolveTraceArtifactPath(fixturesRootDir: string, artifactPath: string): string {
-  const normalized = artifactPath.replace(/^tests\/fixtures\//, '');
-  return join(fixturesRootDir, normalized);
+function normalizeTraceArtifactRelPath(artifactPath: string): string {
+  return artifactPath.replace(/^tests\/fixtures\//, '').replace(/\\/g, '/');
 }
 
 function sha256PrefixedHex(text: string): string {
@@ -431,7 +407,7 @@ function buildScaledTurnText(
 export async function replaySessionPressureTrace(input: {
   readonly trace: SessionPressureTrace;
   readonly baseRequest: ContextRequestPayload;
-  readonly fixturesRootDir: string;
+  readonly loadBenchmarkFixtures: BenchmarkFixtureLoader;
   readonly runTimestamp: string;
   readonly validator: ContractValidator;
   readonly store: SqliteStorePort;
@@ -464,7 +440,7 @@ export async function replaySessionPressureTrace(input: {
     const turnRef = `turn:pressure-${turn.turn}`;
     if (turn.tokens > 0) {
       const baseText = turn.artifact
-        ? readTextFixture(resolveTraceArtifactPath(input.fixturesRootDir, turn.artifact))
+        ? input.loadBenchmarkFixtures.readText(normalizeTraceArtifactRelPath(turn.artifact))
         : `Synthetic replay content for turn ${turn.turn} (${turn.event})`;
       const scaledText = buildScaledTurnText(
         baseText,
@@ -631,28 +607,25 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<BenchmarkR
   const observeRuntime = input.observeRuntimeMetrics ?? true;
   const mutex = new SessionMutex();
 
-  const outputsDir = join(input.fixturesRootDir, 'outputs');
-  const sessionsDir = join(input.fixturesRootDir, 'sessions');
-  const r1Dir = join(input.fixturesRootDir, 'r1');
-  const validContractsDir = join(input.fixturesRootDir, 'contracts', 'valid');
-
-  const requestValid = readJsonFixture<ContextRequestPayload>(join(r1Dir, 'request-valid.json'));
-  const baseAuth = readJsonFixture<TaskAuthorizationPayload>(
-    join(validContractsDir, 'themis.task-authorization.v3.valid.json'),
+  const requestValid = input.loadBenchmarkFixtures.readJson<ContextRequestPayload>(
+    'r1/request-valid.json',
   );
-  const revocationTrace = readJsonFixture<{
+  const baseAuth = input.loadBenchmarkFixtures.readJson<TaskAuthorizationPayload>(
+    'contracts/valid/themis.task-authorization.v3.valid.json',
+  );
+  const revocationTrace = input.loadBenchmarkFixtures.readJson<{
     readonly events: readonly {
       readonly step: number;
       readonly event: string;
       readonly task_revision_digest?: string;
     }[];
-  }>(join(sessionsDir, 'session-revocation-02.json'));
-  const pressureTrace = readJsonFixture<SessionPressureTrace>(
-    join(sessionsDir, 'session-pressure-01.json'),
+  }>('sessions/session-revocation-02.json');
+  const pressureTrace = input.loadBenchmarkFixtures.readJson<SessionPressureTrace>(
+    'sessions/session-pressure-01.json',
   );
 
   const outputBuffers = WORKLOAD_OUTPUT_FILES.map((name) =>
-    Buffer.from(readTextFixture(join(outputsDir, name)), 'utf8'),
+    Buffer.from(input.loadBenchmarkFixtures.readText(`outputs/${name}`), 'utf8'),
   );
 
   // 1. Etapa admit
@@ -673,7 +646,7 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<BenchmarkR
     await replaySessionPressureTrace({
       trace: pressureTrace,
       baseRequest: requestValid,
-      fixturesRootDir: input.fixturesRootDir,
+      loadBenchmarkFixtures: input.loadBenchmarkFixtures,
       runTimestamp,
       validator: input.validator,
       store: input.store,
@@ -754,9 +727,11 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<BenchmarkR
     mutex,
     telemetrySink: input.telemetrySink,
     telemetryEventId: `met-bench-cp-${requestValid.session_id}-${runTimestamp}`,
+    onTelemetryEmit: (res) => {
+      if (res.written) telemetryEventsEmitted += 1;
+    },
   });
   const cpMs = Number((performance.now() - cpStart).toFixed(3));
-  if (input.telemetrySink) telemetryEventsEmitted += 1;
 
   // 4. Etapa restore válido (com autorização ativa)
   let restoreAttempts = 0;
@@ -776,10 +751,12 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<BenchmarkR
     mutex,
     telemetrySink: input.telemetrySink,
     telemetryEventId: `met-bench-rs-${requestValid.session_id}-${runTimestamp}`,
+    onTelemetryEmit: (res) => {
+      if (res.written) telemetryEventsEmitted += 1;
+    },
   });
   successfulRestores += 1;
   const rsMs = Number((performance.now() - rsStart).toFixed(3));
-  if (input.telemetrySink) telemetryEventsEmitted += 1;
 
   // 5. Cenário de revogação (session-revocation-02.json)
   const revokedDigest =
@@ -820,9 +797,9 @@ export async function runBenchmark(input: RunBenchmarkInput): Promise<BenchmarkR
     }
   }
 
-  const blobStats = input.blobStore.getStats?.();
-  const dedupHitRate: ObservableNumber = blobStats ? blobStats.dedup_hit_rate : 'UNKNOWN';
-  const ntfsRetryCount = blobStats ? blobStats.ntfs_retry_count : 0;
+  const blobStats = input.blobStore.getStats();
+  const dedupHitRate: ObservableNumber = blobStats.dedup_hit_rate;
+  const ntfsRetryCount = blobStats.ntfs_retry_count;
 
   const mem = observeRuntime ? process.memoryUsage() : undefined;
   const totalMs = Number((performance.now() - totalStart).toFixed(3));
@@ -991,17 +968,15 @@ export async function runComparativeBenchmark(
   const runTimestamp = assertValidNowIso(input.nowIso ?? new Date().toISOString());
   const observeRuntime = input.observeRuntimeMetrics ?? true;
 
-  const sessionsDir = join(input.fixturesRootDir, 'sessions');
-  const r1Dir = join(input.fixturesRootDir, 'r1');
-  const outputsDir = join(input.fixturesRootDir, 'outputs');
-
-  const requestValid = readJsonFixture<ContextRequestPayload>(join(r1Dir, 'request-valid.json'));
-  const pressureTrace = readJsonFixture<SessionPressureTrace>(
-    join(sessionsDir, 'session-pressure-01.json'),
+  const requestValid = input.loadBenchmarkFixtures.readJson<ContextRequestPayload>(
+    'r1/request-valid.json',
   );
-  const pytestText = readTextFixture(join(outputsDir, 'pytest-fail.log'));
-  const tscText = readTextFixture(join(outputsDir, 'tsc-fail.log'));
-  const diffText = readTextFixture(join(outputsDir, 'git-diff.log'));
+  const pressureTrace = input.loadBenchmarkFixtures.readJson<SessionPressureTrace>(
+    'sessions/session-pressure-01.json',
+  );
+  const pytestText = input.loadBenchmarkFixtures.readText('outputs/pytest-fail.log');
+  const tscText = input.loadBenchmarkFixtures.readText('outputs/tsc-fail.log');
+  const diffText = input.loadBenchmarkFixtures.readText('outputs/git-diff.log');
 
   const measuredColdStartMs =
     input.coldStartMs !== undefined
@@ -1110,7 +1085,7 @@ export async function runComparativeBenchmark(
     aimdReplay = await replaySessionPressureTrace({
       trace: pressureTrace,
       baseRequest: requestValid,
-      fixturesRootDir: input.fixturesRootDir,
+      loadBenchmarkFixtures: input.loadBenchmarkFixtures,
       runTimestamp,
       validator: input.validator,
       store: aimdStore,

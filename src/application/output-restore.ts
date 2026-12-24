@@ -1,12 +1,9 @@
 import { EXIT_CODES, ProcessError } from '../contracts/exit-codes.js';
+import { buildSafeFts5Query, parseArtifactUri } from '../contracts/sanitizers.js';
 import type { ScopeRef } from '../domain/layers.js';
-import { parseArtifactUri, type BlobStorePort } from '../ports/blob-store.js';
+import type { BlobStorePort } from '../ports/blob-store.js';
 import type { TransformLineage } from '../ports/output-filter.js';
-import {
-  buildSafeFts5Query,
-  type ArtifactSearchMatch,
-  type SqliteStorePort,
-} from '../ports/sqlite-store.js';
+import type { ArtifactSearchMatch, SqliteStorePort } from '../ports/sqlite-store.js';
 
 export interface OutputRestoreByUriInput {
   readonly artifactUri: string;

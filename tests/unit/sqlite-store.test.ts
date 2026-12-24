@@ -211,7 +211,7 @@ describe('SqliteStoreAdapter WAL, CAS concurrency, scope isolation, and encapsul
         }),
       ).rejects.toMatchObject({
         name: ProcessError.name,
-        exitCode: EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+        exitCode: EXIT_CODES.OPERATIONAL_FAILURE,
       });
 
       expect(() =>

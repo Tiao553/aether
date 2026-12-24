@@ -1,4 +1,3 @@
-import { EXIT_CODES, ProcessError } from '../contracts/exit-codes.js';
 import type {
   AdmissionMode,
   AdmittedContextItem,
@@ -10,39 +9,6 @@ import type {
 } from '../domain/layers.js';
 import type { CompactionReason } from '../domain/state-machine.js';
 import type { TransformLineage } from './output-filter.js';
-
-export const MAX_FTS5_QUERY_CHARS = 1024;
-export const MAX_FTS5_QUERY_TERMS = 32;
-
-export function buildSafeFts5Query(rawQuery: string): string {
-  if (rawQuery.length > MAX_FTS5_QUERY_CHARS) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Consulta FTS5 excede o limite de ${MAX_FTS5_QUERY_CHARS} caracteres.`,
-    );
-  }
-  const cleaned = rawQuery.replace(/\0/g, ' ').trim();
-  const tokens = cleaned
-    .split(/\s+/)
-    .map((token) => token.trim())
-    .filter((token) => token.length > 0);
-  if (tokens.length === 0) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      'Consulta FTS5 vazia após sanitização.',
-    );
-  }
-  if (tokens.length > MAX_FTS5_QUERY_TERMS) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Consulta FTS5 excede o limite de ${MAX_FTS5_QUERY_TERMS} termos.`,
-    );
-  }
-  return tokens.map((token) => `"${token.replace(/"/g, '""')}"`).join(' AND ');
-}
 
 export type StoredFilterEngine = 'none' | 'snip' | 'rtk';
 
@@ -246,11 +212,13 @@ export interface SqliteStorePort {
     filterEngine?: StoredFilterEngine,
   ): StoredArtifact | undefined;
   searchArtifactsFts?(input: SearchArtifactsInput): readonly ArtifactSearchMatch[];
+  listReferencedBlobPaths?(): readonly string[];
   saveCheckpoint?(checkpoint: StoredCheckpoint): void;
   getCheckpoint?(checkpointId: string): StoredCheckpoint | undefined;
   getLatestCheckpointForSession?(sessionId: string): StoredCheckpoint | undefined;
   hasTelemetryEvent?(eventId: string): boolean;
   recordTelemetryEvent?(entry: StoredTelemetryEventSeen): boolean;
+  recordTelemetryEventsBatch?(entries: readonly StoredTelemetryEventSeen[]): number;
   inspectPragmas(): SqlitePragmaSnapshot;
   close(): void;
 }

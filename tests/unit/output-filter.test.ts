@@ -5,7 +5,7 @@ import { resolveExclusiveOutputFilter } from '../../src/adapters/output-filter/r
 import { CalibratedLexicalTokenCounter } from '../../src/adapters/token-counter/calibrated-lexical.js';
 import { EXIT_CODES, ProcessError } from '../../src/contracts/exit-codes.js';
 import { resolvePackageRoot } from '../../src/contracts/registry.js';
-import { validateExclusiveEngine } from '../../src/ports/output-filter.js';
+import { validateExclusiveEngine } from '../../src/contracts/sanitizers.js';
 
 const ROOT = resolvePackageRoot();
 const OUTPUTS_DIR = resolve(ROOT, 'tests/fixtures/outputs');

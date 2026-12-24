@@ -1,10 +1,13 @@
-import { lstatSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
 import { loadSchemaRegistry, resolvePackageRoot } from '../../contracts/registry.js';
 import { ContractValidator } from '../../contracts/validator.js';
+import {
+  MAX_CLI_INPUT_BYTES,
+  assertNotUncPath,
+  readRegularJsonFileSync,
+} from '../shared.js';
 
-export const MAX_CONTRACT_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_CONTRACT_FILE_BYTES = MAX_CLI_INPUT_BYTES;
 
 export interface ContractsValidateOptions {
   readonly filePath: string;
@@ -38,68 +41,13 @@ export function runContractsValidate(
     );
   }
 
+  // BL-R41-01: paridade UNC + validação regular/ancestral compartilhada via shared.ts.
+  assertNotUncPath(options.filePath, 'contracts validate');
   const maxBytes = options.maxBytes ?? MAX_CONTRACT_FILE_BYTES;
-  const resolvedPath = resolve(options.filePath);
-  let stats;
-  try {
-    stats = lstatSync(resolvedPath);
-  } catch (err: unknown) {
-    const code = (err as NodeJS.ErrnoException | undefined)?.code;
-    if (code === 'ENOENT' || code === 'ENOTDIR') {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        `Arquivo não encontrado: ${options.filePath}`,
-      );
-    }
-    const message = err instanceof Error ? err.message : String(err);
-    throw new ProcessError(
-      EXIT_CODES.OPERATIONAL_FAILURE,
-      'OPERATIONAL_FAILURE',
-      `Erro de I/O ao inspecionar ${options.filePath}: ${message}`,
-    );
-  }
-
-  if (stats.isSymbolicLink() || !stats.isFile()) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Caminho informado deve ser um arquivo regular (symlinks e diretórios proibidos): ${options.filePath}`,
-    );
-  }
-
-  if (stats.size > maxBytes) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Arquivo excede o tamanho máximo permitido (${stats.size} > ${maxBytes} bytes): ${options.filePath}`,
-      [{ size_bytes: stats.size, max_bytes: maxBytes }],
-    );
-  }
-
-  let rawContent: string;
-  try {
-    rawContent = readFileSync(resolvedPath, 'utf8');
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    throw new ProcessError(
-      EXIT_CODES.OPERATIONAL_FAILURE,
-      'OPERATIONAL_FAILURE',
-      `Falha ao ler arquivo ${options.filePath}: ${message}`,
-    );
-  }
-
-  let payload: unknown;
-  try {
-    payload = JSON.parse(rawContent) as unknown;
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `JSON malformado em ${options.filePath}: ${message}`,
-    );
-  }
+  const payload = readRegularJsonFileSync(options.filePath, {
+    maxBytes,
+    label: 'contracts validate',
+  });
 
   const registry = loadSchemaRegistry(rootDir);
   const validator = new ContractValidator(registry);

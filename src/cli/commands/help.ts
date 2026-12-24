@@ -19,6 +19,7 @@ export type HelpTopic =
   | 'output offload'
   | 'output filter'
   | 'output restore'
+  | 'output gc'
   | 'window'
   | 'window inspect'
   | 'window maintain'
@@ -27,6 +28,10 @@ export type HelpTopic =
   | 'session restore'
   | 'benchmark'
   | 'benchmark run'
+  | 'ctx'
+  | 'ctx read'
+  | 'mcp'
+  | 'mcp serve'
   | 'version'
   | 'help';
 
@@ -115,8 +120,8 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
         description: 'Admite contexto L0–L3 em SQLite WAL com CAS e emite ContextProjection/v1',
       },
       {
-        usage: 'output <offload|filter|restore>',
-        description: 'Gerencia Blob Store SHA-256, filtro Snip XOR RTK e busca/restore FTS5',
+        usage: 'output <offload|filter|restore|gc>',
+        description: 'Gerencia Blob Store SHA-256, filtro Snip XOR RTK, busca/restore FTS5 e GC',
       },
       {
         usage: 'window <inspect|maintain>',
@@ -129,6 +134,14 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       {
         usage: 'benchmark run',
         description: 'Executa workload reproduzível do MVP F1-A e reporta métricas líquidas D3',
+      },
+      {
+        usage: 'ctx read <uri>',
+        description: 'Lê recorte determinístico (D3) via ctx:// (AST WASM ou fallback estrutural)',
+      },
+      {
+        usage: 'mcp serve --read-only',
+        description: 'Expõe servidor MCP read-only opt-in via stdio JSON-RPC 2.0 (ctx_read e output_restore)',
       },
       {
         usage: 'version',
@@ -159,7 +172,7 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
     summary: 'Executa verificação de saúde do runtime, SQLite/FTS5 e contratos carregados.',
     usage: 'aether doctor [opções]',
     options: [
-      { flags: '--strict-compile', description: 'Compila todos os 13 schemas com Ajv2020 em modo strict' },
+      { flags: '--strict-compile', description: 'Compila todos os 14 schemas com Ajv2020 em modo strict' },
       { flags: '--json', description: 'Emite saída compacta em JSON puro em stdout' },
       { flags: '-h, --help', description: 'Exibe a ajuda do comando doctor' },
     ],
@@ -182,7 +195,7 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
     summary: 'Inspeciona e valida contratos JSON Schema Draft 2020-12 registrados.',
     usage: 'aether contracts <subcomando> [opções]',
     commands: [
-      { usage: 'list', description: 'Lista os 13 contratos registrados (id, produtor -> consumidor, arquivo)' },
+      { usage: 'list', description: 'Lista os 14 contratos registrados (id, produtor -> consumidor, arquivo)' },
       {
         usage: 'validate <file> --schema <id>',
         description: 'Valida um payload JSON contra o schema especificado (limite <= 10 MiB)',
@@ -261,6 +274,7 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       { usage: 'offload <file|->', description: 'Armazena output bruto no Blob Store SHA-256 e indexa em FTS5' },
       { usage: 'filter <file|-|artifact_uri>', description: 'Aplica Snip XOR RTK preservando evidências e linhagem D3_TCP_MICRO_FOLD' },
       { usage: 'restore [artifact_uri] [--query <termo>]', description: 'Restaura payload byte-a-byte verificado ou busca via FTS5 no escopo' },
+      { usage: 'gc [--dry-run]', description: 'Remove blobs órfãos não referenciados e arquivos .tmp expirados' },
     ],
     options: [
       { flags: '--json', description: 'Emite saída estruturada em JSON puro em stdout' },
@@ -331,6 +345,22 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       'aether output restore --query TS2322 --workspace ws-01 --project proj-a --json',
     ],
   },
+  'output gc': {
+    summary: 'Executa garbage collection mark-and-sweep de blobs órfãos e .tmp expirados.',
+    usage: 'aether output gc [opções]',
+    options: [
+      { flags: '--dry-run', description: 'Lista blobs e .tmp candidatos sem remover arquivos' },
+      { flags: '--max-temp-age-ms <ms>', description: 'Idade mínima em ms para limpeza de .tmp órfãos (default: 60000)' },
+      { flags: '--db <path>', description: 'Caminho do banco SQLite WAL (default: .aether/aether.db)' },
+      { flags: '--blob-dir <path>', description: 'Diretório raiz do Blob Store (default: .aether/blobs)' },
+      { flags: '--json', description: 'Emite aether.OutputGcResult/v1 em JSON puro' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando output gc' },
+    ],
+    examples: [
+      'aether output gc --dry-run --db .aether/aether.db --blob-dir .aether/blobs --json',
+      'aether output gc --db .aether/aether.db --blob-dir .aether/blobs --json',
+    ],
+  },
   window: {
     summary: 'Controla dinamicamente a janela TCP/AIMD + Lacuna com histerese (100% D3).',
     usage: 'aether window <subcomando> [opções]',
@@ -354,6 +384,7 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       { flags: '--session <id>', description: 'Identificador da sessão (obrigatório)' },
       { flags: '--workspace <id>', description: 'Identificador de workspace' },
       { flags: '--project <id>', description: 'Identificador de projeto' },
+      { flags: '--role <role>', description: 'Papel do agente (default: builder)' },
       { flags: '--profile <file>', description: 'Arquivo JSON com ModelProfile' },
       { flags: '--input-limit <int>', description: 'Limite de entrada do modelo (default: 200000)' },
       { flags: '--output-reserve <int>', description: 'Reserva de saída (default: 8192)' },
@@ -373,6 +404,7 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       { flags: '--expected-revision <int>', description: 'Revisão esperada para CAS (obrigatório)' },
       { flags: '--workspace <id>', description: 'Identificador de workspace' },
       { flags: '--project <id>', description: 'Identificador de projeto' },
+      { flags: '--role <role>', description: 'Papel do agente (default: builder)' },
       { flags: '--profile <file>', description: 'Arquivo JSON com ModelProfile' },
       { flags: '--engine <snip|rtk>', description: 'Engine de OutputFilter para micro_fold (default: snip)' },
       { flags: '--safe-boundary', description: 'Autoriza transição COMPACTION se L3 esgotado' },
@@ -459,6 +491,79 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       'aether benchmark run --comparative --now 2026-12-23T12:00:00.000Z --json',
     ],
   },
+  ctx: {
+    summary: 'Opera o plano de dados CTX determinístico (D3) via handles ctx://, AST WASM lazy-loaded e frescor Git.',
+    usage: 'aether ctx <subcomando> [opções]',
+    commands: [
+      {
+        usage: 'read <uri>',
+        description: 'Lê arquivo, símbolo (#symbol) ou faixa de linhas (#Lstart-Lend) emitindo aether.CtxReadResult/v1',
+      },
+    ],
+    options: [
+      { flags: '--json', description: 'Emite saída estruturada em JSON puro em stdout' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do grupo ctx' },
+    ],
+    examples: [
+      'aether ctx read ctx://src/app.ts#compute --root ./repo --json',
+      'aether ctx read ctx://docs/guide.md#L1-L20 --root ./repo --json',
+    ],
+  },
+  'ctx read': {
+    summary: 'Lê recorte textual/AST via handle ctx:// com isolamento de AST fora de L0–L3 e frescor Git.',
+    usage: 'aether ctx read <uri> [opções]',
+    options: [
+      { flags: '--root <dir>', description: 'Diretório raiz autorizado do repositório (default: cwd)' },
+      { flags: '--timeout-ms <ms>', description: 'Timeout rígido em ms para WASM/Git (1..60000, default: 2000)' },
+      { flags: '--max-tokens <n>', description: 'Limite máximo de tokens estimados no recorte (16..200000, default: 4096)' },
+      { flags: '--expected-git-rev <rev>', description: 'Commit SHA ou source_revision esperado (divergência retorna exit 3)' },
+      { flags: '--workspace <id>', description: 'Identificador de workspace (default: default)' },
+      { flags: '--project <id>', description: 'Identificador de projeto (default: default)' },
+      { flags: '--role <role>', description: 'Papel do agente (default: builder)' },
+      { flags: '--json', description: 'Emite aether.CtxReadResult/v1 compacto em JSON puro em stdout' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando ctx read' },
+    ],
+    examples: [
+      'aether ctx read ctx://src/app.ts#OrderService --root ./repo --json',
+      'aether ctx read ctx://src/app.ts#L1-L40 --root ./repo --max-tokens 512 --json',
+    ],
+  },
+  mcp: {
+    summary: 'Expõe servidor MCP read-only opt-in zero-dependências sobre stdio JSON-RPC 2.0.',
+    usage: 'aether mcp <subcomando> [opções]',
+    commands: [
+      {
+        usage: 'serve --read-only',
+        description: 'Inicia servidor MCP read-only via stdin/stdout expondo exclusivamente ctx_read e output_restore',
+      },
+    ],
+    options: [
+      { flags: '--json', description: 'Emite saída estruturada em JSON puro em stdout' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do grupo mcp' },
+    ],
+    examples: [
+      'aether mcp serve --read-only --workspace ws-01 --project proj-a --root ./repo',
+    ],
+  },
+  'mcp serve': {
+    summary: 'Inicia servidor MCP read-only efêmero via stdio JSON-RPC 2.0 (encerra limpo em EOF).',
+    usage: 'aether mcp serve --read-only --workspace <id> --project <id> [opções]',
+    options: [
+      { flags: '--read-only', description: 'Guarda opt-in obrigatória (omitir retorna exit 2 imediatamente)' },
+      { flags: '--workspace <id>', description: 'Identificador de workspace fixado no startup (obrigatório)' },
+      { flags: '--project <id>', description: 'Identificador de projeto fixado no startup (obrigatório)' },
+      { flags: '--role <role>', description: 'Papel do agente fixado no startup (default: builder)' },
+      { flags: '--root <dir>', description: 'Diretório raiz fixado no startup para ctx_read (default: cwd)' },
+      { flags: '--db <path>', description: 'Caminho do banco SQLite WAL para output_restore (default: .aether/aether.db)' },
+      { flags: '--blob-dir <dir>', description: 'Diretório do Blob Store SHA-256 para output_restore (default: .aether/blobs)' },
+      { flags: '--timeout-ms <ms>', description: 'Teto máximo de timeout_ms para ctx_read (1..60000, default: 2000)' },
+      { flags: '--max-tokens <n>', description: 'Teto máximo de max_tokens para ctx_read (16..200000, default: 4096)' },
+      { flags: '-h, --help', description: 'Exibe a ajuda do comando mcp serve' },
+    ],
+    examples: [
+      'aether mcp serve --read-only --workspace ws-01 --project proj-a --root ./repo --db .aether/aether.db --blob-dir .aether/blobs',
+    ],
+  },
   version: {
     summary: 'Exibe a versão da CLI e informações do ambiente Node.js.',
     usage: 'aether version [--json] | aether --version [--json]',
@@ -513,6 +618,8 @@ export function resolveHelpTopic(tokens: readonly string[]): HelpTopic | undefin
       return 'output filter';
     case 'output restore':
       return 'output restore';
+    case 'output gc':
+      return 'output gc';
     case 'window':
       return 'window';
     case 'window inspect':
@@ -529,6 +636,14 @@ export function resolveHelpTopic(tokens: readonly string[]): HelpTopic | undefin
       return 'benchmark';
     case 'benchmark run':
       return 'benchmark run';
+    case 'ctx':
+      return 'ctx';
+    case 'ctx read':
+      return 'ctx read';
+    case 'mcp':
+      return 'mcp';
+    case 'mcp serve':
+      return 'mcp serve';
     case 'version':
       return 'version';
     case 'help':

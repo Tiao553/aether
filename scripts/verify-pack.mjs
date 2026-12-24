@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import {
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -55,7 +56,7 @@ function runAether(binPath, args, cwd, expectedStatus = 0) {
   return res;
 }
 
-function scanDistForBpeImports(distDir) {
+function scanDistForForbiddenImports(distDir) {
   const hits = [];
   function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -64,13 +65,29 @@ function scanDistForBpeImports(distDir) {
         walk(full);
       } else if (entry.isFile() && /\.(?:js|mjs|cjs)$/.test(entry.name)) {
         const content = readFileSync(full, 'utf8');
-        if (/\b(?:js-tiktoken|gpt-tokenizer)\b/.test(content)) {
+        if (/\b(?:js-tiktoken|gpt-tokenizer|tree-sitter-wasm)\b/.test(content)) {
           hits.push(full);
         }
       }
     }
   }
   walk(distDir);
+  return hits;
+}
+
+function findNativeNodeFiles(rootDir) {
+  const hits = [];
+  function walk(dir) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile() && entry.name.endsWith('.node')) {
+        hits.push(full);
+      }
+    }
+  }
+  walk(rootDir);
   return hits;
 }
 
@@ -87,6 +104,35 @@ try {
   const fixtureLeaks = files.filter((p) => p.startsWith('tests/fixtures'));
   if (fixtureLeaks.length > 0) {
     throw new Error(`Tarball contém tests/fixtures indevidamente: ${fixtureLeaks.join(', ')}`);
+  }
+
+  const nativeFilesInTarball = files.filter((p) => p.endsWith('.node') || p.includes('node-gyp'));
+  if (nativeFilesInTarball.length > 0) {
+    throw new Error(`Tarball contém binários nativos/.node indevidamente: ${nativeFilesInTarball.join(', ')}`);
+  }
+
+  const requiredWasmFiles = [
+    'dist/grammars/tree-sitter-typescript.wasm',
+    'dist/grammars/tree-sitter-tsx.wasm',
+    'dist/grammars/tree-sitter-javascript.wasm',
+    'dist/grammars/tree-sitter-python.wasm',
+    'dist/grammars/tree-sitter-rust.wasm',
+    'dist/grammars/tree-sitter-sql.wasm',
+    'dist/grammars/LICENSE.tree-sitter-wasm',
+  ];
+  for (const req of requiredWasmFiles) {
+    if (!files.includes(req)) {
+      throw new Error(`Artefato WASM obrigatório ausente do tarball: ${req}`);
+    }
+  }
+
+  const schemaFilesInTarball = files.filter(
+    (p) => p.startsWith('contracts/') && p.endsWith('.schema.json'),
+  );
+  if (schemaFilesInTarball.length !== 14) {
+    throw new Error(
+      `Tarball esperava 14 schemas em contracts/, encontrou ${schemaFilesInTarball.length}: ${schemaFilesInTarball.join(', ')}`,
+    );
   }
 
   const requiredAssets = [
@@ -108,7 +154,7 @@ try {
   }
 
   process.stdout.write(
-    `[verify-pack] Tarball manifest OK (${files.length} arquivos, 0 tests/fixtures, ${requiredAssets.length}/${requiredAssets.length} assets/benchmarks)\n`,
+    `[verify-pack] Tarball manifest OK (${files.length} arquivos, 14 schemas, 6 .wasm + LICENSE, 0 .node, 0 tests/fixtures, ${requiredAssets.length}/${requiredAssets.length} assets/benchmarks)\n`,
   );
 
   // 2. Pack real tarball into isolated dir
@@ -134,9 +180,13 @@ try {
 
   const pkgRoot = path.join(installDir, 'node_modules', '@olimpo', 'aether');
   const binPath = path.join(pkgRoot, 'dist', 'cli', 'bin.js');
-  const bpeHits = scanDistForBpeImports(path.join(pkgRoot, 'dist'));
-  if (bpeHits.length > 0) {
-    throw new Error(`Imports BPE detectados em dist/ empacotado: ${bpeHits.join(', ')}`);
+  const forbiddenHits = scanDistForForbiddenImports(path.join(pkgRoot, 'dist'));
+  if (forbiddenHits.length > 0) {
+    throw new Error(`Imports proibidos (BPE/tree-sitter-wasm) detectados em dist/ empacotado: ${forbiddenHits.join(', ')}`);
+  }
+  const nativeHits = findNativeNodeFiles(path.join(installDir, 'node_modules'));
+  if (nativeHits.length > 0) {
+    throw new Error(`Arquivos nativos .node detectados no install limpo: ${nativeHits.join(', ')}`);
   }
 
   const assetsRoot = path.join(pkgRoot, 'assets', 'benchmarks');
@@ -161,7 +211,11 @@ try {
   const docRes = JSON.parse(
     runAether(binPath, ['doctor', '--json', '--strict-compile'], installDir).stdout,
   );
-  if (docRes?.status !== 'ok' || docRes?.contracts?.strict_compiled !== true) {
+  if (
+    docRes?.status !== 'ok' ||
+    docRes?.contracts?.strict_compiled !== true ||
+    docRes?.contracts?.loaded !== 14
+  ) {
     throw new Error('doctor --strict-compile inválido');
   }
 
@@ -171,8 +225,8 @@ try {
 
   // [5] contracts list
   const listRes = JSON.parse(runAether(binPath, ['contracts', 'list', '--json'], installDir).stdout);
-  if (listRes?.count !== 13) {
-    throw new Error(`contracts list count esperado 13, recebido ${String(listRes?.count)}`);
+  if (listRes?.count !== 14) {
+    throw new Error(`contracts list count esperado 14, recebido ${String(listRes?.count)}`);
   }
 
   // [6] contracts validate
@@ -393,6 +447,143 @@ try {
     throw new Error('benchmark run --comparative inválido');
   }
 
+  // [12] ctx read (TS/Python/SQL/Rust WASM AST + Markdown structural fallback)
+  const sampleRepo = path.join(installDir, 'sample-repo');
+  mkdirSync(path.join(sampleRepo, 'src'), { recursive: true });
+  mkdirSync(path.join(sampleRepo, 'py'), { recursive: true });
+  mkdirSync(path.join(sampleRepo, 'sql'), { recursive: true });
+  mkdirSync(path.join(sampleRepo, 'rust'), { recursive: true });
+  mkdirSync(path.join(sampleRepo, 'docs'), { recursive: true });
+  writeFileSync(
+    path.join(sampleRepo, 'src', 'app.ts'),
+    'export function compute(x: number): number {\n  return x * 2;\n}\n',
+    'utf8',
+  );
+  writeFileSync(
+    path.join(sampleRepo, 'py', 'worker.py'),
+    'def calculate(n: int) -> int:\n    return n + 1\n',
+    'utf8',
+  );
+  writeFileSync(
+    path.join(sampleRepo, 'sql', 'schema.sql'),
+    'CREATE TABLE orders (\n  id INT PRIMARY KEY,\n  total INT NOT NULL\n);\n',
+    'utf8',
+  );
+  writeFileSync(
+    path.join(sampleRepo, 'rust', 'engine.rs'),
+    'pub struct Engine;\nimpl Engine {\n  pub fn run(&self, v: i32) -> i32 { v * 2 }\n}\n',
+    'utf8',
+  );
+  writeFileSync(
+    path.join(sampleRepo, 'docs', 'guide.md'),
+    '# Guide\n\nDeterministic context engineering.\n',
+    'utf8',
+  );
+
+  for (const [uri, expectedMode] of [
+    ['ctx://src/app.ts#compute', 'treesitter_wasm'],
+    ['ctx://py/worker.py#calculate', 'treesitter_wasm'],
+    ['ctx://sql/schema.sql#orders', 'treesitter_wasm'],
+    ['ctx://rust/engine.rs#Engine::run', 'treesitter_wasm'],
+    ['ctx://docs/guide.md', 'structural_fallback'],
+  ]) {
+    const ctxRes = JSON.parse(
+      runAether(binPath, ['ctx', 'read', uri, '--root', sampleRepo, '--json'], installDir).stdout,
+    );
+    if (
+      ctxRes?.schema !== 'aether.CtxReadResult/v1' ||
+      ctxRes?.extraction_mode !== expectedMode ||
+      ctxRes?.untrusted_data !== true ||
+      ctxRes?.ast_excluded_from_context !== true
+    ) {
+      throw new Error(`ctx read ${uri} inválido no install isolado: ${JSON.stringify(ctxRes)}`);
+    }
+  }
+
+  // [13] mcp serve --read-only (negative without --read-only -> exit 2; positive stdio lifecycle)
+  runAether(
+    binPath,
+    ['mcp', 'serve', '--workspace', 'ws-01', '--project', 'proj-a', '--root', sampleRepo],
+    installDir,
+    2,
+  );
+  const mcpStart = performance.now();
+  const mcpInput = [
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'verify-pack', version: '1.0.0' } },
+    }),
+    JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+    JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }),
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'ctx_read', arguments: { uri: 'ctx://src/app.ts#compute' } },
+    }),
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'tools/call',
+      params: { name: 'output_restore', arguments: { artifact_uri: offRes.artifact_uri } },
+    }),
+  ].join('\n') + '\n';
+
+  const mcpRun = spawnSync(
+    process.execPath,
+    [
+      binPath,
+      'mcp',
+      'serve',
+      '--read-only',
+      '--workspace',
+      'ws-01',
+      '--project',
+      'proj-a',
+      '--root',
+      sampleRepo,
+      '--db',
+      dbPath,
+      '--blob-dir',
+      blobDir,
+    ],
+    {
+      cwd: installDir,
+      input: mcpInput,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  );
+  const mcpElapsedMs = Number((performance.now() - mcpStart).toFixed(1));
+  smokeTimings.push({ cmd: 'mcp serve', status: mcpRun.status, ms: mcpElapsedMs });
+  if (mcpRun.error) throw mcpRun.error;
+  if (mcpRun.status !== 0 || mcpRun.stderr !== '') {
+    throw new Error(
+      `mcp serve --read-only falhou no install isolado: status=${String(mcpRun.status)}, stderr=${String(mcpRun.stderr)}`,
+    );
+  }
+  const mcpLines = mcpRun.stdout
+    .trim()
+    .split('\n')
+    .filter((l) => l.trim().length > 0)
+    .map((l) => JSON.parse(l));
+  if (mcpLines.length !== 4) {
+    throw new Error(`mcp serve esperava 4 respostas, recebeu ${mcpLines.length}`);
+  }
+  if ((mcpLines[1]?.result?.tools ?? []).length !== 2) {
+    throw new Error(`mcp tools/list esperava exatamente 2 ferramentas`);
+  }
+  const mcpCtxPayload = JSON.parse(mcpLines[2]?.result?.content?.[0]?.text ?? '{}');
+  if (mcpCtxPayload?.schema !== 'aether.CtxReadResult/v1' || mcpCtxPayload?.extraction_mode !== 'treesitter_wasm') {
+    throw new Error(`mcp ctx_read inválido no install isolado`);
+  }
+  const mcpRestorePayload = JSON.parse(mcpLines[3]?.result?.content?.[0]?.text ?? '{}');
+  if (mcpRestorePayload?.schema !== 'aether.OutputRestoreResult/v1' || mcpRestorePayload?.verified !== true) {
+    throw new Error(`mcp output_restore inválido no install isolado`);
+  }
+
   const totalSmokeMs = Number(
     smokeTimings.reduce((acc, item) => acc + item.ms, 0).toFixed(1),
   );
@@ -401,7 +592,7 @@ try {
     { cmd: 'none', ms: 0 },
   );
   process.stdout.write(
-    `[verify-pack] Isolated tarball install OK: 11/11 CLI groups + negative context admit (exit 2) + comparative 4x12 + 0 BPE imports in dist/ (${smokeTimings.length} smokes, total=${totalSmokeMs}ms, slowest=${maxSmoke.cmd}:${maxSmoke.ms}ms)\n`,
+    `[verify-pack] Isolated tarball install OK: 13/13 CLI groups + 14 contracts + 6 .wasm + 0 .node + 0 forbidden dist imports + ctx read + mcp serve --read-only (${smokeTimings.length} smokes, total=${totalSmokeMs}ms, slowest=${maxSmoke.cmd}:${maxSmoke.ms}ms)\n`,
   );
 } finally {
   rmSync(packDir, { recursive: true, force: true });

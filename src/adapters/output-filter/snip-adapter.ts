@@ -6,13 +6,12 @@ import type {
 } from '../../ports/output-filter.js';
 import {
   DIFF_GIT_RE,
+  HEADER_META_RE,
+  PY_PASSED_RE,
   TSC_ERROR_RE,
   extractOutputMetadata,
   splitLinesNormalized,
 } from './metadata-extractor.js';
-
-const PY_PASSED_RE = /\bPASSED\b/;
-const HEADER_META_RE = /^(?:#\s*fixture:|cwd:|command:|exit_code:)\s*/i;
 
 interface TscGroup {
   readonly code: string;

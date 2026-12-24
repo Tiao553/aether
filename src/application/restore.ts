@@ -12,10 +12,10 @@ import {
   type AuthBlockReason,
   type TaskAuthorizationStatus,
 } from '../domain/authorization.js';
-import type { ScopeRef, WindowState } from '../domain/layers.js';
+import type { AdmittedContextItem, ScopeRef, WindowState } from '../domain/layers.js';
 import { computePrefixDigest } from '../domain/prefix-stability.js';
 import type { SqliteStorePort, StoredCheckpoint } from '../ports/sqlite-store.js';
-import type { TelemetrySinkPort } from '../ports/telemetry-sink.js';
+import type { TelemetryEmitResult, TelemetrySinkPort } from '../ports/telemetry-sink.js';
 import {
   assertValidAvailableB,
   assertValidNowIso,
@@ -65,6 +65,7 @@ export interface RestoreSessionInput {
   readonly mutex: SessionMutex;
   readonly telemetrySink?: TelemetrySinkPort | undefined;
   readonly telemetryEventId?: string | undefined;
+  readonly onTelemetryEmit?: ((result: TelemetryEmitResult) => void) | undefined;
 }
 
 function parseCompletedSideEffects(rawJson: string): readonly string[] {
@@ -266,7 +267,7 @@ export async function restoreSession(input: RestoreSessionInput): Promise<Restor
 
     // 4. Revalidação contra estado vivo da sessão (mudança material de revisão / prefixo / itens).
     const liveSession = input.store.getSession(cp.session_id);
-    let liveItems = [] as ReturnType<SqliteStorePort['getSessionItems']>;
+    let liveItems: readonly AdmittedContextItem[] = [];
     if (liveSession) {
       if (liveSession.revision !== cp.revision) {
         failBlocked(
@@ -315,7 +316,7 @@ export async function restoreSession(input: RestoreSessionInput): Promise<Restor
       const effectiveAvailableB =
         input.availableB ?? cp.available_b ?? input.store.getWindowState?.(cp.session_id)?.available_b ?? undefined;
       const lacunaTokens = resolveSessionLacunaTokens(activeTokens, effectiveAvailableB);
-      input.telemetrySink.emit({
+      const emitResult = input.telemetrySink.emit({
         schema: 'aether.MetricEvent/v1',
         event_id: input.telemetryEventId ?? `met-rs-${cp.checkpoint_id}-${cp.revision}`,
         session_id: cp.session_id,
@@ -328,6 +329,7 @@ export async function restoreSession(input: RestoreSessionInput): Promise<Restor
         restore_count: 1,
         scope: cp.scope,
       });
+      input.onTelemetryEmit?.(emitResult);
     }
 
     return result;

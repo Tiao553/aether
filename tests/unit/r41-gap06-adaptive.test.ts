@@ -666,6 +666,14 @@ describe('GAP-06 Adaptive Context Engine (AT-4119..AT-4124)', () => {
             const content = memBlobs.get(sha256) ?? Buffer.alloc(0);
             return { artifact_uri: uri, sha256, byte_size: content.byteLength, content };
           },
+          getStats() {
+            return {
+              put_total: memBlobs.size,
+              put_dedup_hits: 0,
+              ntfs_retry_count: 0,
+              dedup_hit_rate: memBlobs.size > 0 ? 0 : 'UNKNOWN',
+            };
+          },
           cleanupOrphanTemps: () => 0,
         },
         tokenCounter: mockCounter,

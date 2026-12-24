@@ -3,6 +3,8 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
+import { buildSafeFts5Query } from '../../contracts/sanitizers.js';
+import { isExactScopeEqual } from '../../domain/authorization.js';
 import {
   isScopeEqual,
   type AdmissionMode,
@@ -10,11 +12,11 @@ import {
   type ContextLayer,
   type WindowState,
 } from '../../domain/layers.js';
+import { compareCodeUnits } from '../../domain/prefix-stability.js';
 import type { CompactionReason } from '../../domain/state-machine.js';
 import type { TransformLineage } from '../../ports/output-filter.js';
 import {
   ScopeViolationError,
-  buildSafeFts5Query,
   type ArtifactSearchMatch,
   type CommitAdmissionInput,
   type CommitAdmissionResult,
@@ -508,6 +510,12 @@ const SELECT_TELEMETRY_SEEN_SQL = `
   WHERE event_id = $event_id
 `;
 
+const SELECT_REFERENCED_BLOB_PATHS_SQL = `
+  SELECT DISTINCT blob_rel_path
+  FROM artifacts
+  ORDER BY blob_rel_path ASC
+`;
+
 const INSERT_TELEMETRY_SEEN_SQL = `
   INSERT OR IGNORE INTO telemetry_events_seen (
     event_id, workspace_id, project_id, session_id, event_digest, recorded_at
@@ -889,7 +897,7 @@ export class SqliteStoreAdapter implements SqliteStorePort {
         };
       }
 
-      if (!isScopeEqual(existing.scope, input.scope)) {
+      if (!isExactScopeEqual(existing.scope, input.scope)) {
         throw new ScopeViolationError('Violação de isolamento de escopo para a sessão solicitada.');
       }
 
@@ -1118,6 +1126,20 @@ export class SqliteStoreAdapter implements SqliteStorePort {
     });
   }
 
+  listReferencedBlobPaths(): readonly string[] {
+    const db = this.ensureOpen(false);
+    if (db === undefined) return [];
+    const rows = db.prepare(SELECT_REFERENCED_BLOB_PATHS_SQL).all();
+    const paths: string[] = [];
+    for (const raw of rows) {
+      if (isRecord(raw) && typeof raw['blob_rel_path'] === 'string') {
+        paths.push(raw['blob_rel_path']);
+      }
+    }
+    paths.sort(compareCodeUnits);
+    return paths;
+  }
+
   saveCheckpoint(checkpoint: StoredCheckpoint): void {
     const db = this.ensureOpen(true);
     if (db === undefined) {
@@ -1185,6 +1207,30 @@ export class SqliteStoreAdapter implements SqliteStorePort {
         $recorded_at: entry.recorded_at,
       });
       return Number(result.changes) === 1;
+    });
+  }
+
+  recordTelemetryEventsBatch(entries: readonly StoredTelemetryEventSeen[]): number {
+    if (entries.length === 0) return 0;
+    const db = this.ensureOpen(true);
+    if (db === undefined) {
+      throw new Error('Falha ao inicializar conexão SQLite para lote de deduplicação de telemetria.');
+    }
+    return this.runInImmediateTx(db, () => {
+      const stmt = db.prepare(INSERT_TELEMETRY_SEEN_SQL);
+      let inserted = 0;
+      for (const entry of entries) {
+        const result = stmt.run({
+          $event_id: entry.event_id,
+          $workspace_id: entry.workspace_id,
+          $project_id: entry.project_id,
+          $session_id: entry.session_id,
+          $event_digest: entry.event_digest,
+          $recorded_at: entry.recorded_at,
+        });
+        inserted += Number(result.changes);
+      }
+      return inserted;
     });
   }
 

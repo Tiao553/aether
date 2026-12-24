@@ -12,6 +12,8 @@ export interface CliIO {
   readonly writeStdout: (chunk: string) => void;
   readonly writeStderr: (chunk: string) => void;
   readonly readStdin?: () => Promise<string>;
+  readonly stdinStream?: NodeJS.ReadableStream;
+  readonly stdoutStream?: NodeJS.WritableStream;
 }
 
 function isParseArgsError(err: unknown): boolean {
@@ -153,6 +155,7 @@ export async function runCli(
                 'output offload',
                 'output filter',
                 'output restore',
+                'output gc',
                 'window',
                 'window inspect',
                 'window maintain',
@@ -161,6 +164,10 @@ export async function runCli(
                 'session restore',
                 'benchmark',
                 'benchmark run',
+                'ctx',
+                'ctx read',
+                'mcp',
+                'mcp serve',
                 'version',
                 'help',
               ],
@@ -632,11 +639,45 @@ export async function runCli(
         return EXIT_CODES.OK;
       }
 
+      if (subcommand === 'gc') {
+        const { values } = parseArgs({
+          args: argv.slice(2),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            'dry-run': { type: 'boolean', default: false },
+            'max-temp-age-ms': { type: 'string' },
+            db: { type: 'string' },
+            'blob-dir': { type: 'string' },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+        if (values.help) {
+          const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+          if (values.json) {
+            io.writeStdout(`${JSON.stringify(buildHelpReport('output gc', rootDir))}\n`);
+          } else {
+            io.writeStdout(formatHelpText('output gc', rootDir));
+          }
+          return EXIT_CODES.OK;
+        }
+        const { runOutputGc } = await import('./commands/output.js');
+        const report = runOutputGc({
+          dryRun: values['dry-run'],
+          maxTempAgeMs: values['max-temp-age-ms'],
+          dbPath: values.db,
+          blobDir: values['blob-dir'],
+        });
+        io.writeStdout(values.json ? `${JSON.stringify(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);
+        return EXIT_CODES.OK;
+      }
+
       throw new ProcessError(
         EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
         'INVALID_SCHEMA_OR_ARGS',
         `Subcomando de "output" inválido ou ausente: ${subcommand ?? '(nenhum)'}`,
-        [{ supported: ['output offload', 'output filter', 'output restore'] }],
+        [{ supported: ['output offload', 'output filter', 'output restore', 'output gc'] }],
       );
     }
 
@@ -936,6 +977,173 @@ export async function runCli(
       return EXIT_CODES.OK;
     }
 
+    if (command === 'ctx') {
+      const subcommand = argv[1];
+
+      if (argv.length === 1 || subcommand === '--help' || subcommand === '-h') {
+        const { values } = parseArgs({
+          args: argv.slice(1),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('ctx', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('ctx', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand !== 'read') {
+        throw new ProcessError(
+          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+          'INVALID_SCHEMA_OR_ARGS',
+          `Subcomando de "ctx" inválido ou ausente: ${subcommand ?? '(nenhum)'}`,
+          [{ supported: ['ctx read'] }],
+        );
+      }
+
+      const { values, positionals } = parseArgs({
+        args: argv.slice(2),
+        options: {
+          help: { type: 'boolean', short: 'h', default: false },
+          root: { type: 'string' },
+          'timeout-ms': { type: 'string' },
+          'max-tokens': { type: 'string' },
+          'expected-git-rev': { type: 'string' },
+          workspace: { type: 'string' },
+          project: { type: 'string' },
+          role: { type: 'string' },
+          json: { type: 'boolean', default: false },
+        },
+        strict: true,
+        allowPositionals: true,
+      });
+
+      if (values.help) {
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('ctx read', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('ctx read', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      const uri = positionals[0];
+      if (!uri || positionals.length > 1) {
+        throw new ProcessError(
+          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+          'INVALID_SCHEMA_OR_ARGS',
+          'Uso esperado: aether ctx read <uri> [--root <dir>] [--timeout-ms <ms>] [--max-tokens <n>] [--expected-git-rev <rev>] [--json]',
+        );
+      }
+
+      const { runCtxRead } = await import('./commands/ctx.js');
+      const report = await runCtxRead(
+        {
+          uri,
+          rootDir: values.root,
+          timeoutMs: values['timeout-ms'],
+          maxTokens: values['max-tokens'],
+          expectedGitRev: values['expected-git-rev'],
+          workspace: values.workspace,
+          project: values.project,
+          role: values.role,
+        },
+        rootDir,
+      );
+      io.writeStdout(
+        values.json ? `${JSON.stringify(report)}\n` : `${JSON.stringify(report, null, 2)}\n`,
+      );
+      return EXIT_CODES.OK;
+    }
+
+    if (command === 'mcp') {
+      const subcommand = argv[1];
+
+      if (argv.length === 1 || subcommand === '--help' || subcommand === '-h') {
+        const { values } = parseArgs({
+          args: argv.slice(1),
+          options: {
+            help: { type: 'boolean', short: 'h', default: false },
+            json: { type: 'boolean', default: false },
+          },
+          strict: true,
+          allowPositionals: false,
+        });
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('mcp', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('mcp', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      if (subcommand !== 'serve') {
+        throw new ProcessError(
+          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+          'INVALID_SCHEMA_OR_ARGS',
+          `Subcomando de "mcp" inválido ou ausente: ${subcommand ?? '(nenhum)'}`,
+          [{ supported: ['mcp serve'] }],
+        );
+      }
+
+      const { values } = parseArgs({
+        args: argv.slice(2),
+        options: {
+          help: { type: 'boolean', short: 'h', default: false },
+          json: { type: 'boolean', default: false },
+          'read-only': { type: 'boolean', default: false },
+          workspace: { type: 'string' },
+          project: { type: 'string' },
+          role: { type: 'string' },
+          root: { type: 'string' },
+          db: { type: 'string' },
+          'blob-dir': { type: 'string' },
+          'timeout-ms': { type: 'string' },
+          'max-tokens': { type: 'string' },
+        },
+        strict: true,
+        allowPositionals: false,
+      });
+
+      if (values.help) {
+        const { buildHelpReport, formatHelpText } = await import('./commands/help.js');
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport('mcp serve', rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText('mcp serve', rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+
+      const { runMcpServe } = await import('./commands/mcp.js');
+      await runMcpServe(
+        {
+          readOnly: values['read-only'],
+          workspace: values.workspace,
+          project: values.project,
+          role: values.role,
+          rootDir: values.root,
+          dbPath: values.db,
+          blobDir: values['blob-dir'],
+          timeoutMs: values['timeout-ms'],
+          maxTokens: values['max-tokens'],
+          ...(io.stdinStream !== undefined ? { input: io.stdinStream } : {}),
+          ...(io.stdoutStream !== undefined ? { output: io.stdoutStream } : {}),
+        },
+        rootDir,
+      );
+      return EXIT_CODES.OK;
+    }
+
     throw new ProcessError(
       EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
       'INVALID_SCHEMA_OR_ARGS',
@@ -951,11 +1159,14 @@ export async function runCli(
             'output offload',
             'output filter',
             'output restore',
+            'output gc',
             'window inspect',
             'window maintain',
             'session checkpoint',
             'session restore',
             'benchmark run',
+            'ctx read',
+            'mcp serve',
             'version',
             'help',
           ],

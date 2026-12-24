@@ -145,7 +145,7 @@ describe('R4.1 GAP-03 TokenCounter Calibration (AT-4113..AT-4114)', () => {
     // Standalone median is ~0.65ms (< 1ms); allow 5ms ceiling under parallel Vitest CPU contention.
     expect(report.latency_100kb.lexical_claude_ms.median_ms).toBeLessThan(5);
     expect(report.latency_100kb.lexical_gpt4o_ms.median_ms).toBeLessThan(5);
-  });
+  }, 15_000);
 
   it('AT-4114: CalibratedLexicalTokenCounter is 100% deterministic over 100 runs and zero BPE imports exist in src/ or dist/', () => {
     const counter = new CalibratedLexicalTokenCounter();

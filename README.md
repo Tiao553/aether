@@ -12,16 +12,16 @@
 <p align="center">
   <a href="https://github.com/Tiao553/aether/actions/workflows/ci.yml"><img src="https://github.com/Tiao553/aether/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/Tiao553/aether/actions/workflows/docs.yml"><img src="https://github.com/Tiao553/aether/actions/workflows/docs.yml/badge.svg" alt="Docs (GitHub Pages)" /></a>
-  <img src="https://img.shields.io/badge/version-0.4.1--r4.1-22d3ee?style=flat" alt="Version 0.4.1-r4.1" />
+  <img src="https://img.shields.io/badge/version-0.5.0--r3-22d3ee?style=flat" alt="Version 0.5.0-r3" />
   <img src="https://img.shields.io/badge/node-%3E%3D24.0.0-10b981?style=flat&logo=node.js&logoColor=white" alt="Node.js >= 24.0.0" />
   <img src="https://img.shields.io/badge/determinism-D3-f59e0b?style=flat" alt="Determinism D3" />
-  <img src="https://img.shields.io/badge/tests-123%2F123%20pass-10b981?style=flat" alt="Tests 123/123 pass" />
-  <img src="https://img.shields.io/badge/su%C3%ADtes-30%2F30-10b981?style=flat" alt="30/30 suítes" />
+  <img src="https://img.shields.io/badge/tests-150%2F150%20pass-10b981?style=flat" alt="Tests 150/150 pass" />
+  <img src="https://img.shields.io/badge/su%C3%ADtes-36%2F36-10b981?style=flat" alt="36/36 suítes" />
 </p>
 
 ---
 
-> **Status atual:** **Onda 1 (MVP F1-A) e Onda 1.5 (`R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT`, `98.63/100 PASS`) SHIPPED (`v0.4.1-r4.1`)!** Round 0 (`96.91/100`), Round 1 (`96.00/100`), Round 2 (`97.08/100`), Round 4 (`96.93/100`) e Round 4.1 (`98.63/100`, `123/123` testes, `30/30` suítes, `verify:pack` `11/11` grupos CLI) estão entregues. A Onda 2 está destravada com **`R3-CTX-DATA-PLANE` (`READY_FOR_DEFINE`)** e `R5-HARNESS-ADAPTERS` na sequência.
+> **Status atual:** **Onda 1 (MVP F1-A), Onda 1.5 (`R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT`, `98.63/100 PASS`) e `R3-CTX-DATA-PLANE` (`AE-03`, `96.61/100 PASS`) SHIPPED (`v0.5.0-r3`)!** Round 0 (`96.91/100`), Round 1 (`96.00/100`), Round 2 (`97.08/100`), Round 4 (`96.93/100`), Round 4.1 (`98.63/100`) e Round 3 (`96.61/100`, `150/150` testes, `36/36` suítes, `14` schemas, `verify:pack` `13/13` grupos CLI + `6` `.wasm`) estão entregues. Próximo opcional na Onda 2: **`R5-HARNESS-ADAPTERS`** (`DEFERRED` / `READY_FOR_DEFINE`).
 > **Documentação completa:** [docs/index.md](docs/index.md) · **Site GitHub Pages:** [tiao553.github.io/aether](https://tiao553.github.io/aether/) *(ilustrações geradas com **Nano Banana**, catalogadas em [docs/assets/ASSETS.md](docs/assets/ASSETS.md))*.
 
 ---
@@ -36,6 +36,7 @@ O **Aether CLI** entrega um **plano de controle 100% determinístico (`D3`)** em
 - **Persistência SQLite WAL `STRICT` + writer único CAS (`AE-06`):** `SqliteStorePort` com `SessionMutex` FIFO unificado em `session_id`, `BEGIN IMMEDIATE`, `expected_revision` (conflito retorna **exit `4`**), migração aditiva idempotente (`PRAGMA table_info`) e abertura *lazy* (zero `.db` órfão em exit `2/3/4/5`).
 - **Providers isolados e contenção *untrusted* (`AE-04`):** consome e valida `themis.TaskHandoff/v3`, `metis.Contribution/v1`, `logos.OntologyProjection/v1` e candidatos opcionais via flags explícitas (`--providers-dir` / `--candidates`), forçando `untrusted_data: true`, rejeitando `revoked` (inclusive invalidando itens previamente persistidos + dependentes transitivos) e isolando `(workspace_id, project_id)`.
 - **`TokenCounter` determinístico `D3` calibrado ([`ADR-003`](design/ADR-003-deterministic-token-counter.md)):** `CalibratedLexicalTokenCounter` (`calibrated-lexical-v2`, single-pass UTF-16) calibrado offline contra `js-tiktoken`/`gpt-tokenizer` em 18 domínios (`0/36` subestimações `> 15%`, `< 1ms` em `100 KB`, zero dependências BPE no runtime).
+- **Plano de dados `CTX` e MCP read-only (`AE-03` / `R3` — [`ADR-009`](design/ADR-009-ctx-data-plane-wasm-treesitter-and-mcp-readonly.md)):** `aether ctx read <uri> --json` sobre o port congelado `CodeProvider` usando `web-tree-sitter` WASM *lazy-loaded* (`6` gramáticas ABI-15 MIT em `dist/grammars/`, zero `node-gyp`) para TS/JS, Python, SQL e Rust com fallback estrutural puro, busca lexical `ripgrep` + fallback Node puro, frescor Git integrado a `reconciliation.ts`, servidor MCP read-only *opt-in* via `stdio` (`aether mcp serve --read-only`, apenas `ctx_read` e `output_restore`) e garbage collection `aether output gc [--dry-run]`.
 - **Isolamento total (Gate V9):** zero imports de CLIs irmãs do ecossistema Olimpo (`atlas`, `themis`, `metis`, `logos`).
 
 <p align="center">
@@ -63,9 +64,9 @@ npm run verify:pack
 npm run calibrate:tokens
 ```
 
-O `npm run verify` executa em sequência: `typecheck` (`src/` + `tests/`), `build` (`dist/`), `vitest run` (`30/30` suítes, `123/123` testes), `doctor --json --strict-compile` (`13` schemas, `stderr === ''`), o smoke gate sequencial `context admit --json` (`< 500ms`), os 5 smokes R2 NTFS (`output offload|filter|restore`, `window inspect|maintain`, `stderr === ''` e `< 500ms`) e os 3 smokes R4 (`session checkpoint|restore < 500ms`, `benchmark run`, `stderr === ''`). O `npm run verify:pack` valida o tarball `npm pack` em diretório isolado (`11/11` grupos CLI, `10/10` `assets/benchmarks/`, `0` `tests/fixtures/`, `0` imports BPE em `dist/`).
+O `npm run verify` executa em sequência: `typecheck` (`src/` + `tests/`), `build` (`dist/` + `copy-wasm-grammars`), `vitest run` (`36/36` suítes, `150/150` testes), `doctor --json --strict-compile` (`14` schemas, `stderr === ''`), o smoke gate sequencial `context admit --json` (`< 500ms`), os 5 smokes R2 NTFS (`output offload|filter|restore`, `window inspect|maintain`, `stderr === ''` e `< 500ms`), os 3 smokes R4 (`session checkpoint|restore < 500ms`, `benchmark run`, `stderr === ''`) e os smokes R3 (`ctx read < 500ms` e `mcp serve --read-only`, `stderr === ''`). O `npm run verify:pack` valida o tarball `npm pack` em diretório isolado `--omit=dev` (`13/13` grupos CLI, `24` smokes, `14` schemas, `6` `.wasm`, `0` `.node`, `10/10` `assets/benchmarks/`, `0` `tests/fixtures/`, `0` imports BPE/`tree-sitter-wasm` em `dist/`).
 
-### Comandos Principais (Onda 1 + Onda 1.5 — R0 + R1 + R2 + R4 + R4.1)
+### Comandos Principais (Onda 1 + Onda 1.5 + R3 — R0 + R1 + R2 + R4 + R4.1 + R3)
 
 ```bash
 # Ajuda geral, versão e ajuda por subcomando
@@ -73,11 +74,11 @@ aether --help
 aether --version
 aether help context admit
 
-# Health check do ambiente (com ou sem compilação strict completa dos 13 schemas)
+# Health check do ambiente (com ou sem compilação strict completa dos 14 schemas)
 node dist/cli/bin.js doctor --json
 node dist/cli/bin.js doctor --json --strict-compile
 
-# Autodescrição da CLI e listagem/validação dos 13 contratos Draft 2020-12 (9 congelados R0 + 4 aditivos R4.1)
+# Autodescrição da CLI e listagem/validação dos 14 contratos Draft 2020-12 (9 congelados R0 + 4 R4.1 + 1 R3)
 node dist/cli/bin.js describe --json
 node dist/cli/bin.js contracts list
 node dist/cli/bin.js contracts validate tests/fixtures/contracts/valid/r05.envelope.v1.valid.json --schema r05.Envelope/v1 --json
@@ -86,10 +87,16 @@ node dist/cli/bin.js contracts validate tests/fixtures/contracts/valid/r05.envel
 node dist/cli/bin.js context admit assets/benchmarks/request-valid.json --providers-dir assets/benchmarks/contracts --db .aether/aether.db --json
 node dist/cli/bin.js context admit tests/fixtures/r1/request-turn2.json --providers-dir tests/fixtures/contracts/valid --candidates tests/fixtures/r1/candidates-l3.json --db .aether/aether.db --json
 
-# Plano de outputs imutável (Blob Store SHA-256 + OutputFilter Snip XOR RTK + FTS5 — R2)
+# Plano de outputs imutável (Blob Store SHA-256 + OutputFilter Snip XOR RTK + FTS5 + GC — R2 / R3)
 node dist/cli/bin.js output offload assets/benchmarks/outputs/pytest-fail.log --workspace ws-01 --project proj-a --session sess-1 --json
 node dist/cli/bin.js output filter assets/benchmarks/outputs/pytest-fail.log --engine snip --workspace ws-01 --project proj-a --session sess-1 --json
 node dist/cli/bin.js output restore --query PermissionError --workspace ws-01 --project proj-a --json
+node dist/cli/bin.js output gc --dry-run --db .aether/aether.db --blob-dir .aether/blobs --json
+
+# Plano de dados CTX (web-tree-sitter WASM + frescor Git) e servidor MCP read-only opt-in via stdio (R3)
+node dist/cli/bin.js ctx read ctx://src/app.ts#OrderService --root ./repo --json
+node dist/cli/bin.js ctx read ctx://docs/guide.md#L1-L40 --root ./repo --max-tokens 512 --json
+node dist/cli/bin.js mcp serve --read-only --workspace ws-01 --project proj-a --role builder --root ./repo --db .aether/aether.db --blob-dir .aether/blobs
 
 # Controlador dinâmico TCP/AIMD + Lacuna com histerese (D3 — R2 / R4.1)
 node dist/cli/bin.js window inspect --session sess-r1-01 --workspace ws-01 --project proj-a --db .aether/aether.db --json
@@ -161,9 +168,9 @@ Veja os **5 diagramas detalhados** (sequência end-to-end, árvore *lazy DB*, co
 
 ---
 
-## Contratos JSON Schema Draft `2020-12` (`contracts/` — `13` schemas)
+## Contratos JSON Schema Draft `2020-12` (`contracts/` — `14` schemas)
 
-`9` contratos R0 congelados (byte-a-byte intactos) + `4` contratos aditivos publicados na `R4.1`:
+`9` contratos R0 congelados + `4` R4.1 (byte-a-byte intactos) + `1` contrato aditivo publicado na `R3`:
 
 | ID Canônico | Arquivo | Produtor → Consumidor | Origem |
 | :--- | :--- | :--- | :---: |
@@ -180,6 +187,7 @@ Veja os **5 diagramas detalhados** (sequência end-to-end, árvore *lazy DB*, co
 | `aether.ArtifactAdmissionPlan/v1` | `contracts/aether.artifact-admission-plan.v1.schema.json` | `aether` → `harness` | `R4.1` (aditivo) |
 | `aether.MaterializedContext/v1` | `contracts/aether.materialized-context.v1.schema.json` | `aether` → `harness` | `R4.1` (aditivo) |
 | `aether.ComparativeBenchmarkReport/v1` | `contracts/aether.comparative-benchmark-report.v1.schema.json` | `aether` → `telemetry` | `R4.1` (aditivo) |
+| `aether.CtxReadResult/v1` | `contracts/aether.ctx-read-result.v1.schema.json` | `aether` → `harness` | `R3` (aditivo) |
 
 ---
 
@@ -192,8 +200,8 @@ Veja os **5 diagramas detalhados** (sequência end-to-end, árvore *lazy DB*, co
 | Onda 1 (MVP F1-A) | **R2** (`R2-TCP-AIMD-OUTPUT-PLANE`) | `output filter\|offload\|restore`, `window inspect\|maintain` (`AE-02`, `AE-05` — Blob SHA-256, FTS5, TCP/AIMD) | **SHIPPED** (`v0.3.0-r2`, `97.08/100 PASS`) |
 | Onda 1 (MVP F1-A) | **R4** (`R4-CONTINUITY-TELEMETRY`) | `session checkpoint\|restore`, `benchmark run` (`AE-07`, `AE-08` — revogação, NDJSON/OTel, `"UNKNOWN"`) | **SHIPPED** (`v0.4.0-r4`, `96.93/100 PASS`) |
 | Onda 1.5 (Hardening) | **R4.1** (`R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT`) | `GAP-01..06`, reconciliação 7 estados, AIMD efetivo + replay 5 turnos, calibração `ADR-003`, 3 níveis KV Cache, `verify:pack`, motor adaptativo `D3`, `benchmark run --comparative` | **SHIPPED** (`v0.4.1-r4.1`, `98.63/100 PASS`) |
-| Onda 2 | **R3** (`R3-CTX-DATA-PLANE`) | `ctx read` + MCP read-only (`AE-03` — `web-tree-sitter` WASM + `ripgrep`/fallback Node + frescor Git sobre `CodeProvider`) | **`READY_FOR_DEFINE`** |
-| Onda 2 | **R5** (`R5-HARNESS-ADAPTERS`) | `LifecycleBridge` para hosts reais (`GitHub Copilot`, `Antigravity`, `Codex`, `Claude`; `OpenCode` diferido) | `DEFERRED` |
+| Onda 2 | **R3** (`R3-CTX-DATA-PLANE`) | `ctx read`, `mcp serve --read-only`, `output gc` (`AE-03` — `web-tree-sitter` WASM + `ripgrep`/fallback Node + frescor Git + `18/18` backlog) | **SHIPPED** (`v0.5.0-r3`, `96.61/100 PASS`) |
+| Onda 2 | **R5** (`R5-HARNESS-ADAPTERS`) | `LifecycleBridge` para hosts reais (`GitHub Copilot`, `Antigravity`, `Codex`, `Claude`; `OpenCode` diferido) | `DEFERRED / READY_FOR_DEFINE` |
 
 ---
 
@@ -203,24 +211,24 @@ Veja os **5 diagramas detalhados** (sequência end-to-end, árvore *lazy DB*, co
 aether/
 ├── .github/workflows/          # CI Linux/Windows (Node 24) e deploy de docs (GitHub Pages)
 ├── assets/benchmarks/          # Bundle autossuficiente (< 500 KB) empacotado no tarball npm
-├── contracts/                  # 13 schemas JSON Schema Draft 2020-12 (9 congelados R0 + 4 aditivos R4.1)
+├── contracts/                  # 14 schemas JSON Schema Draft 2020-12 (9 congelados R0 + 4 R4.1 + 1 R3)
 ├── docs/                       # Suite de documentação MkDocs + assets visuais (Nano Banana)
 │   └── assets/                 # Imagens otimizadas (<= 480 KB) e catálogo ASSETS.md
 ├── src/
-│   ├── domain/                 # Núcleo puro D3 (layers, reconciliation, proportional-budget, relevance, large-artifact, structural-chunker, tcp-aimd)
-│   ├── ports/                  # Ports hexagonais (TokenCounter, ContextProvider, SqliteStorePort, CodeProvider [R3], ContextMaterializer)
-│   ├── adapters/               # token-counter (ADR-003 v2), sqlite (WAL/STRICT/FTS5), blob, output-filter, telemetry, materializer, fixture-providers
-│   ├── application/            # Casos de uso (admit, compose, discover, micro-fold, window-control, checkpoint, restore, benchmark, context-materializer)
-│   ├── cli/                    # Entrypoint argv (bin.ts, index.ts) e comandos ativos (11 grupos)
-│   └── contracts/              # Exit codes/redaction, SchemaRegistry/manifest e validator Ajv2020
+│   ├── domain/                 # Núcleo puro D3 (layers, reconciliation, ctx-uri, proportional-budget, relevance, large-artifact, structural-chunker, tcp-aimd)
+│   ├── ports/                  # Ports hexagonais (TokenCounter, ContextProvider, SqliteStorePort, CodeProvider, ContextMaterializer)
+│   ├── adapters/               # token-counter (ADR-003 v2), sqlite (WAL/STRICT/FTS5), blob, output-filter, telemetry, materializer, ctx (WASM/rg), mcp, fixture-providers
+│   ├── application/            # Casos de uso (admit, compose, discover, ctx-read, output-gc, micro-fold, window-control, checkpoint, restore, benchmark, context-materializer)
+│   ├── cli/                    # Entrypoint argv (bin.ts, index.ts) e comandos ativos (13 grupos)
+│   └── contracts/              # Exit codes/redaction, path-safety, sanitizers, SchemaRegistry/manifest e validator Ajv2020
 ├── tests/
-│   ├── conformance/            # Conformidade Ajv2020 strict (13 schemas) e prova SHA-256 dos 9 R0 congelados
-│   ├── fixtures/               # Fixtures R0/R1/R4.1 (token-corpus 18 domínios, cache-stability 9 cenários, large-artifacts)
-│   ├── integration/            # Fluxos end-to-end (admit, CAS, continuity, benchmark, comparativo 4x12, UNC)
-│   ├── negative/               # Testes negativos obrigatórios (revogação, revisão, redaction, UNKNOWN)
+│   ├── conformance/            # Conformidade Ajv2020 strict (14 schemas) e prova SHA-256 dos 9 R0 congelados
+│   ├── fixtures/               # Fixtures R0/R1/R3/R4.1 (ctx-repo, token-corpus 18 domínios, cache-stability 9 cenários, large-artifacts)
+│   ├── integration/            # Fluxos end-to-end (admit, CAS, ctx-cli, mcp-readonly, continuity, benchmark, comparativo 4x12, UNC)
+│   ├── negative/               # Testes negativos obrigatórios (ctx segurança/frescor, revogação, revisão, redaction, UNKNOWN)
 │   ├── property/               # Testes property-based com fast-check (numRuns: 100)
-│   └── unit/                   # Testes de domínio, reconciliação, AIMD, calibração, materializador, adaptativo, CLI e V9
-├── design/                     # ROUND_CONTROL.md, ADR-001..008, CAPABILITY_MATRIX_HOSTS.md, SCIENTIFIC_REFERENCES_ASSESSMENT.md
+│   └── unit/                   # Testes de domínio, ctx-treesitter, backlog R3, reconciliação, AIMD, calibração, materializador, adaptativo, CLI e V9
+├── design/                     # ROUND_CONTROL.md, ADR-001..009, CAPABILITY_MATRIX_HOSTS.md, SCIENTIFIC_REFERENCES_ASSESSMENT.md
 ├── .agents/sdd/                # Artefatos SDD (features/, reports/, archive/, templates/)
 ├── mkdocs.yml                  # Configuração do site de documentação (Material + Mermaid)
 ├── manifest.yaml               # Manifesto único de runtime, comandos, contratos e exit codes
@@ -250,7 +258,7 @@ npm run changelog:check
 
 | Opção | Default | Finalidade |
 | :--- | :---: | :--- |
-| `ContractValidator({ eagerCompile })` | `true` (`doctor --strict-compile` / testes); `false` nos comandos CLI operacionais | Evita compilar os 13 schemas Draft `2020-12` na partida de comandos efêmeros, mantendo cold start `< 500ms` no Windows 11. |
+| `ContractValidator({ eagerCompile })` | `true` (`doctor --strict-compile` / testes); `false` nos comandos CLI operacionais | Evita compilar os 14 schemas Draft `2020-12` na partida de comandos efêmeros, mantendo cold start `< 500ms` no Windows 11. |
 | `SqliteStoreAdapter({ lazy })` | `false` (`true` nos comandos CLI) | Evita criar `.db`/diretórios quando validação/CAS/bloqueio encerra sem mutação. |
 | `AtomicBlobStore({ maxRetries, retryDelaysMs })` | `5`, `[15, 30, 60, 120, 240]` | Retry curto bounded exclusivamente para `EPERM`/`EBUSY` transitórios no NTFS. |
 
@@ -258,9 +266,10 @@ npm run changelog:check
 
 | Script | Finalidade |
 | :--- | :--- |
-| `npm run build` | Compila `src/` para `dist/` via `tsc` |
+| `npm run build` | Compila `src/` para `dist/` via `tsc` e copia 6 gramáticas `.wasm` para `dist/grammars/` |
+| `npm run copy:grammars` | Copia as 6 gramáticas ABI-15 MIT `.wasm` + `LICENSE.tree-sitter-wasm` para `dist/grammars/` |
 | `npm run typecheck` | Executa `tsc --noEmit` em `src/` e `tests/` |
-| `npm run test` | Executa todas as suítes Vitest (`30/30`, `123/123`) |
+| `npm run test` | Executa todas as suítes Vitest (`36/36`, `150/150`) |
 | `npm run test:conformance` | Executa apenas `tests/conformance` |
 | `npm run test:unit` | Executa apenas `tests/unit` |
 | `npm run test:property` | Executa apenas `tests/property` |
@@ -269,9 +278,10 @@ npm run changelog:check
 | `npm run verify:r0` | Gate completo do Round 0 (`typecheck && build && test`) |
 | `npm run verify:r1` | Gate completo do Round 1 (`typecheck && build && test`) |
 | `npm run verify:r2` | Gate completo do Round 2 (`typecheck && build && test`) |
+| `npm run verify:r3` | Gate completo do Round 3 (`typecheck && build && test`) |
 | `npm run verify:r4` | Gate completo do Round 4 (`typecheck && build && test`) |
-| `npm run verify` | Gate portável completo (`typecheck`, `build`, `vitest`, `doctor --json --strict-compile`, `context admit`, smokes R2 e smokes R4) |
-| `npm run verify:pack` | Empacota `npm pack` e valida instalação isolada (`11/11` grupos CLI, `10/10` assets, `0` `tests/fixtures/`, `0` BPE em `dist/`) |
+| `npm run verify` | Gate portável completo (`typecheck`, `build`, `vitest`, `doctor --json --strict-compile`, `context admit`, smokes R2/R3/R4) |
+| `npm run verify:pack` | Empacota `npm pack` e valida instalação isolada `--omit=dev` (`13/13` grupos CLI, `24` smokes, `14` schemas, `6` `.wasm`, `0` `.node`, `10/10` assets, `0` `tests/fixtures/`, `0` BPE/`tree-sitter-wasm` em `dist/`) |
 | `npm run changelog:check` | Valida `CHANGELOG.md` (Keep a Changelog 1.1.0 + SemVer 2.0.0) |
 | `npm run changelog:draft` | Gera rascunho de changelog a partir dos commits desde a última tag |
 | `npm run hooks:install` | Instala os hooks `pre-commit`, `commit-msg` e `pre-push` |
@@ -291,6 +301,7 @@ npm run changelog:check
 - [ADR-005 — `COMPACTION` `D3` puro no MVP vs. extensão `D2` futura](design/ADR-005-d3-compaction-seam.md)
 - [ADR-007 — Reconciliação, Invalidação Transacional e Estabilidade Materializada](design/ADR-007-reconciliation-invalidation-and-materialized-stability.md)
 - [ADR-008 — Orçamento Proporcional, Relevância Determinística e Política de Artefatos Extensos](design/ADR-008-proportional-budget-relevance-and-large-artifacts.md)
+- [ADR-009 — Plano de Dados `CTX` Zero-`node-gyp` (`web-tree-sitter` WASM + `rg`/Node fallback + MCP read-only)](design/ADR-009-ctx-data-plane-wasm-treesitter-and-mcp-readonly.md)
 - [Capability Matrix — Lifecycle Hosts & Observabilidade](design/CAPABILITY_MATRIX_HOSTS.md)
 - [Avaliação Crítica de Referências Científicas e Implementações](design/SCIENTIFIC_REFERENCES_ASSESSMENT.md)
 - [Runbook operacional do Round 0](.agents/sdd/archive/R0-CONTRACTS-CLI-FOUNDATION/RUNBOOK_R0_CONTRACTS_CLI_FOUNDATION.md)
@@ -304,3 +315,5 @@ npm run changelog:check
 - [Runbook operacional do Round 4.1](.agents/sdd/archive/R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT/RUNBOOK_R4_1_CORE_HARDENING_ADAPTIVE_CONTEXT.md)
 - [Relatório de Ship do Round 4.1](.agents/sdd/archive/R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT/SHIPPED_2026-12-23.md)
 - [Relatório Consolidado do Round 4.1 (10 Entregáveis)](.agents/sdd/archive/R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT/CONSOLIDATED_REPORT_R4_1.md)
+- [Runbook operacional do Round 3](.agents/sdd/archive/R3-CTX-DATA-PLANE/RUNBOOK_R3_CTX_DATA_PLANE.md)
+- [Relatório de Ship do Round 3](.agents/sdd/archive/R3-CTX-DATA-PLANE/SHIPPED_2026-12-24.md)

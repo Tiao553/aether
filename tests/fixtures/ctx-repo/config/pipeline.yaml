@@ -1,0 +1,8 @@
+pipeline:
+  name: ctx-data-plane
+  determinism: D3
+  stages:
+    - id: parse
+      timeout_ms: 2000
+    - id: chunk
+      max_tokens: 4096

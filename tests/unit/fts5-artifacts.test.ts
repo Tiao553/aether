@@ -9,8 +9,8 @@ import {
   MAX_FTS5_QUERY_CHARS,
   MAX_FTS5_QUERY_TERMS,
   buildSafeFts5Query,
-  type StoredArtifact,
-} from '../../src/ports/sqlite-store.js';
+} from '../../src/contracts/sanitizers.js';
+import type { StoredArtifact } from '../../src/ports/sqlite-store.js';
 
 function makeArtifact(overrides: Partial<StoredArtifact> & { artifact_id: string; workspace_id: string; project_id: string; sha256: string }): StoredArtifact {
   return {

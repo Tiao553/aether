@@ -33,6 +33,7 @@ export interface AetherManifest {
     readonly active_r0: readonly ManifestCommandEntry[];
     readonly active_r1?: readonly ManifestCommandEntry[];
     readonly active_r2?: readonly ManifestCommandEntry[];
+    readonly active_r3?: readonly ManifestCommandEntry[];
     readonly active_r4?: readonly ManifestCommandEntry[];
     readonly planned: readonly ManifestCommandEntry[];
   };

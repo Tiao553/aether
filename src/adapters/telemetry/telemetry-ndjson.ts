@@ -1,7 +1,6 @@
 import {
   closeSync,
   constants as fsConstants,
-  existsSync,
   fstatSync,
   fsyncSync,
   ftruncateSync,
@@ -10,10 +9,15 @@ import {
   openSync,
   realpathSync,
   truncateSync,
+  unlinkSync,
   writeSync,
 } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { EXIT_CODES, ProcessError } from '../../contracts/exit-codes.js';
+import {
+  assertNoSymlinkAncestors,
+  assertNotUncPath,
+} from '../../contracts/path-safety.js';
 import type { ContractValidator } from '../../contracts/validator.js';
 import { sha256Prefixed } from '../../domain/authorization.js';
 import { canonicalJson } from '../../domain/prefix-stability.js';
@@ -25,16 +29,25 @@ import type {
 } from '../../ports/telemetry-sink.js';
 import { redactMetricEvent } from './redactor.js';
 
-const WINDOWS_UNC_RE = /^\\\\/;
+const ROLLBACK_LOCK_RETRY_DELAYS_MS: readonly number[] = [15, 30, 60, 120, 240];
+const ROLLBACK_LOCK_STALE_MS = 5_000;
+const WAIT_BUFFER = new Int32Array(new SharedArrayBuffer(4));
+
+function sleepMs(delayMs: number): void {
+  if (delayMs <= 0) return;
+  Atomics.wait(WAIT_BUFFER, 0, 0, delayMs);
+}
+
+function getErrnoCode(err: unknown): string | undefined {
+  if (typeof err !== 'object' || err === null || !('code' in err)) {
+    return undefined;
+  }
+  const code = (err as { readonly code?: unknown }).code;
+  return typeof code === 'string' ? code : undefined;
+}
 
 function assertNotUnc(rawPath: string): void {
-  if (WINDOWS_UNC_RE.test(rawPath)) {
-    throw new ProcessError(
-      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-      'INVALID_SCHEMA_OR_ARGS',
-      `Caminho UNC proibido para telemetria NDJSON: ${rawPath}`,
-    );
-  }
+  assertNotUncPath(rawPath, 'telemetria NDJSON', EXIT_CODES.INVALID_SCHEMA_OR_ARGS);
 }
 
 function writeAllSync(fd: number, data: Buffer): void {
@@ -60,10 +73,20 @@ function assertSafeParentAndTarget(rawPath: string): string {
   const targetPath = resolve(rawPath);
   const parentDir = dirname(targetPath);
 
-  if (!existsSync(parentDir)) {
+  // BL-R4-09: percorre todos os diretórios ancestrais existentes antes de mkdirSync.
+  assertNoSymlinkAncestors(targetPath, 'telemetria NDJSON', EXIT_CODES.INVALID_SCHEMA_OR_ARGS);
+
+  let parentStat;
+  try {
+    parentStat = lstatSync(parentDir);
+  } catch (err: unknown) {
+    const code = getErrnoCode(err);
+    if (code !== 'ENOENT') {
+      throw err;
+    }
     mkdirSync(parentDir, { recursive: true });
+    parentStat = lstatSync(parentDir);
   }
-  const parentStat = lstatSync(parentDir);
   if (parentStat.isSymbolicLink() || !parentStat.isDirectory()) {
     throw new ProcessError(
       EXIT_CODES.OPERATIONAL_FAILURE,
@@ -73,28 +96,33 @@ function assertSafeParentAndTarget(rawPath: string): string {
   }
   const parentReal = realpathSync(parentDir);
 
-  if (existsSync(targetPath)) {
-    const targetStat = lstatSync(targetPath);
-    if (targetStat.isSymbolicLink() || !targetStat.isFile()) {
-      throw new ProcessError(
-        EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
-        'INVALID_SCHEMA_OR_ARGS',
-        'Arquivo de telemetria NDJSON deve ser regular (symlinks e diretórios proibidos).',
-      );
+  let targetStat;
+  try {
+    targetStat = lstatSync(targetPath);
+  } catch (err: unknown) {
+    const code = getErrnoCode(err);
+    if (code === 'ENOENT' || code === 'ENOTDIR') {
+      return targetPath;
     }
-    const targetReal = realpathSync(targetPath);
-    const rel = relative(parentReal, targetReal);
-    if (isAbsolute(rel) || rel === '..' || rel.startsWith('../') || rel.startsWith('..\\')) {
-      throw new ProcessError(
-        EXIT_CODES.OPERATIONAL_FAILURE,
-        'OPERATIONAL_FAILURE',
-        'Arquivo de telemetria NDJSON escapa do diretório pai autorizado.',
-      );
-    }
-    return targetReal;
+    throw err;
   }
-
-  return targetPath;
+  if (targetStat.isSymbolicLink() || !targetStat.isFile()) {
+    throw new ProcessError(
+      EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+      'INVALID_SCHEMA_OR_ARGS',
+      'Arquivo de telemetria NDJSON deve ser regular (symlinks e diretórios proibidos).',
+    );
+  }
+  const targetReal = realpathSync(targetPath);
+  const rel = relative(parentReal, targetReal);
+  if (isAbsolute(rel) || rel === '..' || rel.startsWith('../') || rel.startsWith('..\\')) {
+    throw new ProcessError(
+      EXIT_CODES.OPERATIONAL_FAILURE,
+      'OPERATIONAL_FAILURE',
+      'Arquivo de telemetria NDJSON escapa do diretório pai autorizado.',
+    );
+  }
+  return targetReal;
 }
 
 export interface TelemetryNdjsonSinkOptions {
@@ -260,10 +288,61 @@ export class TelemetryNdjsonSink implements TelemetrySinkPort {
         // Ignore close failure before path-based fallback.
       }
     }
+    // BL-R4-05: fallback Windows NTFS protegido por lockfile cooperativo (.rollback.lock)
+    // com O_CREAT|O_EXCL, retry limitado e limpeza de lock órfão/stale.
+    const lockPath = `${safeTarget}.rollback.lock`;
+    let lockFd: number | undefined;
+    let lockAcquired = false;
+
+    for (let attempt = 0; attempt <= ROLLBACK_LOCK_RETRY_DELAYS_MS.length; attempt += 1) {
+      try {
+        lockFd = openSync(
+          lockPath,
+          fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL,
+          0o600,
+        );
+        lockAcquired = true;
+        break;
+      } catch (err: unknown) {
+        if (getErrnoCode(err) !== 'EEXIST') {
+          break;
+        }
+        try {
+          const lockStat = lstatSync(lockPath);
+          if (Date.now() - lockStat.mtimeMs > ROLLBACK_LOCK_STALE_MS) {
+            unlinkSync(lockPath);
+            continue;
+          }
+        } catch {
+          // Lock pode ter sido liberado entre lstatSync e unlinkSync.
+        }
+        if (attempt < ROLLBACK_LOCK_RETRY_DELAYS_MS.length) {
+          sleepMs(ROLLBACK_LOCK_RETRY_DELAYS_MS[attempt] ?? 15);
+        }
+      }
+    }
+
     try {
-      truncateSync(safeTarget, prevSize);
+      if (lockAcquired) {
+        truncateSync(safeTarget, prevSize);
+      }
     } catch {
       // Best-effort rollback em caso de falha I/O persistente.
+    } finally {
+      if (lockFd !== undefined) {
+        try {
+          closeSync(lockFd);
+        } catch {
+          // Ignore close error on rollback lock handle.
+        }
+      }
+      if (lockAcquired) {
+        try {
+          unlinkSync(lockPath);
+        } catch {
+          // Ignore unlink error on rollback lock cleanup.
+        }
+      }
     }
   }
 }

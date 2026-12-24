@@ -263,10 +263,17 @@ describe('R4 session continuity CLI E2E (AT-401..AT-406, AT-412, BL-R2-05, BL-R2
 
       const descCap = captureIo();
       expect(await runCli(['describe', '--json'], descCap.io, ROOT)).toBe(EXIT_CODES.OK);
-      const desc = JSON.parse(descCap.stdout()) as { commands: { active_r4?: unknown[]; planned: { id: string }[] } };
+      const desc = JSON.parse(descCap.stdout()) as {
+        commands: {
+          active_r3?: { id: string }[];
+          active_r4?: unknown[];
+          planned: { id: string }[];
+        };
+      };
       expect(Array.isArray(desc.commands.active_r4)).toBe(true);
       expect(desc.commands.active_r4?.length).toBe(2);
-      expect(desc.commands.planned.map((p) => p.id)).toEqual(['ctx read']);
+      expect(desc.commands.active_r3?.map((c) => c.id)).toContain('ctx read');
+      expect(desc.commands.planned.some((p) => p.id === 'ctx read')).toBe(false);
 
       // Help topics for R4 commands
       for (const argv of [
@@ -312,10 +319,11 @@ describe('R4 session continuity CLI E2E (AT-401..AT-406, AT-412, BL-R2-05, BL-R2
       } else {
         const caSrc = readFileSync(resolve(ROOT, 'src/cli/commands/context-admit.ts'), 'utf8');
         const cvSrc = readFileSync(resolve(ROOT, 'src/cli/commands/contracts-validate.ts'), 'utf8');
-        expect(caSrc).toContain('lstatSync');
-        expect(caSrc).toContain('isSymbolicLink()');
-        expect(cvSrc).toContain('lstatSync');
-        expect(cvSrc).toContain('isSymbolicLink()');
+        const sharedSrc = readFileSync(resolve(ROOT, 'src/cli/shared.ts'), 'utf8');
+        expect(caSrc).toContain('parseJsonFileOrStdin');
+        expect(cvSrc).toContain('readRegularJsonFileSync');
+        expect(sharedSrc).toContain('lstatSync');
+        expect(sharedSrc).toContain('isSymbolicLink()');
       }
     } finally {
       rmSync(tempDir, { recursive: true, force: true });

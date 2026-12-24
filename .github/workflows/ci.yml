@@ -33,13 +33,10 @@ jobs:
       - name: Scan tracked files for secrets
         run: git ls-files -z | xargs -0 node scripts/check-secrets.mjs
 
-      - name: Run Round 4 gate (typecheck + build + tests)
-        run: npm run verify:r4
-
-      - name: Run full verification gate (doctor strict + R1/R2/R4 smokes SLA)
+      - name: Run full verification gate (typecheck + build + tests + R0/R1/R2/R3/R4 smokes SLA)
         run: npm run verify
 
-      - name: Verify clean npm pack tarball install & 11 CLI groups
+      - name: Verify clean npm pack tarball install & 13 CLI groups
         run: npm run verify:pack
 
   verify-windows:
@@ -58,8 +55,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run full verification gate (typecheck + build + tests + R1/R2/R4 NTFS smokes SLA)
+      - name: Run full verification gate (typecheck + build + tests + R0/R1/R2/R3/R4 NTFS smokes SLA)
         run: npm run verify
 
-      - name: Verify clean npm pack tarball install & 11 CLI groups
+      - name: Verify clean npm pack tarball install & 13 CLI groups
         run: npm run verify:pack

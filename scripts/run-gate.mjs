@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TSC_BIN = path.join(ROOT_DIR, 'node_modules', 'typescript', 'bin', 'tsc');
 const VITEST_BIN = path.join(ROOT_DIR, 'node_modules', 'vitest', 'vitest.mjs');
+const COPY_GRAMMARS_SCRIPT = path.join(ROOT_DIR, 'scripts', 'copy-wasm-grammars.mjs');
 const AETHER_BIN = path.join(ROOT_DIR, 'dist', 'cli', 'bin.js');
 
 function runNode(args) {
@@ -66,9 +67,13 @@ function runDoctorStrict() {
   } catch (err) {
     throw new Error(`Saída de doctor --json --strict-compile não é JSON válido: ${String(err)}`);
   }
-  if (parsed?.status !== 'ok' || parsed?.contracts?.strict_compiled !== true) {
+  if (
+    parsed?.status !== 'ok' ||
+    parsed?.contracts?.strict_compiled !== true ||
+    parsed?.contracts?.loaded !== 14
+  ) {
     throw new Error(
-      `Health check estrito falhou: status=${String(parsed?.status)}, strict_compiled=${String(parsed?.contracts?.strict_compiled)}`,
+      `Health check estrito falhou: status=${String(parsed?.status)}, strict_compiled=${String(parsed?.contracts?.strict_compiled)}, loaded=${String(parsed?.contracts?.loaded)}`,
     );
   }
   process.stdout.write(
@@ -432,15 +437,112 @@ function runR4Smokes() {
   }
 }
 
+function runR3Smokes() {
+  assertExists(AETHER_BIN, 'Execute tsc antes do smoke check.');
+  const ctxRepoDir = path.join(ROOT_DIR, 'tests', 'fixtures', 'ctx-repo');
+  assertExists(ctxRepoDir, 'Fixture tests/fixtures/ctx-repo ausente.');
+
+  runSmokeWithSla(
+    'ctx read --json',
+    () => ['ctx', 'read', 'ctx://src/app.ts#compute', '--root', ctxRepoDir, '--json'],
+    (parsed) => {
+      if (
+        parsed?.schema !== 'aether.CtxReadResult/v1' ||
+        parsed?.status !== 'ok' ||
+        parsed?.extraction_mode !== 'treesitter_wasm' ||
+        parsed?.symbol !== 'compute' ||
+        parsed?.untrusted_data !== true ||
+        parsed?.ast_excluded_from_context !== true
+      ) {
+        throw new Error(`Smoke de ctx read --json falhou: ${JSON.stringify(parsed)}`);
+      }
+    },
+  );
+
+  const mcpStart = performance.now();
+  const mcpFrames = [
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'gate', version: '1.0.0' } },
+    }),
+    JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+    JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }),
+    JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list' }),
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'tools/call',
+      params: { name: 'ctx_read', arguments: { uri: 'ctx://src/app.ts#compute' } },
+    }),
+  ].join('\n') + '\n';
+
+  const mcpRes = spawnSync(
+    process.execPath,
+    [
+      AETHER_BIN,
+      'mcp',
+      'serve',
+      '--read-only',
+      '--workspace',
+      'ws-gate',
+      '--project',
+      'proj-gate',
+      '--root',
+      ctxRepoDir,
+    ],
+    {
+      cwd: ROOT_DIR,
+      input: mcpFrames,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  );
+  const mcpMs = performance.now() - mcpStart;
+  if (mcpRes.error) throw mcpRes.error;
+  if (mcpRes.status !== 0 || mcpRes.stderr !== '') {
+    throw new Error(
+      `Smoke de mcp serve --read-only falhou: status=${String(mcpRes.status)}, stderr=${String(mcpRes.stderr)}`,
+    );
+  }
+  const responses = mcpRes.stdout
+    .trim()
+    .split('\n')
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line));
+  if (responses.length !== 4) {
+    throw new Error(`Smoke MCP esperava 4 frames de resposta, recebeu ${responses.length}`);
+  }
+  const toolsList = responses[2]?.result?.tools;
+  if (!Array.isArray(toolsList) || toolsList.length !== 2) {
+    throw new Error(`Smoke MCP tools/list esperava exatamente 2 ferramentas: ${JSON.stringify(toolsList)}`);
+  }
+  const toolCall = responses[3]?.result;
+  if (toolCall?.isError !== false) {
+    throw new Error(`Smoke MCP tools/call ctx_read falhou: ${JSON.stringify(toolCall)}`);
+  }
+  const ctxPayload = JSON.parse(toolCall.content?.[0]?.text ?? '{}');
+  if (ctxPayload?.schema !== 'aether.CtxReadResult/v1' || ctxPayload?.extraction_mode !== 'treesitter_wasm') {
+    throw new Error(`Smoke MCP payload ctx_read inválido: ${JSON.stringify(ctxPayload)}`);
+  }
+  process.stdout.write(
+    `[run-gate] mcp serve --read-only OK (stderr='', elapsed=${Math.round(mcpMs)}ms, tools=${toolsList.length})\n`,
+  );
+}
+
 function runVerify() {
   runTypecheck();
   runNode([TSC_BIN]);
+  assertExists(COPY_GRAMMARS_SCRIPT, 'Script scripts/copy-wasm-grammars.mjs ausente.');
+  runNode([COPY_GRAMMARS_SCRIPT]);
   assertExists(VITEST_BIN, 'Execute npm ci antes de rodar o gate.');
   runNode([VITEST_BIN, 'run']);
   runDoctorStrict();
   runContextAdmitSmoke();
   runR2Smokes();
   runR4Smokes();
+  runR3Smokes();
 }
 
 const mode = process.argv[2] ?? '';

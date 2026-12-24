@@ -330,4 +330,119 @@ describe('R4 Mandatory Negative Tests (#1..#4)', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('BL-R4-08 (#2b): explicit revision 5 -> 6 change blocks restore with revision_mismatch', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aether-neg-rev56-'));
+    const dbPath = join(tempDir, 'rev56.db');
+    const reqBase = JSON.parse(
+      readFileSync(resolve(ROOT, 'tests/fixtures/r1/request-valid.json'), 'utf8'),
+    ) as Record<string, unknown>;
+    const baseAuth = JSON.parse(
+      readFileSync(
+        resolve(ROOT, 'tests/fixtures/contracts/valid/themis.task-authorization.v3.valid.json'),
+        'utf8',
+      ),
+    ) as Record<string, unknown>;
+
+    try {
+      // Advance session sequentially 0 -> 1 -> 2 -> 3 -> 4 -> 5
+      for (let expectedRev = 0; expectedRev < 5; expectedRev += 1) {
+        const reqFile = join(tempDir, `req-rev-${expectedRev}.json`);
+        writeFileSync(
+          reqFile,
+          JSON.stringify({
+            ...reqBase,
+            request_id: `req-r56-${expectedRev + 1}`,
+            expected_revision: expectedRev,
+          }),
+          'utf8',
+        );
+        const cap = captureIo();
+        expect(
+          await runCli(
+            ['context', 'admit', reqFile, '--providers-dir', VALID_PROVIDERS_DIR, '--db', dbPath, '--json'],
+            cap.io,
+            ROOT,
+          ),
+        ).toBe(EXIT_CODES.OK);
+      }
+
+      const cpPath = join(tempDir, 'cp-rev5.json');
+      writeFileSync(
+        cpPath,
+        JSON.stringify({
+          session_id: 'sess-r1-01',
+          scope: { workspace_id: 'ws-01', project_id: 'proj-a', role: 'builder' },
+          expected_revision: 5,
+          authorization: baseAuth,
+        }),
+        'utf8',
+      );
+      const cpCap = captureIo();
+      expect(
+        await runCli(
+          ['session', 'checkpoint', cpPath, '--db', dbPath, '--now', '2026-12-23T12:00:00.000Z', '--json'],
+          cpCap.io,
+          ROOT,
+        ),
+      ).toBe(EXIT_CODES.OK);
+      const cp = JSON.parse(cpCap.stdout()) as { checkpoint_id: string };
+
+      // Advance live session from revision 5 -> 6
+      const reqRev6 = join(tempDir, 'req-rev-5.json');
+      writeFileSync(
+        reqRev6,
+        JSON.stringify({ ...reqBase, request_id: 'req-r56-6', expected_revision: 5 }),
+        'utf8',
+      );
+      const admit6 = captureIo();
+      expect(
+        await runCli(
+          ['context', 'admit', reqRev6, '--providers-dir', VALID_PROVIDERS_DIR, '--db', dbPath, '--json'],
+          admit6.io,
+          ROOT,
+        ),
+      ).toBe(EXIT_CODES.OK);
+      expect((JSON.parse(admit6.stdout()) as { revision: number }).revision).toBe(6);
+
+      // Restore of rev 5 checkpoint must fail deterministically with exit 3 revision_mismatch
+      const rsPath = join(tempDir, 'rs-rev5.json');
+      writeFileSync(
+        rsPath,
+        JSON.stringify({
+          checkpoint_id: cp.checkpoint_id,
+          scope: { workspace_id: 'ws-01', project_id: 'proj-a', role: 'builder' },
+          authorization: baseAuth,
+        }),
+        'utf8',
+      );
+      const rsCap = captureIo();
+      expect(
+        await runCli(
+          ['session', 'restore', rsPath, '--db', dbPath, '--now', '2026-12-23T12:01:00.000Z', '--json'],
+          rsCap.io,
+          ROOT,
+        ),
+      ).toBe(EXIT_CODES.BLOCKED_REQUIRED_CONTEXT);
+      expect(rsCap.stderr()).toBe('');
+      const body = JSON.parse(rsCap.stdout()) as { status: string; reason: string };
+      expect(body.status).toBe('blocked');
+      expect(body.reason).toBe('revision_mismatch');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('BL-R4-08 (#3b): runCli stderr redacts dynamically constructed prefixed secrets end-to-end', async () => {
+    const secretA = ['dyn', 'Client', 'Secret', '987654'].join('');
+    const secretB = ['dyn', 'Db', 'Password', '432109'].join('');
+    const badUri = ['ctx://bad/path?client_secret=', secretA, '&db_password=', secretB].join('');
+    const cap = captureIo();
+    const code = await runCli(['ctx', 'read', badUri, '--json'], cap.io, ROOT);
+    expect(code).toBe(EXIT_CODES.INVALID_SCHEMA_OR_ARGS);
+    expect(cap.stdout()).toBe('');
+    expect(cap.stderr()).not.toContain(secretA);
+    expect(cap.stderr()).not.toContain(secretB);
+    expect(cap.stderr()).toContain('[REDACTED]');
+  });
 });

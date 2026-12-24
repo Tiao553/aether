@@ -21,7 +21,7 @@
 | Chunk 0 Higiene | PASS | `npm run verify` exit 0, 37 arquivos, 168 testes; AT-548..555. Limite: com `--comparative` os avisos de seed não aparecem (contrato congelado) | ver `git log` |
 | Chunk 1 Núcleo | PASS | `npm run verify` exit 0, 43 arquivos, 280 testes, 15 contratos; `git diff 7a4036a -- contracts/` vazio nos 14 antigos; código revisado pelo orquestrador. Provas parciais a completar: AT-519 (lock de outro processo), AT-540 (não lista processos), AT-523 (depende dos adapters) | ver `git log` |
 | Chunk 2 Piloto Claude Code | PASS | E2E nativo no Claude Code 2.1.358: execução 1 `FAIL`, 2 `PASS`, 3 `PASS` já com as correções da revisão (3 chamadas cada). `npm run verify` exit 0, 46 arquivos, 383 testes | ver `git log` |
-| Chunk 3 Codex, Copilot, Antigravity | PENDING | | |
+| Chunk 3 Codex, Copilot, Antigravity | PASS | E2E nativo `PASS` nos 3 hosts (tabela abaixo). `npm run verify` exit 0, 52 arquivos, 567 testes | ver `git log` |
 | Chunk 4 Convivência | PENDING | | |
 | Chunk 5 Entrega | PENDING | | |
 | Fase 3.5 Validate | PENDING | | |
@@ -71,3 +71,17 @@ Revisor Sonnet que não escreveu o código: 1 HIGH, 6 MEDIUM, 7 LOW. Os 14 foram
 
 - `~/.codex/config.toml` mudou às 14:41:00 de 2026-12-24, antes de qualquer execução de host deste round (app do Codex aberto na máquina). Os arquivos de hooks não mudaram.
 - `git status` interrompido por timeout podia deixar `.git/index.lock`: corrigido no chunk 0 (`REQ-555`).
+- `~/.claude/settings.json` mudou às 15:02:11 de 2026-12-24: é o comando `/autocompact 320k` do usuário, registrado no mesmo segundo na sessão. A seção de hooks não tem entrada do Aether. Os digests são iguais antes e depois de cada E2E.
+
+## Chunk 3: expansão
+
+| Host | Versão | Execuções completas | Resultado |
+| :--- | :--- | :--- | :--- |
+| Codex | `0.172.0` | 1 (3 chamadas) | `PASS`. `post.tool` por ponteiro; `original_complete=false`, porque o host corta a saída antes do hook |
+| Copilot | `1.0.129` | 2 (2 chamadas cada) | Execução 1 `INCONCLUSIVE` (o modelo se recusou a rodar os scripts); execução 2 `PASS` após explicar os scripts no prompt. Compactação e reinjeção só com `host-stub` |
+| Antigravity | `1.6.4` | 2 (3 chamadas cada) | Execução 1 `FAIL` em uma checagem: sem `--dangerously-skip-permissions` a ferramenta rodou. O teste não controlava o modo Auto do headless (causa provável, não provada). Execução 2 `PASS` com sessão `strict` e regra `ask`: o hook respondeu `{}` e o host recusou por falta de permissão. O adapter não mudou a resposta entre as duas |
+
+- **Chamadas fora do E2E:** o agente do Antigravity fez 3 chamadas acidentais. Ele sondou `-p /hooks`, `/permissions` e `/config`, que deveriam responder sem modelo; o Git Bash converteu os argumentos em caminhos e o `agy` os tratou como prompts. Rodaram em projeto temporário, em modo `strict`.
+- **`agy` se atualizou sozinho** de `1.5.32` (captura) para `1.6.4` durante o round. A versão provada é a do E2E.
+- **Copilot acima de 20 KiB:** o próprio host já entrega ao modelo um aviso de cerca de 1 KB. Uma troca do Aether seria maior, então o original é guardado e só o ponteiro é somado. Sem economia declarada nessa faixa.
+- **Copilot, versão no hook:** `COPILOT_CLI_BINARY_VERSION` é a do executável lançador (`1.0.117` em sessão `1.0.129`). O adapter lê o diretório do pacote em `COPILOT_CLI_RESOLVED_DIST_DIR`. DESIGN corrigido.

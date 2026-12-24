@@ -847,7 +847,7 @@ Desempenho: processo novo por evento, até 3 tentativas, limite 500 ms. O CI rod
 | Escrita em configuração alheia | guardas UNC/symlink, parse estrito, splice, CAS por digest, atômico, lock, manifesto antes |
 | Segredos no manifesto | `0600`, `.aether/.gitignore`, limite de 1 MiB; `plan` não ecoa conteúdo |
 | Caminhos absolutos em arquivo versionado (`.codex`, `.agents`, `.github`) | aviso em `plan`/`install` |
-| Env com tokens | hook lê só `COPILOT_CLI`, `COPILOT_CLI_BINARY_VERSION`, `CLAUDE_CONFIG_DIR`, `COPILOT_HOME`, `CODEX_HOME`; nunca grava env |
+| Env com tokens | hook lê só `AI_AGENT`, `COPILOT_CLI`, `COPILOT_CLI_RESOLVED_DIST_DIR`, `CLAUDE_CONFIG_DIR`, `COPILOT_HOME`, `CODEX_HOME`; nunca grava env |
 | Prompt (`lastUserInput`, `prompt`) | nunca persistido nem logado |
 | Blob preserva segredo bruto; `overwriteResult` não apaga `output.txt` | documentado: offload **não** é redação |
 | Comando do hook quebrado por metacaractere | `args` sem shell (claude, copilot); recusa na instalação (codex, antigravity) |
@@ -859,7 +859,7 @@ Limites não cobertos: campos `powershell`/`bash` em `.claude` não são documen
 
 `<root>/.aether/telemetry/hooks.ndjson` (append; roda para `.1` acima de 5 MiB): `ts, host, host_version, native_event, event, effect, reason, latency_ms, dedup_key, artifact_uri, original_complete, original_tokens, delivered_tokens, cache_read:"UNKNOWN", cache_write:"UNKNOWN"`, tudo por `redactValue`. Não é contrato versionado (sem schema). `stderr`: uma linha JSON redigida só em falha.
 
-`hook-log.ts` também resolve REQ-538 quando o DB está travado, por não depender dele. Versão do host no hook: `COPILOT_CLI_BINARY_VERSION` no Copilot; nos demais, `host_version` do manifesto (um host atualizado depois do install só é acusado por `status`).
+`hook-log.ts` também resolve REQ-538 quando o DB está travado, por não depender dele. Versão do host no hook (corrigido no build): `AI_AGENT` no Claude Code; diretório do pacote em `COPILOT_CLI_RESOLVED_DIST_DIR` no Copilot (`COPILOT_CLI_BINARY_VERSION` é a versão do executável lançador: respondeu `1.0.117` numa sessão `1.0.129`); nos demais, `host_version` do manifesto enquanto o binário não mudar. Sem versão provada, o hook não nega nem troca saída.
 
 ---
 

@@ -141,8 +141,8 @@ export async function runPostTool(input: PostToolInput): Promise<PostToolOutcome
     const hex = uri.slice(uri.lastIndexOf('/') + 1);
     const path = join(input.blobDir, 'objects', hex.slice(0, 2), `${hex}.blob`).replace(/\\/g, '/');
     return (
-      `${complete ? 'full' : 'stored'} text: "${path}" — read it in parts (Read with offset and ` +
-      'limit=100, or grep); printing it whole gets reduced again'
+      `${complete ? 'full' : 'stored'} text: "${path}" — read it in parts (at most 100 lines at a ` +
+      'time) or search it; printing it whole gets reduced again'
     );
   };
 

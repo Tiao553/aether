@@ -290,7 +290,7 @@ describe('claude: installed hooks, executed as the host would', () => {
     expect(shown).not.toContain('MIDDLE-nonce');
     const stored = /text: "([^"]+)"/.exec(shown)![1]!;
 
-    // "Read with offset and limit=100", as the Read tool would answer it.
+    // "At most 100 lines at a time", as the Claude Read tool would answer with offset and limit.
     const lines = readFileSync(stored, 'utf8').split('\n');
     const offset = lines.indexOf('MIDDLE-nonce') - 50;
     const content = lines.slice(offset, offset + 100).join('\n');

@@ -410,7 +410,7 @@ export function describeHostBattery(options: HostBatteryOptions): void {
 
     it('AT-539: every installed event has a latency case', () => {
       const installed = adapter.capabilities.filter((c) => c.capability !== 'N/D').flatMap((c) => c.nativeEvents);
-      expect([...new Set(options.latency.map((c) => c.nativeEvent))].sort()).toEqual([...installed].sort());
+      expect([...new Set(options.latency.map((c) => c.nativeEvent))].sort()).toEqual([...new Set(installed)].sort());
     });
 
     it.each(options.latency)(

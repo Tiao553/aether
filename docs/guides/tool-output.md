@@ -1,104 +1,93 @@
 # Tool output
 
-This guide shows how to keep a long command output, such as a test log, out of the prompt while keeping the original available.
+<div class="story-bar" markdown>
 
-A failing test run can produce a large log. The sample log in this repository, `assets/benchmarks/outputs/pytest-fail.log`, is 20910 bytes and 7454 tokens. Most of those lines are passing tests. You need the failure, its traceback, and the command that produced it. You may need the rest later, but not in every turn.
+1. [Admit](../getting-started/first-admission.md#1-admit-the-task)
+2. [Late writer](../getting-started/first-admission.md#2-a-second-writer-arrives-late)
+3. [Injection](../getting-started/first-admission.md#3-a-tool-result-asks-for-l0)
+4. **[Long log](tool-output.md)**
+5. [Revoked](sessions.md)
 
-Aether handles this in three steps: it stores the raw output, it produces a shorter version, and it lets you restore the original by its URI.
+</div>
 
-## Offload: store the raw output
+**Moment 4.** A test fails, and its log is 7,454 tokens. The agent needs about twenty lines of it. Keep those, and keep the rest within reach.
 
-`output offload` writes the file to the blob store under its SHA-256 hash, and it indexes the metadata in SQLite FTS5 so you can search it later.
+![Tokens for one failing test log: raw 7,454, snip 356, rtk 320](../assets/chart-log-tokens.svg)
 
-```bash
-node dist/cli/bin.js output offload assets/benchmarks/outputs/pytest-fail.log --workspace ws-01 --project proj-a --session sess-1 --json
-```
-
-The result, shortened:
-
-```json
-{"schema":"aether.OutputOffloadResult/v1","artifact_uri":"artifact://sha256/f0c170dd0302a26cdd4a2725d14d20e5fe7644f6068667741ead4673c3d7f0d9","byte_size":20910,"raw_tokens":7454,"filter_engine":"none","transform_lineage":"RAW_OFFLOAD","deduplicated":false,"command":"pytest -vv tests/","exit_code":1,"session_id":"sess-1"}
-```
-
-Two fields matter most. `artifact_uri` is the address you use later. `raw_tokens` is the cost of putting the whole log into the prompt.
-
-The command reads `cwd`, `command` and `exit_code` from the log when it can. Use `--cwd`, `--command` and `--exit-code` to override them when the log does not contain them.
-
-The store is scoped. An artifact is visible only under the workspace and project it was stored with. The sample is stored under `ws-01` and `proj-a`.
-
-## Filter: produce a shorter version
-
-`output filter` applies one of two built-in filters to the output. You choose one engine for each call:
-
-- `snip` collapses runs of passing test lines into a single line, such as `[snip: collapsed 78 passing lines]`. It keeps failure lines, tracebacks and the metadata.
-- `rtk` replaces the passing lines with counts, such as `passed: 79` and `failed: 1`. It keeps the failure lines and the traceback, indented. It also shortens repeated directory paths.
-
-Both filters keep the command, the working directory, the exit code and the diagnostics. Passing both `--snip` and `--rtk` is an error (exit 2).
+## Shrink the log
 
 ```bash
-node dist/cli/bin.js output filter assets/benchmarks/outputs/pytest-fail.log --engine snip --workspace ws-01 --project proj-a --session sess-1 --json
+aether output filter assets/benchmarks/outputs/pytest-fail.log --engine snip --workspace ws-01 --project proj-a
 ```
 
-The result, with `filtered_output` shortened:
+The raw log is 7,454 tokens, and `snip` collapses its passing lines into counts.
 
-```json
-{"schema":"aether.OutputFilterResult/v1","artifact_uri":"artifact://sha256/f0c170dd0302a26cdd4a2725d14d20e5fe7644f6068667741ead4673c3d7f0d9","raw_tokens":7454,"filtered_tokens":356,"tokens_saved":7098,"filter_engine":"snip","deduplicated":true,"preserved":{"cwd":"C:/workspace/sample-project","command":"pytest -vv tests/","exit_code":1,"diagnostic_count":7,"path_count":2},"filtered_output":"[filter=snip lineage=D3_TCP_MICRO_FOLD restore_uri=artifact://sha256/f0c170dd0302a26cdd4a2725d14d20e5fe7644f6068667741ead4673c3d7f0d9]\ncwd: C:/workspace/sample-project\ncommand: pytest -vv tests/\nexit_code: 1\n=== test session starts ===\n...\n[snip: collapsed 78 passing lines]\ntests/unit/test_auth_guard.py::test_revoked_authorization_blocks_restore FAILED [ 99%]\n...\nPermissionError: TaskAuthorization/v3 revoked for warm cache restore\n========================= 1 failed, 79 passed in 1.42s ========================\n"}
+![Left: the raw log as a tall strip of 80 test lines, 79 pale and 1 red, with a traceback, 7,454 tokens. Middle: what the agent gets, 356 tokens, with the passing lines collapsed. Below: the full 20,910-byte original, stored under its artifact address, with an arrow back labelled output restore](../assets/scene-log-anatomy.svg)
+
+The agent gets only the 356-token summary. The original stays stored, and `output restore` brings it back.
+
+This is the `filtered_output` field, the part you give to the agent:
+
+```text
+[filter=snip lineage=D3_TCP_MICRO_FOLD restore_uri=artifact://sha256/f0c170dd0302...]
+cwd: C:/workspace/sample-project
+command: pytest -vv tests/
+exit_code: 1
+=== test session starts ===
+platform win32 -- Python 3.12.7, pytest-8.3.3
+collected 80 items
+[snip: collapsed 78 passing lines]
+tests/unit/test_auth_guard.py::test_revoked_authorization_blocks_restore FAILED [ 99%]
+[snip: collapsed 1 passing lines]
+================================== FAILURES ===================================
+__________________ test_revoked_authorization_blocks_restore __________________
+Traceback (most recent call last):
+  File "src/auth/guard.py", line 88, in verify_authorization
+    raise PermissionError("TaskAuthorization/v3 revoked for warm cache restore")
+PermissionError: TaskAuthorization/v3 revoked for warm cache restore
+========================= 1 failed, 79 passed in 1.42s ========================
 ```
 
-Read the `filtered_output` field first. It is what you would put in the prompt. The `raw_tokens` and `filtered_tokens` fields show the difference: 7454 tokens became 356 with `snip`. The same log with `--rtk` became 320 tokens. The `preserved` object lists the fields the filter kept from the original.
+The first line carries a `restore_uri`. The full log is already stored under that address.
 
-`deduplicated: true` means the raw output was already stored, so the filter reused it. The `artifact_uri` is the same as the one from the offload step.
+| Engine | Passing lines become | Choose it when |
+| :--- | :--- | :--- |
+| `snip` | `[snip: collapsed 78 passing lines]`, in place | The order of events matters |
+| `rtk` | `passed: 79`, `failed: 1` | You only need totals and failures |
 
-Token counts are estimates from the built-in counter, not counts from a model provider.
+Use one engine per call. Try both on your own logs, because one sample does not show which keeps more of what you need.
 
-You can also pass an `artifact://` URI as the input to `output filter`, to filter an output that is already stored.
-
-## Restore: get the original back
-
-`filtered_output` always includes a `restore_uri`. Pass it to `output restore` to get the original text back.
+## Get the original back
 
 ```bash
-node dist/cli/bin.js output restore artifact://sha256/f0c170dd0302a26cdd4a2725d14d20e5fe7644f6068667741ead4673c3d7f0d9 --workspace ws-01 --project proj-a --json
+aether output restore artifact://sha256/f0c170dd0302a26cdd4a2725d14d20e5fe7644f6068667741ead4673c3d7f0d9 --workspace ws-01 --project proj-a
 ```
 
-The result includes `"verified": true` and the `content` field. Aether checks the SHA-256 hash of the stored bytes before it returns them, so `verified` tells you the content matches what was offloaded. The `content` field holds the full 20910-byte log.
+You get all 20,910 bytes in `content`. `"verified": true` means that the bytes still match their SHA-256 address.
 
-Restore only works inside the scope where the artifact was stored. The same URI under another workspace returns exit 6, with the message "Artifact não encontrado no escopo autorizado". See [Exit codes](../reference/exit-codes.md).
-
-To find an artifact when you do not have its URI, search with FTS5:
+Lost the address? Search the stored outputs:
 
 ```bash
-node dist/cli/bin.js output restore --query PermissionError --workspace ws-01 --project proj-a --json
+aether output restore --query PermissionError --workspace ws-01 --project proj-a
 ```
 
-The search returns `count` and a `matches` list. Each match has an `artifact_uri`, the `filter_engine`, the command and a short `summary_text`. The `--limit` flag caps the number of matches. Its default is 50.
+!!! warning "Same scope, or nothing"
+    An output belongs to the workspace and project that stored it. From any other scope, restore gives exit 6, as if it did not exist.
 
-If your query contains special characters, the command quotes them for you. The `safe_fts_query` field shows the query that was run.
+## Use it in your own project
 
-## Clean up: gc
-
-Blobs that no record refers to are kept until you remove them. `output gc` finds and removes them. Run it with `--dry-run` first:
+Pipe any command into the filter:
 
 ```bash
-node dist/cli/bin.js output gc --dry-run --json
+pytest 2>&1 | aether output filter - --engine snip
 ```
 
-The sample run found one referenced blob and no orphans, so nothing was removed:
+| Goal | Command |
+| :--- | :--- |
+| Store a log as it is | `aether output offload <file> --workspace ws-01 --project proj-a` |
+| List stored files that nothing refers to | `aether output gc --dry-run` |
+| Delete them | `aether output gc` |
 
-```json
-{"schema":"aether.OutputGcResult/v1","dry_run":true,"scanned_blobs":1,"referenced_blobs":1,"preserved_blob_count":1,"orphan_blobs_found":0,"orphan_blobs_deleted":0,"bytes_reclaimed":0,"candidate_blob_paths":[],"deleted_blob_paths":[]}
-```
+Storing the same log twice keeps one copy, because the address is the hash of the content.
 
-Without `--dry-run`, the command deletes the orphan blobs and the temporary files older than `--max-temp-age-ms`, which defaults to 60000. Run `--dry-run` first to see what would be removed.
-
-## Which engine to choose
-
-Use `snip` when you want the test structure preserved, with passing runs collapsed. Use `rtk` when you want a compact count summary and the failure traces. Both reduce the sample to a few hundred tokens. The sample does not show that one keeps more of the evidence you need, so check the `filtered_output` of each on your own logs before you choose.
-
-The benchmark measures both filters on a set of five bundled fixtures. The numbers are in [Benchmarks](benchmarks.md).
-
-## Next
-
-- [CLI reference](../reference/cli.md): all flags for the `output` commands.
-- [Context window](context-window.md): how the filtered output fits in the window.
-- [Reading code](reading-code.md): the other way to keep large inputs small.
+**Next:** [pause the session, and try to resume it](sessions.md). All flags are in the [CLI reference](../reference/cli.md#output).

@@ -1,118 +1,95 @@
 # Context window
 
-This guide shows how to read the state of a session's context window, how to adjust it with `window maintain`, and what each window state asks you to do.
+The story so far used 290 tokens. Real sessions run for hours. This page shows how to see the window filling, what Aether does about it, and what it leaves to you.
 
-You need a session from the [first admission tutorial](../getting-started/first-admission.md). After its two admissions, the session `sess-r1-01` is at revision 2. The commands below use that session and the sample scope `ws-01` and `proj-a`.
-
-Two terms are used throughout. The **window** is the budget of input tokens the model can take, split into layers. A **revision** is a counter that increases each time the session changes. Commands that change a session take an expected revision and refuse to run if it is out of date. This is a compare-and-swap (CAS) check.
-
-## Inspect the window
-
-`window inspect` reads the budget and the state of a session. It does not change anything.
+## See where you are
 
 ```bash
-node dist/cli/bin.js window inspect --session sess-r1-01 --workspace ws-01 --project proj-a --json
+aether window inspect --session sess-r1-01 --workspace ws-01 --project proj-a
 ```
 
-The result at revision 2, shortened:
-
-```json
-{"schema":"aether.WindowInspectReport/v1","session_id":"sess-r1-01","revision":2,"window_state":"FLOW_NORMAL","budget":{"available_b":191808,"lacuna_target":57542,"soft_ceiling":134266,"exit_ceiling":128512,"compaction_prefix_limit":163037,"used_tokens":290,"lacuna_free_tokens":191518,"l0_tokens":105,"l1_tokens":158,"l2_tokens":0,"l3_tokens":27,"l0_l1_ratio":0.001371},"cwnd_l3":134266,"ssthresh_l3":134266,"stable_turns_under_exit":2,"checkpoint_renew_required":false,"compaction_mode":"D3","compaction_reason":null,"prefix_digest":"sha256:62f511e1988f2a79329f887aae4d74ec069833ef1b6f051e4e9017ec8e76c612","cache_prefix_intact":true}
+```json5
+{
+  "revision": 2,
+  "window_state": "FLOW_NORMAL",
+  "budget": {
+    "used_tokens": 290,        // now
+    "soft_ceiling": 134266,    // above this: pressure
+    "exit_ceiling": 128512,    // below this: pressure ends
+    "available_b": 191808      // the hard limit
+  },
+  "cwnd_l3": 134266,           // how much L3 may use
+  "cache_prefix_intact": true  // L0 and L1 have not moved
+}
 ```
 
-The window commands do not remember the model profile you used in `context admit`. They assume an input limit of 200000, an output reserve of 8192 and a lacuna ratio of 0.3, which match the sample. For another model, pass `--input-limit`, `--output-reserve` and `--lacuna-ratio`, or a `--profile` file, on every call.
+Five numbers and one state tell you everything. `inspect` never changes the session.
 
-These are the fields that matter:
+| State | It means | Do this |
+| :--- | :--- | :--- |
+| `FLOW_NORMAL` | Below the soft ceiling | Carry on |
+| `MICRO_PRESSURE` | Above it | Run `window maintain` |
+| `COMPACTION` | L0 and L1 alone reach 85% of the limit, or L3 has nothing left to give | Checkpoint, then start again with a shorter prefix |
+| `CRITICAL` | L0 alone does not fit | Shorten the task, or use a larger model |
 
-| Field | Meaning |
-|-------|---------|
-| `window_state` | The current state. See the table below. |
-| `available_b` | The input limit minus the output reserve. For the default profile, 200000 − 8192 = 191808. |
-| `lacuna_target` | The headroom you want to keep empty: `floor(available_b × lacuna_ratio)`. With the default ratio of 0.3, that is 57542. A Lacuna is headroom deliberately left empty, so that a new turn can grow without a sudden overflow. |
-| `soft_ceiling` | The limit for the used tokens: `available_b − lacuna_target`, which is 134266. Going over it puts the window under pressure. |
-| `exit_ceiling` | The level the window must drop to before it leaves the pressure state. It is 128512. |
-| `used_tokens` | The tokens used by all layers. |
-| `l0_tokens` to `l3_tokens` | The tokens in each layer. See [Layers and budget](../concepts/layers-and-budget.md). |
-| `l0_l1_ratio` | The L0 plus L1 tokens as a share of `available_b`. |
-| `cwnd_l3` | The L3 budget, the size of the window for the volatile tail. It grows and shrinks by the rule described below. |
-| `ssthresh_l3` | A record of the last cut: half of the L3 window at that moment. Until the first cut it equals `soft_ceiling`. |
-| `stable_turns_under_exit` | How many turns the window has stayed under `exit_ceiling`. |
-| `checkpoint_renew_required` | `true` when the session needs a new checkpoint. |
-| `prefix_digest` | A SHA-256 of the L0 and L1 items, in order. |
-| `cache_prefix_intact` | `true` when the prefix digest has not changed since the last admission. |
+## Move to a smaller model
 
-AIMD stands for additive increase, multiplicative decrease. It is the congestion rule from TCP: the window grows slowly and is cut quickly. Here, each growth step adds `max(128, floor(5% of lacuna_target))` to `cwnd_l3`, and a cut brings it to half or less.
+The clearest case of pressure is switching models in the middle of a session. In this recorded run, each turn added 10,323 tokens. After turn 12, the session moved from a 200,000-token model to a 128,000-token one.
 
-The `cache_prefix_intact` field matters for cost. The provider caches the work for an unchanged prompt prefix in its KV cache. If the L0 and L1 prefix changes, that cached work is lost. Aether checks this on every admission.
+![Tokens used per turn: growth to 124,139, then 83,651 after maintain and 63,005 from turn 13](../assets/chart-window-pressure.svg)
 
-## Maintain the window
-
-`window maintain` runs one step of the adjustment. It can grow the L3 budget, or fold and evict L3 items when the window is under pressure. It never touches L0 or L1. It also keeps a tool call and its result together.
-
-It requires `--expected-revision`, the revision you expect the session to be at. After the tutorial, that is 2:
+One command made it fit:
 
 ```bash
-node dist/cli/bin.js window maintain --session sess-r1-01 --expected-revision 2 --workspace ws-01 --project proj-a --json
+aether window maintain --session sess-r1-01 --expected-revision 12 --input-limit 128000 --workspace ws-01 --project proj-a
 ```
 
-The result, shortened:
-
-```json
-{"schema":"aether.WindowMaintainReport/v1","status":"ok","session_id":"sess-r1-01","revision":3,"previous_window_state":"FLOW_NORMAL","window_state":"FLOW_NORMAL","action":"additive_increase","checkpoint_renew_required":false,"folded_items":[],"omissions":[],"prefix_digest":"sha256:62f511e1988f2a79329f887aae4d74ec069833ef1b6f051e4e9017ec8e76c612","cache_prefix_intact":true}
+```json5
+{
+  "previous_window_state": "FLOW_NORMAL",
+  "window_state": "MICRO_PRESSURE",
+  "action": "multiplicative_decrease",
+  "budget": { "used_tokens": 83651, "soft_ceiling": 83866 },
+  "folded_items": [  // turns 1 to 4
+    { "item_id": "c1", "tokens": 203, "mode": "micro_folded_handle" }
+  ],
+  "omissions": [
+    { "ref": "turn:1", "restore_uri": "artifact://sha256/1f2c69b4..." }
+  ]
+}
 ```
 
-The revision went from 2 to 3, and the action was `additive_increase`. Running `window inspect` afterward shows `cwnd_l3` at 134003, down from 134266. The L3 budget is capped at `soft_ceiling` minus the fixed L0 and L1 tokens: 134266 − 263 = 134003. That cap is why the value dropped in this step.
+Here is what happened to each turn:
 
-### The conflict case
+![Three rows of turn blocks: after turn 12 all twelve are full; after maintain, turns 1 to 4 are thin handles and turns 5 to 12 are full; after the next admission, turns 11 to 13 are left out](../assets/scene-window-fold.svg)
 
-Run the same command with an old revision, such as 1, and the command refuses to change the session:
+Turns 1 to 4 fold into thin handles. Turns 5 to 12 stay full until the next admission, which leaves out turns 11 to 13.
 
-```bash
-node dist/cli/bin.js window maintain --session sess-r1-01 --expected-revision 1 --workspace ws-01 --project proj-a --json
-```
+- **The oldest turns fold first.** Each becomes a short handle. [`output restore`](tool-output.md#get-the-original-back) brings it back from its `restore_uri`.
+- **L0 and L1 are never touched**, and a tool call always stays with its result.
+- **The L3 budget is cut in half**, from 134,266 to 67,133, and grows back a little on each later `window maintain`. That is why turn 13 sits lower than the ceiling allows.
 
-This exits with code 4. The result, shortened:
+On the sample session, use `--expected-revision 2`. With 290 tokens there is nothing to fold, so it only moves the revision to 3. If the revision is wrong, you get exit 4 and nothing changes.
 
-```json
-{"schema":"aether.WindowMaintainReport/v1","status":"conflict","session_id":"sess-r1-01","revision":3,"window_state":"FLOW_NORMAL","action":"cas_revision_conflict","omissions":[{"ref":"session:rev:1","reason":"cas_revision_conflict","restore_uri":"session:rev:3"}]}
-```
+!!! warning "Say which model you use, every time"
+    The `window` commands do not remember the model from `context admit`. Without flags they assume 200,000 tokens, a reply reserve of 8,192 and a lacuna ratio of 0.3. Pass `--input-limit`, `--output-reserve` and `--lacuna-ratio`, or a `--profile` file.
 
-The session is at revision 3 and nothing was changed. Read the current revision with `window inspect`, check that the state still suits your step, and send the new value. Exit 4 is described in [Exit codes](../reference/exit-codes.md).
+## When the window is full
 
-## What each state asks you to do
+Without a model change, the same session never reaches pressure. `context admit` keeps the total under the ceiling by itself, and it does so by **leaving out the newest turns**:
 
-`window_state` tells you what to do next.
+| Turn | What happened | Tokens used |
+| :---: | :--- | ---: |
+| 12 | Admitted | 124,139 |
+| 13 | Left out: `cwnd_l3_exceeded` | 124,139 |
+| 14 to 24 | Left out, one after the other | 124,139 |
 
-| State | When it happens | What to do |
-|-------|-----------------|------------|
-| `FLOW_NORMAL` | Used tokens are at or below `soft_ceiling`. | Nothing. Continue. |
-| `MICRO_PRESSURE` | Used tokens are above `soft_ceiling`. | Run `window maintain`, which folds L3 items. The window leaves this state only when used tokens fall to `exit_ceiling` or below, so it does not switch back and forth on every turn. |
-| `COMPACTION` | L0 and L1 together reach 85% of `available_b`, or L3 is exhausted at a safe boundary while the window is above `soft_ceiling`. | Renew the checkpoint. `checkpoint_renew_required` is `true` in this state. Aether only signals this. It does not summarize the content with a model. |
-| `CRITICAL` | The L0 items alone are larger than `available_b`. | Reduce the L0 items, or raise `input_limit` in the request's `model_profile`. Admission in this state is blocked (exit 3, `l0_budget_overflow`). |
+The same rule explains turn 13 in the chart: with the L3 budget at 67,133, turns 11, 12 and 13 did not fit, and turns 1 to 10 stayed.
 
-`--safe-boundary` tells the window that the current point is a safe place to compact. Pass it to `window inspect` to evaluate the transition, and to `window maintain` to allow it when L3 is exhausted.
+Aether tells you, but it does not choose for you, and the command still exits 0. So in your harness:
 
-## Reading the window across turns
+1. **Watch `omissions`.** `cwnd_l3_exceeded` or `budget_exceeded` on a recent turn means that the agent is about to miss it.
+2. **Admit less.** Pass long logs through [`output filter`](tool-output.md), and code through [`ctx read`](reading-code.md).
+3. **Start a new session** from a checkpoint and your own summary. Aether does not summarize.
 
-After a `window maintain` that succeeds, `window inspect` shows the new revision:
-
-```bash
-node dist/cli/bin.js window inspect --session sess-r1-01 --workspace ws-01 --project proj-a --json
-```
-
-At revision 3, the sample shows `cwnd_l3` at 134003 and `stable_turns_under_exit` at 3. The `prefix_digest` is still the same value, so the L0 and L1 prefix did not change.
-
-## Troubleshooting
-
-| Message or reason | Exit | Fix |
-|-------------------|------|-----|
-| "Sessão não encontrada no escopo autorizado." | 6 | Check the session ID, and the `--workspace` and `--project` values. |
-| "Flag obrigatória ausente: --session <session_id>" | 2 | Add `--session`. |
-| "Flag obrigatória ausente: --expected-revision <int>" | 2 | Add `--expected-revision`. |
-| `cas_revision_conflict` | 4 | Read the revision again and retry. |
-
-## Next
-
-- [Adaptive window](../concepts/adaptive-window.md): the states, the AIMD rule and the cache levels in full.
-- [Sessions](sessions.md): save and restore the session at a known revision.
-- [CLI reference](../reference/cli.md): every `window` flag.
+**Next:** [why the budget moves this way](../concepts/adaptive-window.md).

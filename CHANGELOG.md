@@ -6,9 +6,16 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- Licença MIT (`LICENSE` e campo `license` no `package.json`).
+- `THIRD_PARTY_NOTICES.md` com os projetos de terceiros e suas licenças, incluindo os avisos de copyright das gramáticas WASM redistribuídas no pacote.
+
 ### Changed
 
 - README e documentação em `docs/` reescritos em inglês e reorganizados por seções (conceitos, primeiros passos, referência, guias e projeto), com definições dos termos no primeiro uso.
+- Documentação condensada em torno de uma única sessão de exemplo, com 16 visuais SVG, uma cena por página principal, baseados em saídas reais ou rotulados como ilustração, e comandos no formato `aether ...` em vez de `node dist/cli/bin.js`.
+- Guia da janela de contexto passa a explicar que, com a janela cheia, `context admit` omite os turnos L3 mais novos (`cwnd_l3_exceeded`).
 - Plugin `mermaid2` substituído pelo suporte nativo a Mermaid do Material for MkDocs.
 
 ### Fixed

@@ -1,56 +1,84 @@
-# Aether documentation
+# Aether
 
-This page explains what Aether is, who it is for, and which page to read for your goal.
+**Decide what enters your coding agent's context window, and get the same answer every time.**
 
-Aether is a local command-line tool that decides what goes into an AI coding agent's context window, and it keeps those decisions stable from one turn to the next. It works on JSON files and a local SQLite database. It does not call an LLM and it does not send prompts anywhere.
+Aether is a local CLI. It sorts context into four layers, saves each session in SQLite, and tells you what got in, what stayed out and why. It never calls a model and never sends a prompt.
 
-Items in a context window are not equally important, and treating them alike is how required ones get lost. Aether sorts them into four layers with different rules. Items in the top layer, L0, must always be present, and a command that cannot fit them stops rather than dropping them.
+## One session, five moments
 
-![Aether banner: four stacked context layers feeding one deterministic core](assets/aether-hero.jpg)
+A plain script that glues text together carries on with everything in one block. Nothing is refused.
 
-Look at the picture from top to bottom. The amber L0 layer carries a lock because nothing in it can be dropped. L1 is stable knowledge that keeps its content and order, so the provider's KV cache (stored work for an unchanged prompt prefix) can be reused. L2 is structured material, and L3 at the bottom is the volatile tail that can be folded or evicted. The lines on the right join all four layers to one core, labeled D3, WAL and CAS. D3 is the project's name for fully deterministic processing. WAL is the SQLite journaling mode it uses. CAS (compare-and-swap) means a write is accepted only when the session is still at the revision the caller read.
+![Left: a script that glues all items into one undivided block. Right: Aether, with L0, L1 and L3 shelves, two items refused with a reason or exit code, and the log shortened to 356 tokens with its original stored aside](assets/scene-glue-vs-aether.svg)
 
-## Who it is for
+The left panel is an illustration of a generic script, so it has no measured numbers. Look at the right panel: each accepted item lands on a shelf, and the refused ones leave with a reason.
 
-Aether is for developers who build or operate agent tooling and need to know exactly what context a model received. It is useful when you want to:
+These docs follow one session of a coding agent. Every number comes from the sample files, and you can replay each step. Here is that session, in five moments:
 
-- make sure required rules and handoffs are never dropped silently;
-- keep the start of a prompt stable so the provider cache keeps working;
-- stop two processes from overwriting each other's session;
-- keep output from other projects, and untrusted text, out of the prompt;
-- store large command output once and restore it byte for byte when needed.
+![One session in five moments: admit the task, refuse a late writer, refuse an L0 promotion, shorten a log from 7,454 to 356 tokens, block a resume after the authorization is revoked](assets/story-one-session.svg)
 
-## Start here
+Two of the five commands are refused. In moment 3, only one item is.
 
-| I want to... | Read |
+<div class="grid cards" markdown>
+
+-   :material-play-circle:{ .lg .middle } **Moments 1 to 3**
+
+    ---
+
+    Admit a task, watch a late writer fail, and see an injection attempt left out.
+
+    [Your first session](getting-started/first-admission.md)
+
+-   :material-text-box-remove:{ .lg .middle } **Moment 4**
+
+    ---
+
+    Turn a 7,454-token test log into 356 tokens, and get the original back.
+
+    [Tool output](guides/tool-output.md)
+
+-   :material-pause-circle:{ .lg .middle } **Moment 5**
+
+    ---
+
+    Pause the session, then try to resume after access is revoked.
+
+    [Pause and resume](guides/sessions.md)
+
+-   :material-download:{ .lg .middle } **Not installed yet?**
+
+    ---
+
+    Clone, build and link the `aether` command.
+
+    [Installation](getting-started/installation.md)
+
+</div>
+
+## The four layers
+
+Everything in the story depends on one idea: not all context deserves the same protection.
+
+![Four stacked context layers feeding one deterministic core](assets/aether-hero.jpg)
+
+The lock on L0 is the promise: it is never cut. Protection drops as you go down.
+
+| Layer | Holds | When space runs out |
+| :--- | :--- | :--- |
+| **L0** | The task itself | The command stops with exit 3 |
+| **L1** | Stable knowledge | Kept in the same order, so the provider can reuse its cache |
+| **L2** | Useful structured material | Left out before L1 |
+| **L3** | Recent turns and tool output | First to go |
+
+[See the budget behind it](concepts/layers-and-budget.md)
+
+## Other things you can do
+
+| Goal | Page |
 | :--- | :--- |
-| Install Aether and check that it runs | [Installation](getting-started/installation.md) |
-| Run one admission from start to finish | [First admission](getting-started/first-admission.md) |
-| Understand the layers and the token budget | [Layers and budget](concepts/layers-and-budget.md) |
-| Understand how a request is admitted or refused | [Admission](concepts/admission.md) |
-| Understand how the window grows and shrinks | [Adaptive window](concepts/adaptive-window.md) |
-| Read a slice of code without sending the syntax tree | [CTX data plane](concepts/ctx-data-plane.md) |
-| Look up a command or a flag | [CLI reference](reference/cli.md) |
-| Look up what an exit code means | [Exit codes](reference/exit-codes.md) |
-| Check the JSON contracts | [Contracts](reference/contracts.md) |
-| Review the threat model and limits | [Security](reference/security.md) |
-| Store and restore command output | [Tool output guide](guides/tool-output.md) |
-| Save a session and resume it safely | [Sessions guide](guides/sessions.md) |
-| Connect a client through the read-only MCP server | [MCP server guide](guides/mcp-server.md) |
-| Inspect or relieve a window under pressure | [Context window guide](guides/context-window.md) |
-| Read one symbol or line range from the command line | [Reading code guide](guides/reading-code.md) |
-| Read the benchmark output | [Benchmarks guide](guides/benchmarks.md) |
-| Contribute or run the docs locally | [Contributing](project/contributing.md) |
+| See how full the window is, or move to a smaller model | [Context window](guides/context-window.md) |
+| Read one function instead of a whole file | [Reading code](guides/reading-code.md) |
+| Give an MCP client read-only access | [MCP server](guides/mcp-server.md) |
+| Look up a flag or an exit code | [CLI](reference/cli.md), [exit codes](reference/exit-codes.md) |
 
-## What Aether is not
-
-- Aether is not an agent. It makes no decisions about what to do next and it runs no tools on its own.
-- Aether does not call an LLM. It does not summarize, rank with a model, or count tokens with a provider's tokenizer.
-- Aether does not send prompts or data to any network service. The read-only MCP server works over stdio and has no network access.
-- Aether is not a daemon. Each command runs, writes its result, and exits.
-
-## Next
-
-- [Install Aether](getting-started/installation.md)
-- [Read the layers and budget](concepts/layers-and-budget.md)
-- [Read the limits in the README](https://github.com/Tiao553/aether/blob/master/README.md#current-limits)
+!!! note "What Aether is not"
+    It is not an agent, it does not summarize with a model, and it does not build the final prompt. It has no integration with agent hosts yet: you call it from your own scripts or harness.

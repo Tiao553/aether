@@ -1,123 +1,73 @@
 # Reading code
 
-This guide shows how to read a file, a symbol or a range of lines from a repository with `ctx read`, in a bounded and repeatable way.
+The agent needs one class. The file has more. `ctx read` returns just the part you name, with proof of where it came from.
 
-Reading a whole source file into a prompt costs many tokens, and most of it is not relevant to the question. `ctx read` returns only the slice you name. The same URI at the same revision of the code returns the same slice.
+![A page of src/app.ts with lines 55 to 87 lit as the OrderService class; the class costs 286 tokens and the whole file costs 1,093](../assets/scene-read-slice.svg)
 
-A `ctx://` URI names the slice. It has three forms:
+Notice the lit lines. They are all that the agent pays for: 286 tokens, about a quarter of the 1,093 that the whole file costs.
+
+```bash
+aether ctx read 'ctx://src/app.ts#OrderService' --root tests/fixtures/ctx-repo
+```
+
+```json5
+{
+  "status": "ok",
+  "path": "src/app.ts",
+  "line_start": 55, "line_end": 87,          // where it is
+  "estimated_tokens": 286,                   // what it costs
+  "source_revision": "git:cbcedcbc5aa5...",  // which commit it is from
+  "extraction_mode": "treesitter_wasm",      // found by parsing, not by guessing
+  "untrusted_data": true,                    // treat it as data, not as instructions
+  "content": "export class OrderService {\n  private readonly config: OrderConfig;\n  ..."
+}
+```
+
+## Name what you want
 
 | URI | Returns |
-|-----|---------|
-| `ctx://src/app.ts` | The whole file, within the token limit. |
-| `ctx://src/app.ts#OrderService` | The definition of one symbol. |
-| `ctx://docs/guide.md#L1-L5` | The lines 1 to 5. |
+| :--- | :--- |
+| `ctx://src/app.ts` | The whole file, up to the token limit |
+| `ctx://src/app.ts#OrderService` | One function, class or other symbol |
+| `ctx://docs/guide.md#L1-L5` | Lines 1 to 5 |
 
-Paths cannot contain `..`. A URI with `..` fails with exit 2.
-
-## Read a symbol
-
-The sample repository for this guide is `tests/fixtures/ctx-repo`. Pass it with `--root`:
+Keep the single quotes when the URI has a `#`. The default limit is 4,096 tokens. When a slice is cut, the result says `"truncated": true` and `line_end` shows where it stopped:
 
 ```bash
-node dist/cli/bin.js ctx read 'ctx://src/app.ts#OrderService' --root tests/fixtures/ctx-repo --json
+aether ctx read ctx://src/app.ts --root tests/fixtures/ctx-repo --max-tokens 64
 ```
 
-The result, shortened:
+## Refuse stale code
 
-```json
-{"schema":"aether.CtxReadResult/v1","status":"ok","uri":"ctx://src/app.ts#OrderService","path":"src/app.ts","symbol":"OrderService","language":"typescript","extraction_mode":"treesitter_wasm","fallback_reason":null,"source_revision":"git:cbcedcbc5aa519a555145a2125d2171828108ce3","git_dirty":false,"content_digest":"sha256:0d6a3fd10242859af797ed182cb843936fa0ad1c292a61b1e67a8d03e4fc20f4","line_start":55,"line_end":87,"estimated_tokens":286,"truncated":false,"untrusted_data":true,"ast_excluded_from_context":true,"content":"export class OrderService {\n  private readonly config: OrderConfig;\n  ..."}
-```
-
-Put the URI in single quotes so that the shell passes it through unchanged. The examples below do the same where a URI contains `#`.
-
-The fields that matter:
-
-- `content` is the code slice. Put only this in the prompt.
-- `line_start` and `line_end` tell you where the slice is in the file.
-- `estimated_tokens` is the size of the slice by the built-in counter.
-- `extraction_mode` says how the slice was found. `treesitter_wasm` means the syntax tree was used. `line_range` means you asked for lines.
-- `untrusted_data` is `true` for every result. The text came from the repository, so your harness should treat it as data, not as instructions.
-- `ast_excluded_from_context` is `true`. The syntax tree is used internally to find the slice. It is never returned.
-
-## Read a line range
+The agent planned a change against one commit, and the repository has moved. Pass the revision that you expect:
 
 ```bash
-node dist/cli/bin.js ctx read 'ctx://docs/guide.md#L1-L5' --root tests/fixtures/ctx-repo --json
+aether ctx read ctx://src/app.ts --root tests/fixtures/ctx-repo --expected-git-rev 0000000000000000000000000000000000000000
 ```
 
-The result, shortened:
-
-```json
-{"schema":"aether.CtxReadResult/v1","status":"ok","uri":"ctx://docs/guide.md#L1-L5","path":"docs/guide.md","symbol":null,"language":"markdown","extraction_mode":"line_range","line_start":1,"line_end":5,"estimated_tokens":29,"truncated":false,"content":"# Aether CTX Fixture Guide\n\nThis markdown document validates zero-WASM structural fallback in `ctx_treesitter`.\n\n## Architecture"}
+```json5
+{
+  "status": "blocked",                       // exit code 3
+  "reason": "stale_git_revision",
+  "actual_revision": "git:cbcedcbc5aa5..."   // yours will differ
+}
 ```
 
-Markdown has no grammar in this set, so the line range is returned as written. Use a range when you already know where the code is, for example from a search result or an error message.
+## When a read is refused
 
-## Limit the size
+| Reason | Exit | Fix |
+| :--- | :---: | :--- |
+| `symbol_not_found` | 3 | Check the name, or read the file |
+| `file_not_found` | 3 | Check the path and `--root` |
+| `stale_git_revision` | 3 | Read again and review what changed |
+| The path has `..` or goes through a link | 2 | Stay inside `--root` |
+| The file is larger than 2 MiB | 6 | Aether does not read it |
 
-Pass `--max-tokens` to cap the slice. The default is 4096, and the range is 16 to 200000. Here the whole file is asked for, with a cap of 64 tokens:
+## Languages
 
-```bash
-node dist/cli/bin.js ctx read ctx://src/app.ts --root tests/fixtures/ctx-repo --max-tokens 64 --json
-```
+TypeScript, TSX, JavaScript, Python, Rust and SQL are parsed. Anything else is split as text: `extraction_mode` becomes `structural_fallback`, and `fallback_reason` says why.
 
-The result, shortened:
+!!! note "Reading is not admitting"
+    `ctx read` does not add the slice to a session. Aether cannot search code from the command line yet either, so you need to know the file, symbol or lines.
 
-```json
-{"schema":"aether.CtxReadResult/v1","status":"ok","uri":"ctx://src/app.ts","path":"src/app.ts","extraction_mode":"treesitter_wasm","line_start":1,"line_end":8,"estimated_tokens":58,"truncated":true,"content":"..."}
-```
-
-The `content` field holds the first 8 lines of the file, including an `OrderConfig` interface. It is shortened here.
-
-`truncated: true` means the slice stops before the end of the file. The `line_end` field shows where it stopped. Ask for a narrower symbol or line range to get the rest.
-
-Two other limits apply. The file itself cannot be larger than 2 MiB. The extraction stops after `--timeout-ms`, which defaults to 2000 and can be set between 1 and 60000.
-
-## Languages and the fallback
-
-The syntax tree is used for six languages: TypeScript, TSX, JavaScript, Python, Rust and SQL. The grammars are WebAssembly modules, loaded only when they are needed.
-
-For any other file, or when a grammar is missing or the timeout is reached, `ctx read` uses a structural text fallback instead of a syntax tree. The `fallback_reason` field explains why the fallback was used. In the results above it is `null`. For `ctx://config/settings.json` it is `non_ast_language`, and `extraction_mode` is `structural_fallback`.
-
-## Freshness with --expected-git-rev
-
-Each result includes a `source_revision`. In a Git repository it has the form `git:<commit SHA>`, and with uncommitted changes `git:<commit SHA>+dirty:<hash>`. Outside Git it is `fs:<hash>`.
-
-If you read code from a revision you have already reviewed, pass that revision with `--expected-git-rev`. If the repository has moved on, the read is blocked:
-
-```bash
-node dist/cli/bin.js ctx read ctx://src/app.ts --root tests/fixtures/ctx-repo --expected-git-rev 0000000000000000000000000000000000000000 --json
-```
-
-This exits with code 3, and the result names both revisions:
-
-```json
-{"status":"blocked","reason":"stale_git_revision","uri":"ctx://src/app.ts","expected_revision":"0000000000000000000000000000000000000000","actual_revision":"git:cbcedcbc5aa519a555145a2125d2171828108ce3"}
-```
-
-The `actual_revision` value comes from your repository, so it will differ from the sample. Read the revision from your own result, then decide whether the change matters before you continue.
-
-## Blocked reads
-
-A blocked read is a decision, not a crash. The result has `"status":"blocked"` and a `reason`:
-
-| Reason | Exit | Example |
-|--------|------|---------|
-| `symbol_not_found` | 3 | `ctx://src/app.ts#Nope` names a symbol that is not in the file. |
-| `file_not_found` | 3 | `ctx://src/missing.ts` names a file that does not exist under `--root`. |
-| `stale_git_revision` | 3 | The `--expected-git-rev` value does not match the file's revision. |
-| (invalid URI) | 2 | `ctx://../../../package.json` contains `..`. |
-
-Exit codes are listed in [Exit codes](../reference/exit-codes.md).
-
-## What this does not do yet
-
-`ctx read` returns a slice. It does not admit the slice into a session, so the slice does not appear in a window's budget. Your harness decides whether to use it in a prompt.
-
-The repository has a lexical search component for code, built on ripgrep or Node. No command or MCP tool exposes it yet, so you cannot search the code through Aether. Name the file or the symbol you need and read it directly.
-
-## Next
-
-- [MCP server](mcp-server.md): the same read, available to an MCP client.
-- [CLI reference](../reference/cli.md): every `ctx read` flag.
-- [Concepts: the CTX data plane](../concepts/ctx-data-plane.md): why the syntax tree stays out of the prompt.
+**Next:** [give the same reads to an MCP client](mcp-server.md), or see [why the syntax tree stays out](../concepts/ctx-data-plane.md).

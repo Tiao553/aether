@@ -1,12 +1,6 @@
 # Decisions
 
-This page lists the design decisions behind Aether, each with its outcome in one sentence, and links to the full record.
-
-Each significant decision is written up as an Architecture Decision Record (ADR) in the `design/` folder. An ADR records the context, the decision, the alternatives that were rejected and the consequences. Two studies in the same folder support the decisions. They are not decisions themselves, but they explain where the choices came from.
-
-The records are written in Portuguese. The links below go to the files on GitHub, so you can read the full text there.
-
-## Decision records
+Nine choices shaped Aether. Each row links to the full record: context, rejected options and consequences, in Portuguese.
 
 | ADR | Decision | Status |
 | :--- | :--- | :--- |
@@ -20,27 +14,11 @@ The records are written in Portuguese. The links below go to the files on GitHub
 | [ADR-008](https://github.com/Tiao553/aether/blob/master/design/ADR-008-proportional-budget-relevance-and-large-artifacts.md) | Scale the budget with the window size, score relevance with a versioned deterministic rule, and set explicit policies for large artifacts. | Accepted |
 | [ADR-009](https://github.com/Tiao553/aether/blob/master/design/ADR-009-ctx-data-plane-wasm-treesitter-and-mcp-readonly.md) | Read code with a WASM syntax parser, fall back to text splitting, and expose reading through a read-only MCP server over stdio. | Accepted |
 
-ADR-006 is the one open decision. It is planned for the next step, host integration, and has no file yet. The other eight records describe what is built.
+ADR-006 is the open one. It decides which agent host Aether integrates with first, and has no file yet.
 
-A few notes on the table:
-
-- ADR-003 is marked as calibrated because the counter in use is the calibrated version, which was measured against the reference tokenizers after the first version was written.
-- ADR-005 says the compaction in this release is deterministic and does not summarize with an LLM. The seam it describes is an interface that a later mode could plug into without changing the domain code.
-- ADR-007 and ADR-008 supply the rules the [adaptive window](../concepts/adaptive-window.md) page describes.
-
-## Studies
-
-Two studies in the same folder inform the decisions above.
+## Studies behind them
 
 - **Host capability matrix** ([`CAPABILITY_MATRIX_HOSTS.md`](https://github.com/Tiao553/aether/blob/master/design/CAPABILITY_MATRIX_HOSTS.md)) compares the candidate hosts by what each one can do. It is the reference for the host choice in ADR-006.
 - **Scientific references assessment** ([`SCIENTIFIC_REFERENCES_ASSESSMENT.md`](https://github.com/Tiao553/aether/blob/master/design/SCIENTIFIC_REFERENCES_ASSESSMENT.md)) reviews the papers, official documentation and existing implementations behind the design, with the license of each one.
 
-## Adding a decision
-
-Use the next free number and copy the structure of an existing record. Put the file in `design/`, add a row to the table above, and link it from the page that depends on it. Do not renumber existing records.
-
-## Next
-
-- [Architecture](../concepts/architecture.md) shows how the decisions are applied in the code.
-- [Roadmap](roadmap.md) shows which decisions shipped in which release.
-- [Contributing](contributing.md) explains how to propose a change.
+To add a decision, copy the structure of an existing record in `design/`, use the next free number, and add a row here.

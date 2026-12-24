@@ -1,95 +1,79 @@
 # Exit codes
 
-This page lists the exit codes the CLI returns, which stream each one writes to, and how to handle each one in a script.
+Branch on the exit code, then read the one stream that has content.
 
-Every command uses the same six codes. Check `$?` in Bash or `$LASTEXITCODE` in PowerShell after each call.
+The exit code tells you where the command stopped. Here is `context admit`, door by door:
 
-## Code table
+![One command moving left to right through doors for exit codes 2, 5, 3, 4 and 6, each with a short meaning, to exit 0 at the end](../assets/scene-exit-map.svg)
 
-| Code | Name | stdout | stderr | Meaning |
-|------|------|--------|--------|---------|
-| 0 | `OK` | one JSON document | empty | The command succeeded. |
-| 2 | `INVALID_SCHEMA_OR_ARGS` | empty | JSON error | The input is invalid, the schema version does not match, or the arguments are wrong. Nothing was written. |
-| 3 | `BLOCKED_REQUIRED_CONTEXT` | JSON report | empty | A required item does not fit the budget, a required reference is missing, or a restore was blocked. |
-| 4 | `CAS_REVISION_CONFLICT` | JSON report | empty | The revision you expected does not match the session's current revision. |
-| 5 | `PROVIDER_UNAVAILABLE` | empty | JSON error | A required provider is unavailable. See the note below. |
-| 6 | `OPERATIONAL_FAILURE` | empty | JSON error | An I/O, environment or internal failure. It also covers unknown sessions and artifacts outside your scope. |
+Only exit 0 writes. Behind any other door the session is exactly as it was, so you can fix the cause and call again.
 
-Exit codes 2, 5 and 6 are process errors. Exit codes 3 and 4 are decisions about the request. The command prints the report that explains the decision, so your harness can read it.
+| Code | Name | Read | What happened | What to do |
+| :---: | :--- | :--- | :--- | :--- |
+| **0** | `OK` | stdout | It worked | Check `omissions` for items left out |
+| **2** | `INVALID_SCHEMA_OR_ARGS` | stderr | Bad input or flags | Fix the call |
+| **3** | `BLOCKED_REQUIRED_CONTEXT` | stdout | Required context or permission is missing | Read `reason`, do not retry as is |
+| **4** | `CAS_REVISION_CONFLICT` | stdout | Someone wrote first | Read the revision, then retry |
+| **5** | `PROVIDER_UNAVAILABLE` | stderr | A provider did not answer | Retry later |
+| **6** | `OPERATIONAL_FAILURE` | stderr | I/O failure, or not in your scope | Check IDs, scope and disk |
 
-Exit codes 0, 3 and 4 print their result on stdout. Exit codes 2, 5 and 6 print one JSON error object on stderr, with or without `--json`. The other stream stays empty, so a script can parse whichever one has content.
+Codes 3 and 4 are decisions, so they come with a full report. Errors are JSON even without `--json`. Exit 5 is part of the contract, but the bundled providers do not cause it today.
 
-## Why exit 6 does not reveal other scopes
+## In a script
 
-For a session, exit 6 uses the same message whether the session does not exist or belongs to another workspace or project. A caller cannot use that message to learn which sessions exist outside its scope. For an artifact, `output restore` returns exit 6 with "Artifact não encontrado no escopo autorizado" when you ask for it under another workspace.
+=== "Bash"
 
-## Exit 5 in practice
+    ```bash
+    aether window maintain --session sess-r1-01 --expected-revision 2 --workspace ws-01 --project proj-a --json > /dev/null
+    case $? in
+      0) echo "done" ;;
+      4) echo "revision changed: inspect and retry" ;;
+      *) echo "failed: read stderr" ;;
+    esac
+    ```
 
-Exit 5 is part of the contract, so scripts should handle it. The bundled file-based providers do not return exit 5 from the CLI. A missing providers directory returns exit 3 with `missing_required_ref` when the request lists required references.
+=== "PowerShell"
 
-## Writes on failure
+    ```powershell
+    aether window maintain --session sess-r1-01 --expected-revision 2 --workspace ws-01 --project proj-a --json | Out-Null
+    switch ($LASTEXITCODE) {
+      0 { "done" }
+      4 { "revision changed: inspect and retry" }
+      default { "failed: read stderr" }
+    }
+    ```
 
-A command that ends with exit 2 or exit 3 before it writes anything does not create the database file. You can use this to check whether a run touched the store. The `.aether/` directory may still exist if an earlier command created it.
+## Find your error
 
-## Troubleshooting
+### Reasons, in `reason` or `omissions`
 
-Find the reason or message in the first column, then follow the fix in the second.
+| Reason | Exit | Fix |
+| :--- | :---: | :--- |
+| `l0_budget_overflow` | 3 | Shorten the L0 item, or raise `input_limit` |
+| `missing_required_ref` | 3 | Check `--providers-dir`: it does not contain the item, or does not exist |
+| `authorization_expired` | 3 | Get a current authorization |
+| `authorization_revoked` | 3 | Stop. Ask for a new authorization |
+| `scope_mismatch` | 3 | Use the authorization for this scope |
+| `revision_mismatch` | 3 | The session moved on. Take a new checkpoint |
+| `prefix_digest_mismatch` | 3 | L0 or L1 changed since. Take a new checkpoint |
+| `checkpoint_digest_corrupted` | 3 | The stored snapshot was altered. Do not trust it |
+| `symbol_not_found`, `file_not_found` | 3 | Check the `ctx://` address and `--root` |
+| `stale_git_revision` | 3 | The code moved. Read it again |
+| `cas_revision_conflict` | 4 | Run `window inspect` and use its `revision` |
+| `untrusted_l0_forbidden` | 0 | Expected: outside items cannot enter L0 |
+| `cwnd_l3_exceeded`, `budget_exceeded` | 0 | [The window is full](../guides/context-window.md#when-the-window-is-full) |
 
-| Reason or message | Exit | What it means | Fix |
-|-------------------|------|---------------|-----|
-| "Nenhum diretório de providers informado" | 2 | `context admit` got no providers directory. Each run needs one. | Add `--providers-dir <path>`, for example `--providers-dir assets/benchmarks/contracts/valid`. |
-| `missing_required_ref` | 3 | A required reference, such as `handoff:T-...`, is not in the providers directory. A missing directory produces the same result. | Check the `--providers-dir` path. The directory must hold the provider files, such as `assets/benchmarks/contracts/valid`. |
-| `l0_budget_overflow` | 3 | The L0 items do not fit in the available budget. L0 must fit whole. | Reduce the L0 items, or raise `input_limit` in the model profile. |
-| `cas_revision_conflict` | 4 | The `expected_revision` in your request or payload is not the session's current revision. | Read the current revision with `window inspect`, then send that value. |
-| `untrusted_l0_forbidden` | 0 (listed in `omissions`) | A candidate item asked for L0, which only trusted items may use. The item is omitted. | Leave the candidate in L2 or L3. This is not an error. |
-| `authorization_expired` | 3 | The authorization's `expires_at` is before the clock you passed to `--now`, or the current time if you passed none. | Pass a `--now` inside the authorization's validity period, or issue a new authorization. |
-| `authorization_revoked` | 3 | The authorization's `status` is `revoked`. | Do not restore this checkpoint. Use a current authorization. |
-| `revision_mismatch` | 3 | The session has moved on since the checkpoint was saved. | Create a new checkpoint from the current session. |
-| `scope_mismatch` | 3 | The scope inside the authorization does not match the checkpoint. (A wrong scope in the payload itself gives exit 6.) | Use the same `workspace_id`, `project_id` and `role` in every file. |
-| `symbol_not_found` | 3 | `ctx read` found no symbol with that name in the file. | Check the symbol name, or read the whole file instead. |
-| `file_not_found` | 3 | `ctx read` found no file at that path under `--root`. | Check the path and the `--root` value. |
-| `stale_git_revision` | 3 | The `--expected-git-rev` value is not the file's current revision. | Pass the revision that `ctx read` reports, or update the expected value. |
-| "Segmento de caminho proibido em URI ctx://" | 2 | The `ctx://` URI contains `..`. | Use a path inside the root, with no `..`. |
-| "Flag obrigatória --read-only ausente" | 2 | `mcp serve` was started without `--read-only`. | Add `--read-only`. |
-| "Rewrites concorrentes proibidos" | 2 | `output filter` got both `--snip` and `--rtk`. | Pass only one engine. |
-| "Payload inválido para o schema" | 2 | `contracts validate` found a violation, such as a missing required field. | Fix what the `details` list names. |
-| "Sessão não encontrada no escopo autorizado" | 6 | The session does not exist, or it belongs to another scope. | Check the session ID and the `--workspace` and `--project` values. |
-| "Artifact não encontrado no escopo autorizado" | 6 | The artifact does not exist in this scope. | Check the URI, and the `--workspace` and `--project` values. |
-| "UNIQUE constraint failed: checkpoints.checkpoint_id" | 6 | The `checkpoint_id` was already used. | Give the new checkpoint a new `checkpoint_id`. |
+### Messages, quoted as the CLI prints them
 
-The Portuguese messages are quoted exactly as the CLI prints them.
+| Message | Exit | Fix |
+| :--- | :---: | :--- |
+| "Nenhum diretório de providers informado" | 2 | Add `--providers-dir <path>` |
+| "Payload inválido para o schema" | 2 | Fix what `details` lists |
+| "Segmento de caminho proibido em URI ctx://" | 2 | Remove `..` from the address |
+| "Rewrites concorrentes proibidos" | 2 | Choose `--snip` or `--rtk`, not both |
+| "Flag obrigatória --read-only ausente" | 2 | Add `--read-only` |
+| "Sessão não encontrada no escopo autorizado" | 6 | Check `--session`, `--workspace` and `--project` |
+| "Artifact não encontrado no escopo autorizado" | 6 | Use the scope that stored it |
+| "UNIQUE constraint failed: checkpoints.checkpoint_id" | 6 | Choose a new `checkpoint_id` |
 
-## Handling codes in a shell
-
-Bash:
-
-```bash
-node dist/cli/bin.js context admit assets/benchmarks/r1/request-valid.json --providers-dir assets/benchmarks/contracts/valid --json
-echo $?
-```
-
-PowerShell:
-
-```powershell
-node dist/cli/bin.js context admit assets/benchmarks/r1/request-valid.json --providers-dir assets/benchmarks/contracts/valid --json
-$LASTEXITCODE
-```
-
-A script can branch on the code:
-
-```bash
-node dist/cli/bin.js window maintain --session sess-r1-01 --expected-revision 2 --workspace ws-01 --project proj-a --json > /dev/null
-case $? in
-  0) echo "maintained" ;;
-  4) echo "revision changed; run window inspect and retry" ;;
-  *) echo "failed; read stderr" ;;
-esac
-```
-
-Exit 4 means the call changed nothing, so you can read the revision again and retry.
-
-## Next
-
-- [CLI reference](cli.md): every command and flag.
-- [Sessions](../guides/sessions.md): the checkpoint and restore cases that return exit 3 and exit 6.
-- [Security](security.md): what the scope checks protect against.
+"Not found" and "not yours" share one message on purpose: it reveals nothing about other scopes.

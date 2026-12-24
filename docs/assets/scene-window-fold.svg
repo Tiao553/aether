@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 468" role="img" aria-labelledby="t d">
+<title id="t">Old turns fold into handles, new turns are left out</title>
+<desc id="d">Three rows of turns. After turn 12 on a 200,000-token model, turns 1 to 12 are complete, 124,139 tokens. After window maintain for a 128,000-token model, turns 1 to 4 are handles of about 200 tokens and turns 5 to 12 are complete, 83,651 tokens. After the next admission, turns 11, 12 and 13 are left out with cwnd_l3_exceeded, 63,005 tokens. L0 and L1 stay the same in every row.</desc>
+<rect width="900" height="468" rx="12" fill="#0b1222"/>
+<text x="32" y="44" font-size="22" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Old turns fold into handles. New turns are left out</text>
+<text x="32" y="71" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Which turns the agent still has, before and after a move to a smaller model</text>
+<text x="32" y="110" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >After turn 12<tspan dx="14" font-size="16" font-weight="400" fill="#a3afc8">200,000-token model</tspan></text>
+<text x="868" y="110" font-size="19" fill="#eef2fb" font-weight="700" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >124,139 tokens</text>
+<rect x="32.0" y="123.0" width="5.0" height="40.0" rx="2" fill="#c4861c"/>
+<rect x="39.0" y="123.0" width="5.0" height="40.0" rx="2" fill="#22a7c3"/>
+<rect x="58.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="83.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >1</text>
+<rect x="120.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="145.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >2</text>
+<rect x="182.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="207.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >3</text>
+<rect x="244.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="269.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >4</text>
+<rect x="306.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="331.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >5</text>
+<rect x="368.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="393.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >6</text>
+<rect x="430.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="455.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >7</text>
+<rect x="492.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="517.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >8</text>
+<rect x="554.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="579.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >9</text>
+<rect x="616.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="641.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >10</text>
+<rect x="678.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="703.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >11</text>
+<rect x="740.0" y="123.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="765.0" y="149" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >12</text>
+<text x="32" y="200" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >After window maintain<tspan dx="14" font-size="16" font-weight="400" fill="#a3afc8">128,000-token model</tspan></text>
+<text x="868" y="200" font-size="19" fill="#eef2fb" font-weight="700" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >83,651 tokens</text>
+<rect x="32.0" y="213.0" width="5.0" height="40.0" rx="2" fill="#c4861c"/>
+<rect x="39.0" y="213.0" width="5.0" height="40.0" rx="2" fill="#22a7c3"/>
+<rect x="79.0" y="213.0" width="8.0" height="40.0" rx="3" fill="#5d6b8a"/>
+<text x="92.0" y="239" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >1</text>
+<rect x="141.0" y="213.0" width="8.0" height="40.0" rx="3" fill="#5d6b8a"/>
+<text x="154.0" y="239" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >2</text>
+<rect x="203.0" y="213.0" width="8.0" height="40.0" rx="3" fill="#5d6b8a"/>
+<text x="216.0" y="239" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >3</text>
+<rect x="265.0" y="213.0" width="8.0" height="40.0" rx="3" fill="#5d6b8a"/>
+<text x="278.0" y="239" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >4</text>
+<rect x="306.0" y="213.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="331.0" y="239" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >5</text>
+<rect x="368.0" y="213.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="393.0" y="239" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >6</text>
+<rect x="430.0" y="213.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="455.0" y="239" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >7</text>
+<rect x="492.0" y="213.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="517.0" y="239" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >8</text>
+<rect x="554.0" y="213.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="579.0" y="239" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >9</text>
+<rect x="616.0" y="213.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="641.0" y="239" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >10</text>
+<rect x="678.0" y="213.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="703.0" y="239" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >11</text>
+<rect x="740.0" y="213.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="765.0" y="239" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >12</text>
+<text x="32" y="316" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >After the next admission<tspan dx="14" font-size="16" font-weight="400" fill="#a3afc8">same model, half the L3 budget</tspan></text>
+<text x="868" y="316" font-size="19" fill="#eef2fb" font-weight="700" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >63,005 tokens</text>
+<rect x="32.0" y="329.0" width="5.0" height="40.0" rx="2" fill="#c4861c"/>
+<rect x="39.0" y="329.0" width="5.0" height="40.0" rx="2" fill="#22a7c3"/>
+<rect x="79.0" y="329.0" width="8.0" height="40.0" rx="3" fill="#5d6b8a"/>
+<text x="92.0" y="355" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >1</text>
+<rect x="141.0" y="329.0" width="8.0" height="40.0" rx="3" fill="#5d6b8a"/>
+<text x="154.0" y="355" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >2</text>
+<rect x="203.0" y="329.0" width="8.0" height="40.0" rx="3" fill="#5d6b8a"/>
+<text x="216.0" y="355" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >3</text>
+<rect x="265.0" y="329.0" width="8.0" height="40.0" rx="3" fill="#5d6b8a"/>
+<text x="278.0" y="355" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >4</text>
+<rect x="306.0" y="329.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="331.0" y="355" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >5</text>
+<rect x="368.0" y="329.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="393.0" y="355" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >6</text>
+<rect x="430.0" y="329.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="455.0" y="355" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >7</text>
+<rect x="492.0" y="329.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="517.0" y="355" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >8</text>
+<rect x="554.0" y="329.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="579.0" y="355" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >9</text>
+<rect x="616.0" y="329.0" width="50.0" height="40.0" rx="5" fill="#5d6b8a"/>
+<text x="641.0" y="355" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >10</text>
+<rect x="678.0" y="329.0" width="50.0" height="40.0" rx="5" fill="none" stroke="#eb6263" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="703.0" y="355" font-size="16" fill="#eb6263" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ 11</text>
+<rect x="740.0" y="329.0" width="50.0" height="40.0" rx="5" fill="none" stroke="#eb6263" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="765.0" y="355" font-size="16" fill="#eb6263" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ 12</text>
+<rect x="802.0" y="329.0" width="50.0" height="40.0" rx="5" fill="none" stroke="#eb6263" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="827.0" y="355" font-size="16" fill="#eb6263" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ 13</text>
+<path d="M58 258v5H294v-5" fill="none" stroke="#a3afc8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="176.0" y="281" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >handles of about 200 tokens</text>
+<path d="M306 258v5H790v-5" fill="none" stroke="#a3afc8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="548.0" y="281" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >still complete</text>
+<path d="M58 374v5H294v-5" fill="none" stroke="#a3afc8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="176.0" y="397" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >can be restored</text>
+<path d="M678 374v5H852v-5" fill="none" stroke="#eb6263" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="765.0" y="397" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ cwnd_l3_exceeded</text>
+<path d="M32 420H868" fill="none" stroke="#24304d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="32.0" y="434.0" width="5.0" height="16.0" rx="2" fill="#c4861c"/>
+<rect x="39.0" y="434.0" width="5.0" height="16.0" rx="2" fill="#22a7c3"/>
+<text x="54" y="448" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >L0 and L1, never touched: 263 tokens in every row</text>
+</svg>

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 472" role="img" aria-labelledby="t d">
+<title id="t">Tokens used per turn, with a move to a smaller model</title>
+<desc id="d">Twelve turns grow from 10,586 to 124,139 tokens, below a soft ceiling of 134,266. After window maintain with a 128,000-token limit, usage is 83,651, below the new ceiling of 83,866. Turns 13 and 14 stay at 63,005.</desc>
+<rect width="900" height="472" rx="12" fill="#0b1222"/>
+<text x="32" y="44" font-size="22" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Move to a smaller model, and the oldest turns fold</text>
+<text x="32" y="71" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Tokens used per turn in a real run. From “maintain” on, the model has a 128,000-token limit.</text>
+<path d="M92 392.0H868" stroke="#24304d"/>
+<text x="82" y="397.0" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >0</text>
+<path d="M92 298.7H868" stroke="#24304d"/>
+<text x="82" y="303.6666666666667" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >50K</text>
+<path d="M92 205.3H868" stroke="#24304d"/>
+<text x="82" y="210.33333333333334" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >100K</text>
+<path d="M92 112.0H868" stroke="#24304d"/>
+<text x="82" y="117.0" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >150K</text>
+<path d="M105.9 392v-15.8q0 -4 4 -4h16q4 0 4 4v15.8z" fill="#22a7c3"/>
+<text x="117.86666666666667" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >1</text>
+<path d="M157.6 392v-35.0q0 -4 4 -4h16q4 0 4 4v35.0z" fill="#22a7c3"/>
+<text x="169.60000000000002" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >2</text>
+<path d="M209.3 392v-54.3q0 -4 4 -4h16q4 0 4 4v54.3z" fill="#22a7c3"/>
+<text x="221.33333333333334" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >3</text>
+<path d="M261.1 392v-73.6q0 -4 4 -4h16q4 0 4 4v73.6z" fill="#22a7c3"/>
+<text x="273.06666666666666" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >4</text>
+<path d="M312.8 392v-92.8q0 -4 4 -4h16q4 0 4 4v92.8z" fill="#22a7c3"/>
+<text x="324.8" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >5</text>
+<path d="M364.5 392v-112.1q0 -4 4 -4h16q4 0 4 4v112.1z" fill="#22a7c3"/>
+<text x="376.53333333333336" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >6</text>
+<path d="M416.3 392v-131.4q0 -4 4 -4h16q4 0 4 4v131.4z" fill="#22a7c3"/>
+<text x="428.26666666666665" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >7</text>
+<path d="M468.0 392v-150.6q0 -4 4 -4h16q4 0 4 4v150.6z" fill="#22a7c3"/>
+<text x="480.0" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >8</text>
+<path d="M519.7 392v-169.9q0 -4 4 -4h16q4 0 4 4v169.9z" fill="#22a7c3"/>
+<text x="531.7333333333333" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >9</text>
+<path d="M571.5 392v-189.2q0 -4 4 -4h16q4 0 4 4v189.2z" fill="#22a7c3"/>
+<text x="583.4666666666667" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >10</text>
+<path d="M623.2 392v-208.5q0 -4 4 -4h16q4 0 4 4v208.5z" fill="#22a7c3"/>
+<text x="635.2" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >11</text>
+<path d="M674.9 392v-227.7q0 -4 4 -4h16q4 0 4 4v227.7z" fill="#22a7c3"/>
+<text x="686.9333333333334" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >12</text>
+<path d="M726.7 392v-152.1q0 -4 4 -4h16q4 0 4 4v152.1z" fill="#c4861c"/>
+<text x="738.6666666666666" y="416" font-size="15" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >maintain</text>
+<path d="M778.4 392v-113.6q0 -4 4 -4h16q4 0 4 4v113.6z" fill="#22a7c3"/>
+<text x="790.4" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >13</text>
+<path d="M830.1 392v-113.6q0 -4 4 -4h16q4 0 4 4v113.6z" fill="#22a7c3"/>
+<text x="842.1333333333333" y="416" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >14</text>
+<path d="M92.0 141.4H712.8" stroke="#eef2fb" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="98" y="132.37013333333334" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >soft ceiling 134,266</text>
+<path d="M712.8 235.5H868.0" stroke="#eef2fb" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="868" y="226.45013333333333" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >soft ceiling 83,866</text>
+<text x="32" y="450" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Four turns of 10,323 tokens each became handles of about 200. Each one can be restored.</text>
+</svg>

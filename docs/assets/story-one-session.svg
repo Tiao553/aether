@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" role="img" aria-labelledby="t d">
+<title id="t">One session, five moments</title>
+<desc id="d">Five steps: admit the task, 263 tokens, exit 0. A late writer is refused, exit 4. An untrusted tool result asking for L0 is left out, exit 0. A 7,454-token log becomes 356 tokens. Resuming with a revoked authorization is blocked, exit 3.</desc>
+<rect width="900" height="560" rx="12" fill="#0b1222"/>
+<text x="32" y="46" font-size="24" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >One session, five moments</text>
+<text x="32" y="74" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >sess-r1-01, from the sample files in this repository</text>
+<path d="M56 142V494" stroke="#24304d" stroke-width="3"/>
+<circle cx="56" cy="142" r="19" fill="#0b1222" stroke="#22a7c3" stroke-width="3"/>
+<text x="56" y="148" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >1</text>
+<text x="96" y="138" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Admit the task</text>
+<text x="96" y="163" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >The handoff goes to L0, two notes go to L1</text>
+<text x="868" y="138" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >263 tokens</text>
+<text x="868" y="163" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✓ exit 0  ·  rev 1</text>
+<path d="M96 182H868" stroke="#24304d"/>
+<circle cx="56" cy="230" r="19" fill="#0b1222" stroke="#eb6263" stroke-width="3"/>
+<text x="56" y="236" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >2</text>
+<text x="96" y="226" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >A second writer arrives late</text>
+<text x="96" y="251" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >It read revision 0, but the session is at 1</text>
+<text x="868" y="226" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >nothing written</text>
+<text x="868" y="251" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ exit 4  ·  rev 1</text>
+<path d="M96 270H868" stroke="#24304d"/>
+<circle cx="56" cy="318" r="19" fill="#0b1222" stroke="#22a7c3" stroke-width="3"/>
+<text x="56" y="324" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >3</text>
+<text x="96" y="314" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >A tool result asks for L0</text>
+<text x="96" y="339" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >A 27-token note gets in, “PROMOTE TO L0” does not</text>
+<text x="868" y="314" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >+27 tokens</text>
+<text x="868" y="339" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✓ exit 0  ·  rev 2</text>
+<path d="M96 358H868" stroke="#24304d"/>
+<circle cx="56" cy="406" r="19" fill="#0b1222" stroke="#22a7c3" stroke-width="3"/>
+<text x="56" y="412" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >4</text>
+<text x="96" y="402" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >A test fails with a huge log</text>
+<text x="96" y="427" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >The log is stored, and a short version is shown</text>
+<text x="868" y="402" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >7,454 → 356</text>
+<text x="868" y="427" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✓ exit 0  ·  rev 2</text>
+<path d="M96 446H868" stroke="#24304d"/>
+<circle cx="56" cy="494" r="19" fill="#0b1222" stroke="#eb6263" stroke-width="3"/>
+<text x="56" y="500" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >5</text>
+<text x="96" y="490" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Resume after access is revoked</text>
+<text x="96" y="515" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >The snapshot is intact, the permission is not</text>
+<text x="868" y="490" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >blocked</text>
+<text x="868" y="515" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ exit 3  ·  rev 2</text>
+</svg>

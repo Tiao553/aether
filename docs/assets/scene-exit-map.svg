@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 434" role="img" aria-labelledby="t d">
+<title id="t">One command and its six exit codes</title>
+<desc id="d">aether context admit travels left to right past five exits, each marked with a cross: 2 bad input or flags, 5 a provider is silent, 3 context or permission is missing, 4 someone wrote first, 6 disk failed or not your scope. In all five nothing is written. At the end, exit 0: it worked. Read stderr for 2, 5 and 6, stdout for 3, 4 and 0.</desc>
+<rect width="900" height="434" rx="12" fill="#0b1222"/>
+<text x="32" y="44" font-size="22" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Five exits change nothing. Only exit 0 writes.</text>
+<text x="32" y="88" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >aether context admit</text>
+<path d="M32 130H716" fill="none" stroke="#22a7c3" stroke-width="4"/>
+<path d="M712.4 121.6L728 130L712.4 138.4z" fill="#22a7c3"/>
+<circle cx="96.0" cy="130" r="6" fill="#0b1222" stroke="#22a7c3" stroke-width="3"/>
+<path d="M96.0 138V160" fill="none" stroke="#eb6263" stroke-width="2.5"/>
+<path d="M90.4 157.6L96.0 168L101.6 157.6z" fill="#eb6263"/>
+<rect x="32.0" y="170" width="128" height="132" rx="8" fill="#eb6263" fill-opacity="0.1" stroke="#eb6263" stroke-width="2"/>
+<text x="96.0" y="206" font-size="26" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ 2</text>
+<text x="96.0" y="232" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Bad input</text>
+<text x="96.0" y="252" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >or flags</text>
+<text x="96.0" y="324" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >read stderr</text>
+<circle cx="237.6" cy="130" r="6" fill="#0b1222" stroke="#22a7c3" stroke-width="3"/>
+<path d="M237.6 138V160" fill="none" stroke="#eb6263" stroke-width="2.5" stroke-dasharray="4 4"/>
+<path d="M232.0 157.6L237.6 168L243.2 157.6z" fill="#eb6263"/>
+<rect x="173.6" y="170" width="128" height="132" rx="8" fill="none" stroke="#eb6263" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="237.6" y="206" font-size="26" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ 5</text>
+<text x="237.6" y="232" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >A provider</text>
+<text x="237.6" y="252" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >is silent</text>
+<text x="237.6" y="324" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >read stderr</text>
+<circle cx="379.2" cy="130" r="6" fill="#0b1222" stroke="#22a7c3" stroke-width="3"/>
+<path d="M379.2 138V160" fill="none" stroke="#eb6263" stroke-width="2.5"/>
+<path d="M373.59999999999997 157.6L379.2 168L384.8 157.6z" fill="#eb6263"/>
+<rect x="315.2" y="170" width="128" height="132" rx="8" fill="#eb6263" fill-opacity="0.1" stroke="#eb6263" stroke-width="2"/>
+<text x="379.2" y="206" font-size="26" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ 3</text>
+<text x="379.2" y="232" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Context or</text>
+<text x="379.2" y="252" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >permission</text>
+<text x="379.2" y="272" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >is missing</text>
+<text x="379.2" y="324" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >read stdout</text>
+<circle cx="520.8" cy="130" r="6" fill="#0b1222" stroke="#22a7c3" stroke-width="3"/>
+<path d="M520.8 138V160" fill="none" stroke="#eb6263" stroke-width="2.5"/>
+<path d="M515.1999999999999 157.6L520.8 168L526.4 157.6z" fill="#eb6263"/>
+<rect x="456.8" y="170" width="128" height="132" rx="8" fill="#eb6263" fill-opacity="0.1" stroke="#eb6263" stroke-width="2"/>
+<text x="520.8" y="206" font-size="26" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ 4</text>
+<text x="520.8" y="232" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Someone</text>
+<text x="520.8" y="252" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >wrote first</text>
+<text x="520.8" y="324" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >read stdout</text>
+<circle cx="662.4" cy="130" r="6" fill="#0b1222" stroke="#22a7c3" stroke-width="3"/>
+<path d="M662.4 138V160" fill="none" stroke="#eb6263" stroke-width="2.5"/>
+<path d="M656.8 157.6L662.4 168L668.0 157.6z" fill="#eb6263"/>
+<rect x="598.4" y="170" width="128" height="132" rx="8" fill="#eb6263" fill-opacity="0.1" stroke="#eb6263" stroke-width="2"/>
+<text x="662.4" y="206" font-size="26" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ 6</text>
+<text x="662.4" y="232" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Disk failed, or</text>
+<text x="662.4" y="252" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >not your scope</text>
+<text x="662.4" y="324" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >read stderr</text>
+<rect x="740.0" y="96" width="128" height="206" rx="8" fill="#0aac23" fill-opacity="0.14" stroke="#0aac23" stroke-width="2"/>
+<text x="804.0" y="206" font-size="26" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✓ 0</text>
+<text x="804.0" y="232" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >It worked.</text>
+<text x="804.0" y="252" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Now check</text>
+<text x="804.0" y="272" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >omissions</text>
+<text x="804.0" y="324" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >read stdout</text>
+<path d="M32 346v8H726.4v-8" fill="none" stroke="#a3afc8" stroke-width="1.5"/>
+<text x="379.2" y="378" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Nothing written. The session stays as it was.</text>
+<text x="450.0" y="412" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Exit 4 is checked early and again at the write. Dashed: the bundled providers never cause exit 5 today.</text>
+</svg>

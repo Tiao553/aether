@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 474" role="img" aria-labelledby="t d">
+<title id="t">79 passing tests hid one failure</title>
+<desc id="d">Left, the raw pytest log drawn line by line, 7,454 tokens: 79 pale passing lines, one red failing line and its traceback. Right, the snip result, 356 tokens: passing lines collapsed into counts, the failing test and its error kept. Below, the full 20,910-byte original is stored under its artifact address, and output restore brings it back.</desc>
+<rect width="900" height="474" rx="12" fill="#0b1222"/>
+<text x="32" y="44" font-size="22" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >79 passing tests hid one failure</text>
+<text x="32" y="71" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >The real log, line by line, and what the agent gets instead</text>
+<rect x="32.0" y="94.0" width="220.0" height="368.1" rx="8" fill="#111a2e"/>
+<text x="46" y="117" font-size="16" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >raw log</text>
+<text x="238" y="117" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >7,454 tokens</text>
+<rect x="46.0" y="128.0" width="21.0" height="2.0" rx="1" fill="#a3afc8"/>
+<rect x="46.0" y="131.3" width="24.0" height="2.0" rx="1" fill="#a3afc8"/>
+<rect x="46.0" y="134.6" width="19.5" height="2.0" rx="1" fill="#a3afc8"/>
+<rect x="46.0" y="137.9" width="9.0" height="2.0" rx="1" fill="#a3afc8"/>
+<rect x="46.0" y="141.2" width="20.2" height="2.0" rx="1" fill="#a3afc8"/>
+<rect x="46.0" y="144.5" width="33.8" height="2.0" rx="1" fill="#a3afc8"/>
+<rect x="46.0" y="147.8" width="13.5" height="2.0" rx="1" fill="#a3afc8"/>
+<rect x="46.0" y="154.4" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="157.7" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="161.0" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="164.3" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="167.6" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="170.9" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="174.2" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="177.5" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="180.8" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="184.1" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="187.4" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="190.7" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="194.0" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="197.3" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="200.6" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="203.9" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="207.2" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="210.5" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="213.8" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="217.1" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="220.4" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="223.7" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="227.0" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="230.3" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="233.6" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="236.9" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="240.2" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="243.5" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="246.8" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="250.1" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="253.4" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="256.7" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="260.0" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="263.3" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="266.6" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="269.9" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="273.2" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="276.5" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="279.8" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="283.1" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="286.4" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="289.7" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="293.0" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="296.3" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="299.6" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="302.9" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="306.2" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="309.5" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="312.8" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="316.1" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="319.4" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="322.7" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="326.0" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="329.3" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="332.6" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="335.9" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="339.2" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="342.5" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="345.8" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="349.1" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="352.4" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="355.7" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="359.0" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="362.3" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="365.6" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="368.9" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="372.2" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="375.5" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="378.8" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="382.1" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="385.4" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="388.7" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="392.0" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="395.3" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="398.6" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="401.9" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="405.2" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="408.5" width="192.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="411.8" width="64.5" height="4.0" rx="1" fill="#eb6263"/>
+<rect x="46.0" y="415.1" width="60.0" height="2.0" rx="1" fill="#3d4b6b"/>
+<rect x="46.0" y="421.7" width="59.2" height="2.0" rx="1" fill="#eb6263"/>
+<rect x="46.0" y="425.0" width="59.2" height="2.0" rx="1" fill="#eb6263"/>
+<rect x="46.0" y="428.3" width="25.5" height="2.0" rx="1" fill="#eb6263"/>
+<rect x="46.0" y="431.6" width="45.0" height="2.0" rx="1" fill="#eb6263"/>
+<rect x="46.0" y="434.9" width="60.0" height="2.0" rx="1" fill="#eb6263"/>
+<rect x="46.0" y="438.2" width="51.0" height="2.0" rx="1" fill="#eb6263"/>
+<rect x="46.0" y="441.5" width="59.2" height="2.0" rx="1" fill="#a3afc8"/>
+<rect x="46.0" y="444.8" width="9.0" height="2.0" rx="1" fill="#a3afc8"/>
+<path d="M258 154h8V407h-8" fill="none" stroke="#a3afc8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="276" y="196" font-size="16" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >79 tests</text>
+<text x="276" y="217" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >passed</text>
+<path d="M258 413h8V442h-8" fill="none" stroke="#eb6263" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="276" y="431.8" font-size="16" fill="#eb6263" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ 1 failed</text>
+<rect x="420.0" y="94.0" width="448.0" height="206.0" rx="8" fill="#18233c" stroke="#0aac23" stroke-width="2"/>
+<text x="436" y="120" font-size="16" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✓ what the agent gets</text>
+<text x="852" y="120" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >356 tokens</text>
+<text x="436" y="152" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >[snip: collapsed 78 passing lines]</text>
+<text x="436" y="178" font-size="15" fill="#eb6263" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >test_revoked_authorization_blocks_restore</text>
+<text x="852" y="204" font-size="15" fill="#eb6263" font-weight="600" text-anchor="end" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >✕ FAILED</text>
+<text x="436" y="230" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >[snip: collapsed 1 passing lines]</text>
+<text x="436" y="256" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >File &quot;src/auth/guard.py&quot;, line 88</text>
+<text x="436" y="282" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >PermissionError: … revoked …</text>
+<path d="M256 111L411 111" fill="none" stroke="#0aac23" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M417.0 111.0L409.0 105.8L409.0 116.2z" fill="#0aac23"/>
+<text x="336" y="134" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >snip</text>
+<rect x="420.0" y="376.0" width="448.0" height="82.0" rx="8" fill="none" stroke="#a3afc8" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="436" y="406" font-size="17" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >the full original, 20,910 bytes</text>
+<text x="436" y="433" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >artifact://sha256/f0c170dd0302…</text>
+<path d="M256 448L411 448" fill="none" stroke="#a3afc8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/><path d="M417.0 448.0L409.0 442.8L409.0 453.2z" fill="#a3afc8"/>
+<path d="M480 372L480 312" fill="none" stroke="#22a7c3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M480.0 306.0L485.2 314.0L474.8 314.0z" fill="#22a7c3"/>
+<text x="496" y="344" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >aether output restore</text>
+<text x="852" y="344" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >brings it back</text>
+</svg>

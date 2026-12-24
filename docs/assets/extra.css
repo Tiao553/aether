@@ -1,0 +1,46 @@
+/* Long lines wrap instead of hiding behind a scrollbar. Copy still gives one line. */
+.md-typeset .language-bash code,
+.md-typeset .language-powershell code,
+.md-typeset .language-json code,
+.md-typeset .language-json5 code,
+.md-typeset .language-text code {
+  padding-right: 2.6rem; /* room for the copy button */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Names such as MICRO_PRESSURE stay in one piece inside tables. */
+.md-typeset table:not([class]) td code {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* Story bar: the five moments, with the ones on this page in bold. */
+.md-typeset .story-bar ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  margin: 0 0 1.2rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: moment;
+}
+[dir] .md-typeset .story-bar ol > li {
+  margin: 0;
+}
+.md-typeset .story-bar li {
+  flex: 1 1 6.5rem;
+  padding: .35rem .5rem;
+  border-top: 3px solid var(--md-default-fg-color--lightest);
+  font-size: .68rem;
+  line-height: 1.35;
+  counter-increment: moment;
+}
+.md-typeset .story-bar li::before {
+  content: "Moment " counter(moment);
+  display: block;
+  color: var(--md-default-fg-color--light);
+}
+.md-typeset .story-bar li:has(strong) {
+  border-top-color: var(--md-primary-fg-color);
+}

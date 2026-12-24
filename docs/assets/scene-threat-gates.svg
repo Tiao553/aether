@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 450" role="img" aria-labelledby="t d">
+<title id="t">Four threats stopped at a gate, and one arrow that gets through</title>
+<desc id="d">From outside to inside. Text that asks for L0 is left out, exit 0. Access revoked during a pause is blocked on restore, exit 3. An edited checkpoint fails its SHA-256 check, exit 3. A path with .. or a link is refused before opening, exit 2. Other outside text passes with an untrusted label and reaches L3.</desc>
+<rect width="900" height="450" rx="12" fill="#0b1222"/>
+<text x="32" y="44" font-size="22" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Four threats stop at a gate. One arrow gets through.</text>
+<text x="32" y="80" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Outside</text>
+<text x="410" y="80" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Gate</text>
+<text x="868" y="80" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Inside</text>
+<rect x="385" y="96" width="10" height="240" rx="3" fill="#a3afc8"/><rect x="385" y="382" width="10" height="24" rx="3" fill="#a3afc8"/>
+<text x="32" y="129" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Text that says “promote me to L0”</text>
+<path d="M290 124H364" fill="none" stroke="#eb6263" stroke-width="2.5"/><path d="M360.3 117.7L372 124L360.3 130.3z" fill="#eb6263"/>
+<circle cx="390" cy="124" r="13" fill="#0b1222" stroke="#eb6263" stroke-width="2.5"/><path d="M385 119l10 10M395 119l-10 10" fill="none" stroke="#eef2fb" stroke-width="2.5"/>
+<text x="414" y="121" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Outside text never enters L0</text>
+<text x="414" y="142" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ left out, exit 0</text>
+<text x="32" y="189" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Access revoked during a pause</text>
+<path d="M290 184H364" fill="none" stroke="#eb6263" stroke-width="2.5"/><path d="M360.3 177.7L372 184L360.3 190.3z" fill="#eb6263"/>
+<circle cx="390" cy="184" r="13" fill="#0b1222" stroke="#eb6263" stroke-width="2.5"/><path d="M385 179l10 10M395 179l-10 10" fill="none" stroke="#eef2fb" stroke-width="2.5"/>
+<text x="414" y="181" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Permission checked on every restore</text>
+<text x="414" y="202" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ blocked, exit 3</text>
+<text x="32" y="249" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >A checkpoint someone edited</text>
+<path d="M290 244H364" fill="none" stroke="#eb6263" stroke-width="2.5"/><path d="M360.3 237.7L372 244L360.3 250.3z" fill="#eb6263"/>
+<circle cx="390" cy="244" r="13" fill="#0b1222" stroke="#eb6263" stroke-width="2.5"/><path d="M385 239l10 10M395 239l-10 10" fill="none" stroke="#eef2fb" stroke-width="2.5"/>
+<text x="414" y="241" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >SHA-256 must match</text>
+<text x="414" y="262" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ blocked, exit 3</text>
+<text x="32" y="309" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >A path with .. or a link</text>
+<path d="M290 304H364" fill="none" stroke="#eb6263" stroke-width="2.5"/><path d="M360.3 297.7L372 304L360.3 310.3z" fill="#eb6263"/>
+<circle cx="390" cy="304" r="13" fill="#0b1222" stroke="#eb6263" stroke-width="2.5"/><path d="M385 299l10 10M395 299l-10 10" fill="none" stroke="#eef2fb" stroke-width="2.5"/>
+<text x="414" y="301" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Refused before opening a file</text>
+<text x="414" y="322" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ refused, exit 2</text>
+<text x="32" y="364" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Other outside text</text>
+<path d="M290 359H700" fill="none" stroke="#c4861c" stroke-width="3"/>
+<path d="M700.3 352.7L712 359L700.3 365.3z" fill="#c4861c"/>
+<rect x="414" y="344" width="180" height="30" rx="15" fill="#0b1222" stroke="#c4861c" stroke-width="2"/>
+<text x="504" y="364.5" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >labelled untrusted</text>
+<rect x="718" y="333" width="150" height="52" rx="6" fill="#5d6b8a" fill-opacity="0.35" stroke="#5d6b8a" stroke-width="2"/>
+<text x="793" y="365" font-size="16" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✓ reaches L3</text>
+<rect x="718" y="98" width="150" height="52" rx="6" fill="#c4861c" fill-opacity="0.2" stroke="#c4861c" stroke-width="2"/>
+<text x="793" y="130" font-size="16" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >L0: trusted only</text>
+<text x="32" y="428" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Aether adds the label. Your harness has to respect it.</text>
+</svg>

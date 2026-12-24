@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 454" role="img" aria-labelledby="t d">
+<title id="t">cwnd_l3 per turn: one fast cut, then ten small steps</title>
+<desc id="d">Step chart of recorded values. cwnd_l3 stays at 134,266 for turns 1 to 12, falls to 67,133 when window maintain runs with a 128,000-token limit, then grows by 1,797 per turn from turn 13 to turn 21, reaches its maximum of 83,603 at turn 22 and stays there to turn 24.</desc>
+<rect width="900" height="454" rx="12" fill="#0b1222"/>
+<text x="32" y="44" font-size="22" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >One fast cut, then ten small steps</text>
+<text x="32" y="71" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >cwnd_l3, the tokens L3 may use, in a real run. At “maintain” the model limit falls to 128,000.</text>
+<path d="M92 352.0H868" fill="none" stroke="#24304d" stroke-width="1"/>
+<text x="82" y="357.0" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >0</text>
+<path d="M92 272.0H868" fill="none" stroke="#24304d" stroke-width="1"/>
+<text x="82" y="277.0" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >50K</text>
+<path d="M92 192.0H868" fill="none" stroke="#24304d" stroke-width="1"/>
+<text x="82" y="197.0" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >100K</text>
+<path d="M92 112.0H868" fill="none" stroke="#24304d" stroke-width="1"/>
+<text x="82" y="117.0" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >150K</text>
+<text x="107.5" y="376" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >1</text>
+<text x="231.7" y="376" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >5</text>
+<text x="386.9" y="376" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >10</text>
+<text x="480.0" y="376" font-size="15" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >maintain</text>
+<text x="573.1" y="376" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >15</text>
+<text x="728.3" y="376" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >20</text>
+<text x="852.5" y="376" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >24</text>
+<path d="M92.0 137.2H123.0V137.2H154.1V137.2H185.1V137.2H216.2V137.2H247.2V137.2H278.2V137.2H309.3V137.2H340.3V137.2H371.4V137.2H402.4V137.2H433.4V137.2H464.5V244.6H495.5V241.7H526.6V238.8H557.6V236.0H588.6V233.1H619.7V230.2H650.7V227.3H681.8V224.5H712.8V221.6H743.8V218.7H774.9V218.2H805.9V218.2H837.0V218.2H868.0" fill="none" stroke="#22a7c3" stroke-width="2.5"/>
+<circle cx="449.0" cy="137.2" r="5" fill="#22a7c3" stroke="#0b1222" stroke-width="2"/>
+<circle cx="480.0" cy="244.6" r="5" fill="#22a7c3" stroke="#0b1222" stroke-width="2"/>
+<circle cx="790.4" cy="218.2" r="5" fill="#22a7c3" stroke="#0b1222" stroke-width="2"/>
+<text x="98" y="162.2" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >134,266</text>
+<text x="478.48" y="174" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >cut in half at once</text>
+<text x="454.48" y="250.6" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >67,133</text>
+<text x="868" y="206.2" font-size="18" fill="#eef2fb" font-weight="600" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >83,603</text>
+<text x="666.24" y="264.6" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >+1,797 per turn while calm</text>
+<text x="178" y="162.2" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >turns only added, no maintain</text>
+<text x="82" y="376" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >turn</text>
+<text x="32" y="410" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >From turn 13, maintain runs every turn and adds 1,797, until L3 has all the room there is: 83,603.</text>
+<text x="32" y="434" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >With the 200,000-token limit, the same step is 2,877.</text>
+</svg>

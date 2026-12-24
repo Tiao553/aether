@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 410" role="img" aria-labelledby="t d">
+<title id="t">A read that expects commit A is blocked when the code is at commit B</title>
+<desc id="d">A commit line: the agent plans at commit A, then someone pushes commit B. A ctx read with --expected-git-rev A finds B and is blocked with exit 3, stale_git_revision. The same read without the flag succeeds with exit 0 and reports source_revision git:B.</desc>
+<rect width="900" height="410" rx="12" fill="#0b1222"/>
+<text x="32" y="44" font-size="22" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >The code moved after the plan. Say what you expect.</text>
+<path d="M56 150H554" fill="none" stroke="#a3afc8" stroke-width="3"/>
+<path d="M554 150V311" fill="none" stroke="#24304d" stroke-width="2" stroke-dasharray="4 5"/>
+<circle cx="554" cy="150" r="7" fill="#eef2fb"/>
+<text x="554" y="112" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >the agent reads here</text>
+<circle cx="110" cy="150" r="21" fill="#0b1222" stroke="#22a7c3" stroke-width="3"/>
+<text x="110" y="157" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >A</text>
+<circle cx="330" cy="150" r="21" fill="#0b1222" stroke="#c4861c" stroke-width="3"/>
+<text x="330" y="157" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >B</text>
+<text x="110" y="112" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >the agent plans here</text>
+<text x="330" y="112" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >someone pushes</text>
+<rect x="56" y="206" width="360" height="64" rx="8" fill="#24304d" fill-opacity="0.35" stroke="#24304d" stroke-width="2"/>
+<text x="74" y="232" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >ctx read --expected-git-rev A</text>
+<text x="74" y="256" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >wants A, finds B</text>
+<path d="M424 238H526" fill="none" stroke="#a3afc8" stroke-width="2"/><path d="M522.3 231.7L534 238L522.3 244.3z" fill="#a3afc8"/>
+<circle cx="554" cy="238" r="13" fill="#0b1222" stroke="#eb6263" stroke-width="2.5"/><path d="M549 233l10 10M559 233l-10 10" fill="none" stroke="#eef2fb" stroke-width="2.5"/>
+<text x="580" y="232" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Blocked, exit 3</text>
+<text x="580" y="257" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >stale_git_revision</text>
+<rect x="56" y="292" width="360" height="64" rx="8" fill="#24304d" fill-opacity="0.35" stroke="#24304d" stroke-width="2"/>
+<text x="74" y="318" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >ctx read</text>
+<text x="74" y="342" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >no expectation, finds B</text>
+<path d="M424 324H526" fill="none" stroke="#a3afc8" stroke-width="2"/><path d="M522.3 317.7L534 324L522.3 330.3z" fill="#a3afc8"/>
+<circle cx="554" cy="324" r="13" fill="#0b1222" stroke="#0aac23" stroke-width="2.5"/><path d="M548.5 324.5l4 4.5l7.5 -9" fill="none" stroke="#eef2fb" stroke-width="2.5"/>
+<text x="580" y="318" font-size="20" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Slice returned, exit 0</text>
+<text x="580" y="343" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace" >source_revision: git:B</text>
+<text x="32" y="388" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Same file, same moment. Without the flag, comparing B with the plan is your job.</text>
+</svg>

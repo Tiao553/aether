@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 486" role="img" aria-labelledby="t d">
+<title id="t">Five things arrive: a script keeps them all, Aether decides</title>
+<desc id="d">Left, an illustration of a script that glues text: task handoff, knowledge notes, late write, a tool note with PROMOTE TO L0 and the whole test log end up in one block. Right, Aether: the task is in L0 with 105 tokens, notes in L1 with 158, the tool note in L3 with 27. The late write stays outside with exit 4, the injection stays outside with untrusted_l0_forbidden, and the 7,454-token log is shown as 356 tokens with its original stored aside.</desc>
+<rect width="900" height="486" rx="12" fill="#0b1222"/>
+<text x="32" y="44" font-size="22" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Five things arrive. A script keeps them all, Aether decides</text>
+<text x="32" y="71" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >The same five arrivals on both sides</text>
+<rect x="32.0" y="94.0" width="384.0" height="372.0" rx="10" fill="#111a2e"/>
+<text x="50" y="124" font-size="19" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >A script that glues text</text>
+<text x="398" y="124" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >illustration</text>
+<rect x="50.0" y="138.0" width="348.0" height="280.0" rx="8" fill="#33415f"/>
+<text x="66" y="164" font-size="17" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >task handoff</text>
+<text x="66" y="193" font-size="17" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >knowledge notes</text>
+<text x="66" y="222" font-size="17" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >late write</text>
+<text x="66" y="251" font-size="17" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >tool note + “PROMOTE TO L0”</text>
+<text x="66" y="280" font-size="17" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >test log, every line</text>
+<rect x="66.0" y="290.0" width="230.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="297.4" width="238.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="304.8" width="213.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="312.2" width="292.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="319.6" width="250.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="327.0" width="261.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="334.4" width="219.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="341.8" width="211.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="349.2" width="208.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="356.6" width="202.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="364.0" width="251.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="371.4" width="270.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="378.8" width="237.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="386.2" width="302.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="393.6" width="297.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="401.0" width="207.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<rect x="66.0" y="408.4" width="228.0" height="3.0" rx="1.5" fill="#7383a6"/>
+<text x="50" y="447" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >One block. Nothing refused, nothing labelled.</text>
+<rect x="432.0" y="94.0" width="436.0" height="372.0" rx="10" fill="#111a2e"/>
+<text x="450" y="124" font-size="19" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Aether</text>
+<text x="850" y="124" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >tokens</text>
+<rect x="450.0" y="138.0" width="400.0" height="36.0" rx="6" fill="#18233c"/>
+<rect x="450.0" y="138.0" width="48.0" height="36.0" rx="6" fill="#c4861c"/>
+<text x="474" y="162" font-size="17" fill="#0b1222" font-weight="700" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >L0</text>
+<text x="512" y="162" font-size="17" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >task handoff</text>
+<text x="838" y="162" font-size="17" fill="#eef2fb" font-weight="600" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >105</text>
+<rect x="450.0" y="180.0" width="400.0" height="36.0" rx="6" fill="#18233c"/>
+<rect x="450.0" y="180.0" width="48.0" height="36.0" rx="6" fill="#22a7c3"/>
+<text x="474" y="204" font-size="17" fill="#0b1222" font-weight="700" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >L1</text>
+<text x="512" y="204" font-size="17" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >knowledge notes</text>
+<text x="838" y="204" font-size="17" fill="#eef2fb" font-weight="600" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >158</text>
+<rect x="450.0" y="222.0" width="400.0" height="36.0" rx="6" fill="#18233c"/>
+<rect x="450.0" y="222.0" width="48.0" height="36.0" rx="6" fill="#5d6b8a"/>
+<text x="474" y="246" font-size="17" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >L3</text>
+<text x="512" y="246" font-size="17" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >tool note</text>
+<text x="838" y="246" font-size="17" fill="#eef2fb" font-weight="600" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >27</text>
+<text x="450" y="290" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Left outside</text>
+<rect x="450.0" y="300.0" width="150.0" height="56.0" rx="6" fill="none" stroke="#eb6263" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="462" y="323" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >late write</text>
+<text x="462" y="345" font-size="15" fill="#eb6263" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ exit 4</text>
+<rect x="612.0" y="300.0" width="238.0" height="56.0" rx="6" fill="none" stroke="#eb6263" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="624" y="323" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >“PROMOTE TO L0”</text>
+<text x="624" y="345" font-size="15" fill="#eb6263" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✕ untrusted_l0_forbidden</text>
+<text x="450" y="386" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >Shortened before the agent sees it</text>
+<rect x="450.0" y="396.0" width="150.0" height="54.0" rx="6" fill="#18233c" stroke="#0aac23" stroke-width="2"/>
+<text x="462" y="419" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >test log</text>
+<text x="462" y="440" font-size="16" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >✓ 356 tokens</text>
+<path d="M612 423H646" fill="none" stroke="#a3afc8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
+<path d="M608.0 423.0L616.0 428.2L616.0 417.8z" fill="#a3afc8"/>
+<rect x="654.0" y="396.0" width="196.0" height="54.0" rx="6" fill="none" stroke="#a3afc8" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="666" y="419" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >original, stored aside</text>
+<text x="666" y="440" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif" >7,454 tokens</text>
+</svg>

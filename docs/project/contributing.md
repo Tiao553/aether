@@ -23,7 +23,7 @@ npm run hooks:install
 | `src/domain`, `src/application` | Rules and use cases. No adapters, no SQLite ([why](../concepts/architecture.md)) |
 | `src/ports`, `src/adapters` | Interfaces, and the code that touches the outside world |
 | `src/cli`, `src/contracts` | Commands, validation, exit codes |
-| `contracts/` | The 14 JSON schemas |
+| `contracts/` | The 15 JSON schemas |
 | `tests/` | Unit, property, conformance, integration and negative tests |
 | `assets/benchmarks/` | The sample files used in these docs |
 | `design/`, `.agents/`, `CHANGELOG.md` | Decisions and history, in Portuguese |

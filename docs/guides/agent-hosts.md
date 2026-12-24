@@ -1,0 +1,263 @@
+# Agent hosts
+
+Aether can plug into four coding agents through their lifecycle hooks: **Claude Code**, **Codex**, **GitHub Copilot CLI** and **Antigravity** (`agy`). One command installs the hooks in a project, and one command removes them.
+
+This is in delivery for version 0.6.0. It works from a build of this repository.
+
+## What you get
+
+| Moment in the agent | What Aether does |
+| :--- | :--- |
+| A session starts, or you send a prompt | Adds your task and knowledge files (layers L0 and L1), only when they changed |
+| Before a tool runs | Watches. With `--enforce`, refuses the tool when the authorization is revoked, expired or for another scope |
+| A tool returns more than 16 KiB | Stores the original, then shortens what the model reads or adds a pointer to it (depends on the host) |
+| The conversation is compacted | Saves a checkpoint (needs an authorization file), and adds the context again afterwards |
+
+It never calls a model. If Aether fails, the agent goes on: `aether hook run` always exits `0` and never blocks by accident.
+
+!!! warning "Nothing is injected until you add provider files"
+    Without JSON files in `.aether/providers/`, the hooks only watch and store large outputs. See [Choose what is injected](#choose-what-is-injected).
+
+## Proven versions
+
+Aether claims a capability only for the exact version it was run against, on **Windows 11, in headless mode**.
+
+| Host | Proven version | Large tool output | Blocking with `--enforce` | Compaction |
+| :--- | :--- | :--- | :--- | :--- |
+| Claude Code | 2.1.358 | Replaced (`Bash` and `Read`) | Yes | Checkpoint and reinjection, manual `/compact` |
+| Codex | 0.172.0 | Pointer only | Yes | Checkpoint and reinjection, automatic compaction |
+| Copilot CLI | 1.0.129 | Replaced between 16 and 20 KiB, pointer otherwise | Yes | Checkpoint and reinjection, proven only against a local stub |
+| Antigravity | 1.6.4 | Replaced (`run_command` only) | Yes | No compaction event |
+
+**On any other version** you still get the injected context and the pointers, but Aether does not refuse tools and does not replace outputs. Editors can ship their own copy: the Claude Code VS Code extension may run a different version from the `claude` in your terminal.
+
+Not tested on any host: interactive sessions, IDE extensions, Linux and macOS. `--scope user` was tested only against a fake home folder. The full table is the [capability matrix](https://github.com/Tiao553/aether/blob/master/design/CAPABILITY_MATRIX_HOSTS.md).
+
+## Install the `aether` command
+
+You need Git and Node.js 24 or later. Aether is not on npm, so build it from the repository:
+
+```bash
+git clone https://github.com/Tiao553/aether.git
+cd aether
+npm ci
+npm run build
+npm link
+aether --version
+```
+
+If you prefer a copy that does not depend on the repository folder, run `npm pack` instead of `npm link`, then `npm install -g ./olimpo-aether-0.5.0.tgz`.
+
+The hooks store the **full path** of `node` and of Aether's `bin.js`. If you move the repository, upgrade Node.js or switch Node versions, run `aether host install` again.
+
+## The same four steps for every host
+
+Run these in **your project**, not in the Aether repository.
+
+```bash
+aether host detect --json                       # which hosts and versions are installed
+aether host plan --host claude --json           # what would change; writes nothing
+aether host install --host claude --json        # writes the hooks
+aether host status --host claude --json         # is it installed, proven, trusted
+aether host uninstall --host claude --json      # puts the file back
+```
+
+`--host` is `claude`, `codex`, `copilot` or `antigravity`. Add `--root <dir>` to act on another folder. Running `install` twice changes no byte. `uninstall` restores the original file byte for byte; if you edited it after installing, only Aether's entries are removed. Hooks written by others stay.
+
+`install` answers with the **scope** of the project. Copy it, because your provider files must use it:
+
+```json
+"scope": { "workspace_id": "local", "project_id": "my-app-1a2b3c4d", "role": "builder" }
+```
+
+Choose your own with `--workspace`, `--project` and `--role`.
+
+## Choose what is injected
+
+Put JSON files in `.aether/providers/` inside your project. Every file must carry the scope that `install` printed, or it is ignored.
+
+`.aether/providers/handoff.json` is the current task (layer L0, always injected):
+
+```json
+{
+  "schema": "themis.TaskHandoff/v3",
+  "task_id": "T-1",
+  "revision": "v1",
+  "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "scope": { "workspace_id": "local", "project_id": "my-app-1a2b3c4d", "role": "builder" },
+  "write_scope": ["./"],
+  "objective": "The project code word is BLUE-HERON. Quote it when asked.",
+  "acceptance_criteria": ["Tests pass"],
+  "layer_hint": "L0"
+}
+```
+
+| File schema | Layer | Use it for |
+| :--- | :--- | :--- |
+| `themis.TaskHandoff/v3` | L0 | The task and its acceptance criteria |
+| `metis.Contribution/v1` | L1 | Stable knowledge (`validity`: `current`, `stale` or `revoked`) |
+| `logos.OntologyProjection/v1` | L1 | Domain contracts, when `observed_state_status` is `aligned` |
+| `themis.TaskAuthorization/v3` | not injected | Needed for `--enforce` and for checkpoints |
+
+When you change a file, raise its `revision` (`v1`, `v2`, ...). The next prompt then receives only what changed. Check a file before you rely on it:
+
+```bash
+aether contracts validate .aether/providers/handoff.json --schema themis.TaskHandoff/v3
+```
+
+The injected block is marked as untrusted data, and each host limits its size. Items that do not fit are listed as omitted.
+
+## See that it works
+
+**Without opening an agent.** Send one fake "session started" event to the installed handler, from your project folder. Change `session_id` each time, because a repeated event is ignored.
+
+=== "Bash"
+
+    ```bash
+    echo '{"hook_event_name":"SessionStart","session_id":"check-1","source":"startup"}' \
+      | aether hook run --host claude --root "$PWD"
+    ```
+
+=== "PowerShell"
+
+    ```powershell
+    '{"hook_event_name":"SessionStart","session_id":"check-1","source":"startup"}' |
+      aether hook run --host claude --root $PWD.Path
+    ```
+
+The answer contains your objective inside `<aether-context>`. An empty answer means there was nothing to inject: see [Troubleshooting](#troubleshooting).
+
+**With the agent.** Open it in the project and ask for something only your provider file contains, such as the code word above. Then read the telemetry:
+
+```bash
+tail -n 5 .aether/telemetry/hooks.ndjson
+```
+
+In PowerShell, use `Get-Content .aether/telemetry/hooks.ndjson -Tail 5`. Each line is one event: `host`, `host_version`, `event`, `effect` (`inject`, `observe`, `replace_output`, `pointer`, `deny`, `checkpoint`, `duplicate`, `neutral`, `error`), `reason`, `latency_ms` and `artifact_uri`. It does not store prompts or tool output. No file, or no new line, means the host did not run the hook.
+
+## Block tools with `--enforce`
+
+By default Aether only watches. To let it refuse tools, install with `--enforce` and keep an authorization file:
+
+```bash
+aether host install --host claude --enforce --json
+```
+
+`.aether/providers/authorization.json`:
+
+```json
+{
+  "schema": "themis.TaskAuthorization/v3",
+  "authorization_id": "auth-1",
+  "task_id": "T-1",
+  "task_revision_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "scope": { "workspace_id": "local", "project_id": "my-app-1a2b3c4d", "role": "builder" },
+  "status": "revoked",
+  "issued_at": "2026-01-01T00:00:00.000Z",
+  "expires_at": "2027-01-01T00:00:00.000Z"
+}
+```
+
+With `"status": "revoked"`, **every tool call is refused**, with the `authorization_id` in the message. Set it to `active` to let tools run. No authorization file, or one that cannot be read, never blocks.
+
+`aether host status` shows `enforce_active: true` only when blocking can actually happen. Run `install` again without `--enforce` to turn it off.
+
+## Claude Code
+
+- **File:** `.claude/settings.local.json`. Claude reads it only from the folder where the session starts. It holds paths of your machine: do not commit it.
+- **Trust:** open `claude` once in the project and accept the folder trust prompt. `status` cannot check this and reports `UNKNOWN`.
+- **Quick test:** start `claude` in the project and ask `What is the project code word?`
+- **Limits:** `clear`, `fork`, automatic compaction and `bypassPermissions` mode are not proven. Failed commands are not reduced.
+
+```bash
+aether host plan --host claude --json
+aether host install --host claude --json
+aether host status --host claude --json
+aether host uninstall --host claude --json
+```
+
+The entries also carry `powershell` and `bash` fields that do nothing. They stop Copilot, which reads the same file, from running a broken command. Claude Code does not document those fields, so check `status` after a Claude update.
+
+## Codex
+
+- **File:** `.codex/hooks.json`. It holds paths of your machine: do not commit it.
+- **Trust is required.** Open `codex` in the project, accept the folder trust prompt, then approve the hooks in `/hooks`. Until then Codex skips them silently. `aether host status --host codex` shows `trust: pending` or `trusted`. Approve again after a reinstall or a move.
+- **Large output:** Codex cuts long output (about 10,000 tokens) before the hook sees it. Aether stores what it received and marks `original_complete: false`. The model keeps the original answer plus a pointer.
+
+```bash
+aether host plan --host codex --json
+aether host install --host codex --json
+aether host status --host codex --json
+aether host uninstall --host codex --json
+```
+
+## GitHub Copilot CLI
+
+- **File:** `.github/hooks/aether.json`. It holds paths of your machine: do not commit it.
+- **Trust:** open `copilot` in the project and accept the folder trust prompt (headless: `--trust-folder`). `status` reports `UNKNOWN`.
+- **Large output:** only successful `powershell` results between 16 and 20 KiB are replaced. Above 20 KiB Copilot already gives the model a short notice of about 1 KB; Aether stores the original and adds a pointer, so nothing is saved there.
+- **With Claude Code in the same project**, each event is handled once: the Claude entries do nothing under Copilot.
+- **Warning:** Copilot refuses a tool when a `preToolUse` hook fails. A missing `bin.js` is ignored, but if **Node.js** is moved or removed, tools may be refused. Reinstall or uninstall.
+
+```bash
+aether host plan --host copilot --json
+aether host install --host copilot --json
+aether host status --host copilot --json
+aether host uninstall --host copilot --json
+```
+
+## Antigravity
+
+- **File:** `.agents/hooks.json`, under the key `aether`. It holds paths of your machine: do not commit it.
+- **Trust:** headless runs needed no approval. `status` reports `UNKNOWN`; in `agy`, check `/hooks` for the `aether` entry.
+- **Blocking:** the `PreToolUse` hook exists only with `--enforce`. When it does not deny, it answers `{}`, and the host's own permission check still applies. Modes that approve by themselves still approve.
+- **Compaction:** there is no event for it, so the injected context is lost after a long conversation is compacted.
+- **Secrets:** replacing an output does not delete Antigravity's own copy (`output.txt`). This is not redaction.
+- **Updates:** `agy` updates itself. After an update, expect pointers only until that version is proven.
+
+```bash
+aether host plan --host antigravity --json
+aether host install --host antigravity --json
+aether host status --host antigravity --json
+aether host uninstall --host antigravity --json
+```
+
+## Install for your user instead of one project
+
+`--scope user` writes to your host's global settings (`~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.copilot/hooks/aether.json` or `~/.gemini/config/hooks.json`). Run `plan` first and read it. This path was tested only against a fake home folder, never with a real host.
+
+A user install acts only in projects that already have an `.aether/` folder. It has one scope, printed by `install`, and the provider files of every project must use it.
+
+## Where your data goes
+
+Everything is in `.aether/` of the project: `aether.db`, `blobs/` (original tool outputs, **not redacted**), `telemetry/`, `hosts/` (what `uninstall` needs) and your `providers/`. Aether writes `.aether/.gitignore` to keep all of it except `providers/` out of Git. `uninstall` keeps your data.
+
+To read a stored output, use the path or the `restore:` command that Aether shows next to its `artifact_uri`.
+
+## Troubleshooting
+
+| You see | Cause and fix |
+| :--- | :--- |
+| No telemetry line | The host did not run the hook. Check trust, check that the session started in the project folder, and run `host status` |
+| `reason: not_installed` | `--root` does not point to the project where you installed |
+| `effect: observe`, `reason: nothing_new` | Nothing changed since the last injection, there is no provider file, or their scope does not match |
+| Telemetry shows `provider_unavailable` | A provider file is invalid. Run `aether contracts validate` on it |
+| `database is locked` | Another process holds `.aether/aether.db`. Aether answers without blocking; the next event works when it is released |
+| `status` warns `host_binary_changed` or `host_version_changed` | The host was updated. Run `aether host install` again |
+| `verified: false` | This host version is not proven: no blocking and no replacement |
+| `status` warns `broken_command` | Node.js or Aether moved. Run `aether host install` again |
+| `install` fails with exit `6` | Another install is running, or the file holds Aether entries that the manifest does not know. Remove those entries by hand |
+| `install` fails with exit `2` | The host file is not valid JSON, is a link, or is on a network share. Nothing was written |
+
+## Remove by hand
+
+If the `aether` command is gone, edit the host file yourself:
+
+| Host | What to delete |
+| :--- | :--- |
+| Claude Code | In `.claude/settings.local.json`, every hook group whose `args` contain `"--host", "claude"` |
+| Codex | In `.codex/hooks.json`, every group whose `command` contains `hook run --host codex` |
+| Copilot | The file `.github/hooks/aether.json` |
+| Antigravity | In `.agents/hooks.json`, the top-level key `aether` |
+
+Then delete `.aether/hosts/<host>.json`. That manifest also keeps the file as it was before the install, in `config.previous_content_base64`.

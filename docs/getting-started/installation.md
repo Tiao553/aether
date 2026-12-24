@@ -21,12 +21,12 @@ aether doctor --strict-compile
   "status": "ok",                  // ready to use
   "cli_version": "0.5.0",
   "node_version": "v24.19.0",
-  "contracts": { "loaded": 14 }    // shortened: more fields follow
+  "contracts": { "loaded": 15 }    // shortened: more fields follow
 }
 ```
 
 !!! success "Ready"
-    `"status": "ok"` means that Node.js, the built-in SQLite and all 14 contracts work. Go to [Your first session](first-admission.md).
+    `"status": "ok"` means that Node.js, the built-in SQLite and all 15 contracts work. Go to [Your first session](first-admission.md).
 
 ## If something is off
 

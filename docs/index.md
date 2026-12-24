@@ -76,9 +76,10 @@ The lock on L0 is the promise: it is never cut. Protection drops as you go down.
 | Goal | Page |
 | :--- | :--- |
 | See how full the window is, or move to a smaller model | [Context window](guides/context-window.md) |
+| Plug Aether into Claude Code, Codex, Copilot CLI or Antigravity | [Agent hosts](guides/agent-hosts.md) |
 | Read one function instead of a whole file | [Reading code](guides/reading-code.md) |
 | Give an MCP client read-only access | [MCP server](guides/mcp-server.md) |
 | Look up a flag or an exit code | [CLI](reference/cli.md), [exit codes](reference/exit-codes.md) |
 
 !!! note "What Aether is not"
-    It is not an agent, it does not summarize with a model, and it does not build the final prompt. It has no integration with agent hosts yet: you call it from your own scripts or harness.
+    It is not an agent, it does not summarize with a model, and it does not build the final prompt. With [agent hosts](guides/agent-hosts.md), your agent calls it through hooks.

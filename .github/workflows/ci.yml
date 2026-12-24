@@ -36,8 +36,11 @@ jobs:
       - name: Run full verification gate (typecheck + build + tests + R0/R1/R2/R3/R4 smokes SLA)
         run: npm run verify
 
-      - name: Verify clean npm pack tarball install & 13 CLI groups
+      - name: Verify clean npm pack tarball install & 15 CLI groups
         run: npm run verify:pack
+
+      - name: Prove reversible host install (no agent host, no model, no secret)
+        run: node scripts/e2e-hosts.mjs --install-proof
 
   verify-windows:
     name: Verify (Windows / Node 24)
@@ -58,5 +61,8 @@ jobs:
       - name: Run full verification gate (typecheck + build + tests + R0/R1/R2/R3/R4 NTFS smokes SLA)
         run: npm run verify
 
-      - name: Verify clean npm pack tarball install & 13 CLI groups
+      - name: Verify clean npm pack tarball install & 15 CLI groups
         run: npm run verify:pack
+
+      - name: Prove reversible host install (no agent host, no model, no secret)
+        run: node scripts/e2e-hosts.mjs --install-proof

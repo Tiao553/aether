@@ -68,7 +68,10 @@ export const installer: HostInstaller = {
   entries,
   warnings: (context) => [
     ...(context.scope === 'project'
-      ? ['claude reads settings.local.json only from the directory where the session starts']
+      ? [
+          'claude reads settings.local.json only from the directory where the session starts',
+          '.claude/settings.local.json holds absolute paths of this machine; do not commit it',
+        ]
       : []),
     'interactive sessions run hooks only after the folder trust dialog; disableAllHooks turns them off',
     'the "powershell"/"bash" no-op fields are not documented by Claude Code; re-check them after upgrades',

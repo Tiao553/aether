@@ -44,7 +44,20 @@ O Aether admite contexto, descarrega saídas e grava checkpoints, mas nenhum hos
 
 - **Benefícios:** uma implementação de regra e de rollback para os quatro; host nunca travado por erro tratável do Aether; capacidades verificáveis por fixture.
 - **Trade-offs:** caminhos absolutos nos arquivos de hook (mover o Node ou o pacote exige reinstalar); com `--enforce` e autorização inválida todas as ferramentas são negadas; autorização ilegível não bloqueia; o Copilot paga ~300 ms de `pwsh` por entrada `.claude` casada; o manifesto duplica conteúdo de configuração (mitigado com `0600` e `.gitignore`); offload não redige segredos.
-- **Riscos abertos:** `{}` no `PreToolUse` do Antigravity pode auto-aprovar (documentação local diz padrão `"allow"`, a captura cita o changelog em sentido contrário, sem teste), por isso só é instalado com `--enforce`; campos `powershell`/`bash` não documentados no Claude Code; precedência do Copilot fora do Windows não testada; falha de spawn do `node` no Copilot não testada.
+- **Riscos abertos:** campos `powershell`/`bash` não documentados no Claude Code; precedência do Copilot fora do Windows não testada; falha de spawn do `node` no Copilot não testada; o `agy` se atualiza sozinho e uma versão nova cai para não verificada.
+
+## Resultado do build (2026-12-24, Windows 11, headless)
+
+| Host | Versão provada | E2E | Rebaixado ou limitado |
+| :--- | :--- | :--- | :--- |
+| Claude Code | `2.1.358` | `PASS` (a primeira execução falhou numa checagem do próprio teste sobre `PreCompact`) | `clear`, `fork` e compactação automática não provados |
+| Codex | `0.172.0` | `PASS` | `post.tool` = `INJ` (ponteiro), `original_complete=false` em saída longa |
+| Copilot CLI | `1.0.129` | `PASS` (a primeira execução foi `INCONCLUSIVE`: o modelo recusou os scripts) | Compactação e reinjeção só com `host-stub`; troca de saída só entre 16 e 20 KiB |
+| Antigravity | `1.6.4` | `PASS` (a primeira execução falhou numa checagem: o teste não controlava o modo Auto do headless; causa provável, não provada) | `compaction` = `N/D`; payloads versionados são da `1.5.32` |
+
+- **Antigravity e `{}`:** o risco de auto-aprovação do design foi testado. Em sessão `strict` com regra `ask`, o hook respondeu `{}` e o host recusou a ferramenta pela própria checagem de permissão. `PreToolUse` continua instalado só com `--enforce`.
+- **Copilot, reinjeção:** promovida de `N/D` para `INJ` com prova `[S]` (stub local), não `[M]`.
+- **Versão em execução:** `AI_AGENT` (Claude), diretório do pacote em `COPILOT_CLI_RESOLVED_DIST_DIR` (Copilot) e identidade do binário gravada no manifesto (Codex e Antigravity). Versão não provada nunca nega nem troca saída.
 
 ## Fontes: troca do Context7 por documentação oficial
 
@@ -66,5 +79,6 @@ O Context7 MCP não está configurado no Claude Code desta máquina. No lugar fo
 | Codex: prova de restauração de 25k+ tokens não se aplica | 150 045 bytes produzidos, 40 110 entregues ao hook |
 | Antigravity: `PreToolUse` só com `--enforce` | Contrato de `PreToolUse` na documentação local |
 | Antigravity: sem checkpoint; reinjeção heurística não anunciada | CAPTURE Antigravity, "Compactação" |
+| Entrada do Claude leva `powershell`/`bash` = `exit 0` | Sem isso o Copilot executa `node` sem argumentos e nega ferramentas no mesmo repositório |
 | Copilot: sem reinjeção no mesmo turno; continuidade provada com stub | `sessionStart` não volta após compactar; 1 chamada real bem-sucedida em 3 |
 | Teto de 3 chamadas por host (plano diz 10) | Ordem do usuário |

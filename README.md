@@ -95,6 +95,18 @@ That is the shortened output. The session is now in `.aether/aether.db`.
 </tr>
 </table>
 
+## Use it with your agent
+
+In delivery for 0.6.0: hooks for Claude Code, Codex, GitHub Copilot CLI and Antigravity. After building, in your project:
+
+```bash
+aether host install --host claude --json
+aether host status --host claude --json
+aether host uninstall --host claude --json
+```
+
+Nothing is injected until you add provider files to `.aether/providers/`. Each host is proven on one exact version, on Windows, headless. The [Agent hosts guide](docs/guides/agent-hosts.md) has the steps and the limits.
+
 ## Commands
 
 | I want to | Command |
@@ -104,6 +116,7 @@ That is the shortened output. The session is now in `.aether/aether.db`.
 | Shrink, search or restore a log | `aether output filter`, `restore`, `offload`, `gc` |
 | See how full the window is, or make room | `aether window inspect`, `maintain` |
 | Pause and safely resume | `aether session checkpoint`, `restore` |
+| Connect or disconnect an agent host | `aether host detect`, `plan`, `install`, `status`, `uninstall` |
 | Read one function from a repository | `aether ctx read 'ctx://src/app.ts#OrderService'` |
 | Give an MCP client read-only access | `aether mcp serve --read-only` |
 | Compare strategies on sample data | `aether benchmark run` |
@@ -119,7 +132,7 @@ Add `--json` for one compact line that scripts can parse. Every flag is in the [
 
 ## Know before you use it
 
-- **No agent integration yet.** You call the CLI from your own scripts or harness.
+- **Agent hooks are new and narrow.** Proven on one version per host, on Windows, headless. Other versions get context and pointers, but no blocking and no output replacement.
 - **A full window keeps its oldest turns.** `context admit` leaves the newest L3 items out and lists them in `omissions`. [What to do about it](docs/guides/context-window.md#when-the-window-is-full).
 - **Token counts are estimates** from a built-in counter. What the provider really cached is reported as `UNKNOWN`.
 - **Proportional budgets, relevance ranking and the large-artifact policy** run only in `benchmark run`.

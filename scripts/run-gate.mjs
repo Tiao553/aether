@@ -81,18 +81,23 @@ function runDoctorStrict() {
   );
 }
 
-function runSmokeWithSla(label, args, validateParsed) {
+/** `spawnOptions(attempt)` overrides the working directory, environment or stdin of one attempt. */
+function runSmokeWithSla(label, args, validateParsed, spawnOptions = () => ({})) {
   const maxAttempts = 3;
   let bestElapsedMs = Number.POSITIVE_INFINITY;
   let passedAttempt = 0;
   let lastParsed;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const argv = args(attempt);
+    const extra = spawnOptions(attempt);
     const start = performance.now();
-    const res = spawnSync(process.execPath, [AETHER_BIN, ...args(attempt)], {
+    const res = spawnSync(process.execPath, [AETHER_BIN, ...argv], {
       cwd: ROOT_DIR,
       encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['pipe', 'pipe', 'pipe'],
+      input: '',
+      ...extra,
     });
     const elapsedMs = performance.now() - start;
     if (res.error) {
@@ -531,7 +536,32 @@ function runR3Smokes() {
   );
 }
 
-function runVerify() {
+/** Cold `hook run` per host: a new project and process per attempt, and the injection must happen. */
+async function runHookSmokes() {
+  assertExists(AETHER_BIN, 'Execute tsc antes do smoke check.');
+  const { HOSTS, hookFixtureCall } = await import('./e2e-hosts.mjs');
+  for (const host of HOSTS) {
+    const calls = [];
+    try {
+      // Built before the clock starts: only the hook process is timed.
+      const call = (attempt) => (calls[attempt] ??= hookFixtureCall(host));
+      runSmokeWithSla(
+        `hook run --host ${host} (session.start)`,
+        (attempt) => call(attempt).args,
+        (parsed) => {
+          if (!JSON.stringify(parsed).includes(calls.at(-1).code)) {
+            throw new Error(`Smoke de hook run --host ${host} não injetou o provider: ${JSON.stringify(parsed)}`);
+          }
+        },
+        (attempt) => ({ cwd: call(attempt).box.root, env: call(attempt).box.env, input: call(attempt).input }),
+      );
+    } finally {
+      for (const call of calls) call?.box.cleanup();
+    }
+  }
+}
+
+async function runVerify() {
   runTypecheck();
   runNode([TSC_BIN]);
   assertExists(COPY_GRAMMARS_SCRIPT, 'Script scripts/copy-wasm-grammars.mjs ausente.');
@@ -543,6 +573,7 @@ function runVerify() {
   runR2Smokes();
   runR4Smokes();
   runR3Smokes();
+  await runHookSmokes();
 }
 
 const mode = process.argv[2] ?? '';
@@ -555,13 +586,16 @@ try {
       runConformance();
       break;
     case 'verify':
-      runVerify();
+      await runVerify();
+      break;
+    case 'hook-smoke':
+      await runHookSmokes();
       break;
     default:
       process.stderr.write(
         JSON.stringify({
           error: 'INVALID_ARGS',
-          message: `Uso: node scripts/run-gate.mjs <typecheck|conformance|verify> (recebido: "${mode}")`,
+          message: `Uso: node scripts/run-gate.mjs <typecheck|conformance|verify|hook-smoke> (recebido: "${mode}")`,
         }) + '\n',
       );
       process.exit(2);

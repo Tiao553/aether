@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -11,6 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { HOSTS, hookFixtureCall, hostSandbox } from './e2e-hosts.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NPM_CMD = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -135,6 +137,10 @@ try {
     );
   }
 
+  if (!schemaFilesInTarball.includes('contracts/aether.host-integration-manifest.v1.schema.json')) {
+    throw new Error('Tarball sem o schema aether.HostIntegrationManifest/v1');
+  }
+
   const requiredAssets = [
     'assets/benchmarks/sessions/session-pressure-01.json',
     'assets/benchmarks/sessions/session-revocation-02.json',
@@ -198,7 +204,7 @@ try {
   const blobDir = path.join(installDir, 'blobs');
   const nowIso = '2026-12-23T12:00:00.000Z';
 
-  // 4. Execute ALL 11 public CLI command groups outside the repo
+  // 4. Execute ALL public CLI command groups outside the repo
   // [1] --help
   const helpRes = JSON.parse(runAether(binPath, ['--help', '--json'], installDir).stdout);
   if (helpRes?.schema !== 'aether.HelpReport/v1') throw new Error('help inválido');
@@ -584,6 +590,43 @@ try {
     throw new Error(`mcp output_restore inválido no install isolado`);
   }
 
+  // [14] host detect / plan / install / status / uninstall and [15] hook run, from the package, in a
+  // temporary project with a fake home and an empty PATH (no host binary is ever executed).
+  for (const host of HOSTS) {
+    const box = hostSandbox(host, { bin: binPath });
+    try {
+      const expect = (args, schema) => {
+        const report = box.json(args);
+        if (report?.schema !== schema) throw new Error(`aether ${args.join(' ')} inválido: ${JSON.stringify(report)}`);
+        return report;
+      };
+      const flags = ['--host', host, '--root', box.root, '--json'];
+      const detected = expect(['host', 'detect', '--json'], 'aether.HostDetectReport/v1');
+      if (detected.hosts.length !== HOSTS.length) throw new Error('host detect não listou os 4 hosts');
+      const plan = expect(['host', 'plan', ...flags], 'aether.HostPlanReport/v1');
+      if (plan.action !== 'create' || existsSync(plan.target)) throw new Error(`host plan ${host} escreveu ou não planejou`);
+      expect(['host', 'install', ...flags], 'aether.HostInstallReport/v1');
+      const [status] = expect(['host', 'status', ...flags], 'aether.HostStatusReport/v1').hosts;
+      if (status.installed !== true || status.consistency !== 'ok') {
+        throw new Error(`host status ${host} inválido: ${JSON.stringify(status)}`);
+      }
+      const removed = expect(['host', 'uninstall', ...flags], 'aether.HostUninstallReport/v1');
+      if (removed.action !== 'deleted' || existsSync(plan.target)) throw new Error(`host uninstall ${host} deixou o arquivo`);
+    } finally {
+      box.cleanup();
+    }
+
+    const call = hookFixtureCall(host, { bin: binPath });
+    try {
+      const run = call.box.run(call.args, call.input);
+      if (run.status !== 0 || run.stderr !== '' || !run.stdout.includes(call.code)) {
+        throw new Error(`hook run --host ${host} inválido: status=${run.status} stdout=${run.stdout} stderr=${run.stderr}`);
+      }
+    } finally {
+      call.box.cleanup();
+    }
+  }
+
   const totalSmokeMs = Number(
     smokeTimings.reduce((acc, item) => acc + item.ms, 0).toFixed(1),
   );
@@ -592,7 +635,7 @@ try {
     { cmd: 'none', ms: 0 },
   );
   process.stdout.write(
-    `[verify-pack] Isolated tarball install OK: 13/13 CLI groups + 15 contracts + 6 .wasm + 0 .node + 0 forbidden dist imports + ctx read + mcp serve --read-only (${smokeTimings.length} smokes, total=${totalSmokeMs}ms, slowest=${maxSmoke.cmd}:${maxSmoke.ms}ms)\n`,
+    `[verify-pack] Isolated tarball install OK: 15/15 CLI groups (host e hook nos 4 hosts) + 15 contracts + 6 .wasm + 0 .node + 0 forbidden dist imports + ctx read + mcp serve --read-only (${smokeTimings.length} smokes, total=${totalSmokeMs}ms, slowest=${maxSmoke.cmd}:${maxSmoke.ms}ms)\n`,
   );
 } finally {
   rmSync(packDir, { recursive: true, force: true });

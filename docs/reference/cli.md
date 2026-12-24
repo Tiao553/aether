@@ -11,12 +11,13 @@ Every command and flag. Find the command here, then jump to its table.
 | Pause and resume | [`session checkpoint`](#session-checkpoint), [`restore`](#session-restore) |
 | Read code | [`ctx read`](#ctx-read) |
 | Serve an MCP client | [`mcp serve`](#mcp-serve) |
+| Connect an agent host | [`host detect`, `plan`, `install`, `status`, `uninstall`](#host), [`hook run`](#hook-run) |
 | Compare strategies | [`benchmark run`](#benchmark-run) |
 | Check a JSON file | [`contracts list`](#contracts-list), [`contracts validate`](#contracts-validate) |
 
 ## Rules for every command
 
-- **`--json`** prints one compact line for scripts. Without it, most commands print the same document, indented. All commands accept it except `mcp serve`. Errors are always JSON, on stderr.
+- **`--json`** prints one compact line for scripts. Without it, most commands print the same document, indented. All commands accept it except `mcp serve` and `hook run`. Errors are always JSON, on stderr.
 - **`-h`, `--help`** shows help, in Portuguese. `aether --version` (`-v`, `-V`) prints the version.
 - **`--now <iso>`** fixes the clock, for example `2026-12-23T12:00:00.000Z`, so that a run can be repeated.
 - **`-`** reads from stdin, where the usage line shows it.
@@ -34,7 +35,7 @@ Checks the runtime: the Node.js version (LTS, 24.0.0 or later), `node:sqlite` wi
 
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
-| `--strict-compile` | no | — | Compile all 14 schemas with Ajv2020 in strict mode. |
+| `--strict-compile` | no | — | Compile all 15 schemas with Ajv2020 in strict mode. |
 
 ### describe
 
@@ -316,6 +317,49 @@ Starts a read-only MCP server over stdin and stdout. It exposes two tools, `ctx_
 | `--blob-dir <dir>` | no | `.aether/blobs` | The blob store used by `output_restore`. |
 | `--timeout-ms <ms>` | no | `2000` | Upper limit for the `timeout_ms` argument of `ctx_read`, from 1 to 60000. |
 | `--max-tokens <n>` | no | `4096` | Upper limit for the `max_tokens` argument of `ctx_read`, from 16 to 200000. |
+
+## Agent hosts
+
+The guide is [Agent hosts](../guides/agent-hosts.md).
+
+### host
+
+```text
+aether host detect
+aether host plan      --host <id> [--scope project|user] [--enforce] [--root <dir>]
+aether host install   --host <id> [--scope project|user] [--enforce] [--root <dir>] [--workspace <id>] [--project <id>] [--role <role>]
+aether host status    [--host <id>] [--root <dir>]
+aether host uninstall --host <id> [--scope project|user] [--root <dir>]
+```
+
+`detect` lists the four hosts and their versions. `plan` shows the change and writes nothing. `install` writes the hooks and a reversible manifest; repeating it changes no byte. `status` reports installation, proven version, trust and capabilities. `uninstall` removes Aether's entries.
+
+| Flag | Required | Default | Description |
+|------|----------|---------|-------------|
+| `--host <id>` | yes, except `detect` and `status` | — | `claude`, `codex`, `copilot` or `antigravity`. |
+| `--scope <scope>` | no | `project` | `project` or `user` (the host's global settings). |
+| `--root <dir>` | no | the current directory | The project. |
+| `--enforce` | no | off | Let `pre.tool` refuse tools. Inactive on an unproven host version. |
+| `--workspace <id>` | no | `local` | Scope written by `install`. |
+| `--project <id>` | no | folder name plus 8 hex digits | Scope written by `install`. |
+| `--role <role>` | no | `builder` | Scope written by `install`. |
+
+The reports are `aether.HostDetectReport/v1`, `aether.HostPlanReport/v1`, `aether.HostInstallReport/v1`, `aether.HostStatusReport/v1` and `aether.HostUninstallReport/v1`.
+
+### hook run
+
+```text
+aether hook run --host <id> [--root <dir>] [--event <native>] [--enforce]
+```
+
+The handler the hosts call. It reads one hook event as JSON on stdin and writes only the host's answer to stdout. It **always exits 0**, with diagnostics on stderr. You normally do not type it: `host install` writes the call.
+
+| Flag | Required | Default | Description |
+|------|----------|---------|-------------|
+| `--host <id>` | yes | — | Which host format to read and write. |
+| `--root <dir>` | no | the directory in the payload | Project that holds `.aether/`. |
+| `--event <native>` | no | the name in the payload | For hosts whose payload has no event name. |
+| `--enforce` | no | off | Allow `pre.tool` to refuse. |
 
 ## Version and help
 

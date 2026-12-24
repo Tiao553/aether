@@ -34,6 +34,25 @@ SQL always uses bound parameters, and `git` runs without a shell. A pre-commit h
     - **An MCP client can read every file under `--root`.** Do not point it at your home folder.
     - **Redaction works on known patterns.** An unusual secret can pass.
 
+## Agent hosts
+
+[Hooks](../guides/agent-hosts.md) run inside your agent, so they read untrusted payloads and edit host settings.
+
+| If this happens | Aether |
+| :--- | :--- |
+| A hook payload is huge, malformed or hostile | Caps stdin at 10 MiB, accepts only a JSON object, validates ids, never turns a payload value into a command, and exits `0` without a decision |
+| A host settings file holds hooks of others | Edits only its own entries, byte for byte reversible; invalid JSON, links and network shares are refused before any write |
+| A tool output points at a file outside the host's output folder | Does not read it; keeps the native output |
+| Injected context tries to close its own block | Escapes the delimiter and labels the block as untrusted data |
+| A secret is in a prompt, argument or output | Keeps prompts out of telemetry and redacts known patterns in it |
+
+What the hooks do **not** do:
+
+- **Offloading is not redaction.** `.aether/blobs/` keeps the original output, secrets included, and Antigravity keeps its own copy.
+- **`--enforce` is not a sandbox.** It applies only to proven host versions and when the authorization file can be read. When the hook cannot decide (an error or its internal deadline), the tool runs. If Node.js itself cannot start, Copilot refuses tools. Modes that approve tools on their own are not all covered.
+- **Project hook files hold absolute paths of your machine.** Do not commit them.
+- **The install manifest keeps a copy of your host settings** in `.aether/hosts/`, kept out of Git by `.aether/.gitignore`.
+
 ## Size limits
 
 | Input | Limit |

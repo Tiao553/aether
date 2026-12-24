@@ -19,6 +19,12 @@ Only exit 0 writes. Behind any other door the session is exactly as it was, so y
 
 Codes 3 and 4 are decisions, so they come with a full report. Errors are JSON even without `--json`. Exit 5 is part of the contract, but the bundled providers do not cause it today.
 
+## Hook handler and host commands
+
+**`aether hook run` is the exception: it always exits `0`.** A host treats a failing hook in ways that can block your work, so an Aether failure is silent towards the host. The cause goes to stderr and to `.aether/telemetry/hooks.ndjson`. Blocking a tool is an explicit answer in the host's format, never an exit code.
+
+The `host` commands use the table above: `2` for a host file that cannot be edited safely (invalid JSON, a link, a network share) or a bad flag, `6` when the manifest is corrupt, the entries are unknown to it, or another host operation holds the lock. In both cases nothing is written.
+
 ## In a script
 
 === "Bash"

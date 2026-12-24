@@ -67,6 +67,7 @@ nav:
       - Installation: getting-started/installation.md
       - Your first session: getting-started/first-admission.md
   - Guides:
+      - Agent hosts: guides/agent-hosts.md
       - Tool output: guides/tool-output.md
       - Pause and resume: guides/sessions.md
       - Context window: guides/context-window.md

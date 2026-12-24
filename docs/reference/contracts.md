@@ -54,8 +54,9 @@ aether contracts validate tests/fixtures/contracts/invalid/r05.envelope.v1.missi
 | `aether.MaterializedContext/v1` | Harness | A prompt layout, used by the benchmark |
 | `aether.ArtifactAdmissionPlan/v1` | Harness | How to take in a large file |
 | `aether.ChunkDescriptor/v1` | Planner | One piece of a file, with exact position |
+| `aether.HostIntegrationManifest/v1` | `host uninstall` | What `host install` changed, and the file as it was before |
 
-`r05.Envelope/v1` is shared by all Olimpo tools: a common wrapper with producer, scope and outcome. That makes 14. `aether contracts list` prints them with their files.
+`r05.Envelope/v1` is shared by all Olimpo tools: a common wrapper with producer, scope and outcome. That makes 15. `aether contracts list` prints them with their files.
 
 ## Rules they share
 

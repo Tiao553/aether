@@ -1,10 +1,10 @@
 # Roadmap
 
-Six rounds shipped, one is next. This is the only page that explains the internal codes R0 to R5.
+Six rounds shipped, one is in delivery. This is the only page that explains the internal codes R0 to R5.
 
 ```mermaid
 flowchart TB
-  R0["R0: contracts"] --> R1["R1: admission"] --> R2["R2: window and output"] --> R4["R4: pause and resume"] --> R41["R4.1: hardening"] --> R3["R3: code reading, today"] -.-> R5["R5: agent hosts, next"]
+  R0["R0: contracts"] --> R1["R1: admission"] --> R2["R2: window and output"] --> R4["R4: pause and resume"] --> R41["R4.1: hardening"] --> R3["R3: code reading, today"] -.-> R5["R5: agent hosts, in delivery"]
 ```
 
 R3 came after R4.1. The code names the work, and the version shows the order.
@@ -22,9 +22,9 @@ R3 came after R4.1. The code names the work, and the version shows the order.
 
 Each version is a Git tag with an entry in the [changelog](https://github.com/Tiao553/aether/blob/master/CHANGELOG.md).
 
-## Next: agent hosts
+## In delivery: agent hosts (0.6.0)
 
-Today you call Aether from your own scripts. R5 would connect it to a real host, starting with one of GitHub Copilot, Antigravity, Codex or Claude. OpenCode comes later. R5 is optional and has not started. The first step is to choose the host, in ADR-006.
+R5 connects Aether to Claude Code, Codex, GitHub Copilot CLI and Antigravity through their hooks, decided in [ADR-006](https://github.com/Tiao553/aether/blob/master/design/ADR-006-host-adapters-and-lifecycle-hooks.md). The code is in this repository and each adapter passed its native test on the version listed in [Agent hosts](../guides/agent-hosts.md), on Windows. The release is not tagged yet: validation and ship are still to come. OpenCode comes later.
 
 ??? info "Records of each round, in Portuguese"
     - [R0 records](https://github.com/Tiao553/aether/tree/master/.agents/sdd/archive/R0-CONTRACTS-CLI-FOUNDATION)

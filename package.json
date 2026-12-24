@@ -34,6 +34,7 @@
     "verify:r4": "npm run typecheck && npm run build && npm run test",
     "verify": "node scripts/run-gate.mjs verify",
     "verify:pack": "node scripts/verify-pack.mjs",
+    "e2e:hosts": "node scripts/e2e-hosts.mjs",
     "changelog:check": "node scripts/changelog.mjs --check",
     "changelog:draft": "node scripts/changelog.mjs --draft",
     "hooks:install": "pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push",

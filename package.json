@@ -2,6 +2,7 @@
   "name": "@olimpo/aether",
   "version": "0.5.0",
   "description": "CLI determinística de Context Engineering do ecossistema Olimpo",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24.0.0"
@@ -13,7 +14,8 @@
     "dist",
     "contracts",
     "assets/benchmarks",
-    "manifest.yaml"
+    "manifest.yaml",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "build": "tsc && node scripts/copy-wasm-grammars.mjs",

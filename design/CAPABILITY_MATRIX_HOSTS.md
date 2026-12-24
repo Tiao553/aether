@@ -1,69 +1,101 @@
 # Capability Matrix — Lifecycle Hosts & Observabilidade (`Seção 8`)
 
-> Matriz oficial de capacidades de hooks e controle de contexto dos hosts alvo do ecossistema Olimpo (`R5-HARNESS-ADAPTERS`) mais `OpenCode V2` como referência arquitetural (diferido). Verificada contra fontes primárias oficiais em `2026-12-23`.
+> Matriz dos quatro hosts do `R5-HARNESS-ADAPTERS`, por **versão exata instalada** em Windows 11, verificada por captura nativa em `2026-12-24` ([`ADR-006`](ADR-006-host-adapters-and-lifecycle-hooks.md)). OpenCode V2 segue diferido e não verificado. Linux, macOS, modo interativo e IDEs não têm prova.
 
----
-
-## 1. Taxonomia de Garantias e Regra de Honestidade
-
-| Código | Significado | Pode ser anunciado como enforcement de segurança/KV Cache pelo Aether? |
-| :---: | :--- | :---: |
-| **`OBS`** | **Observação** (read-only / logging / telemetria local) | **Não** — apenas auditoria |
-| **`INJ`** | **Injeção** (`additionalContext` / mensagem suplementar sem substituir prefixo base) | **Parcial** — adiciona orientação, não remove/reescreve base |
-| **`TRF`** | **Transformação / Bloqueio** (rewrite de argumentos/resultado ou bloqueio de execução) | **Sim** (somente para o evento exato comprovado na versão instalada) |
-| **`N/D`** | **Não documentado / Não suportado oficialmente** | **Não** |
-| **`UNK`** | **Desconhecido (`"UNKNOWN"`)** — não observável em hooks locais sem runtime/API do provider (`R5`) | **Não** — emitir literalmente `"UNKNOWN"` |
-
-> [!IMPORTANT]
-> **Política `"UNKNOWN"` (`D3`):** `cache_read` e `cache_write` permanecem obrigatoriamente como literal **`"UNKNOWN"`** em todas as saídas da `R4.1`. Nenhum hook marcado como `OBS`, `N/D` ou `UNK` pode ser apresentado como garantia de imposição (`TRF`) ou economia medida de KV Cache. A verificação por versão exata de host instalado pertence ao `R5-HARNESS-ADAPTERS` (`ADR-006`).
-
----
-
-## 2. Matriz de Capacidades (`11` Capacidades × `5` Hosts)
-
-| # | Capacidade Lógica Aether | GitHub Copilot (CLI / SDK / VS Code) | Claude Code (Hooks) | OpenAI Codex CLI (`hooks.json`) | Google Antigravity (`hooks.json`) | OpenCode V2 (Referência — diferido) |
-| :---: | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1** | **`session.start`** | **`OBS + INJ`** (`sessionStart`; múltiplos hooks concatenam `additionalContext` separados por `\n\n`, limite 10 MiB) | **`OBS + INJ`** (`SessionStart`: eventos `startup`/`resume`/`clear`/`compact`/`fork`) | **`OBS`** (`SessionStart`) | **`N/D`** (sem evento `SessionStart` documentado; ciclo inicia em `PreInvocation`) | **`OBS + INJ`** (`Plugin.define` → `setup(ctx)`) |
-| **2** | **`pre.prompt`** (`userPromptSubmit`) | **`OBS + TRF(block)`** (`userPromptSubmitted`) | **`OBS + INJ`** (`UserPromptSubmit`) | **`OBS + TRF(block)`** (`UserPromptSubmit`) | **`OBS + INJ`** (`PreInvocation`, array plano de handlers) | **`OBS + INJ/TRF`** (plugin `ctx`) |
-| **3** | **`pre.tool`** | **`OBS + TRF(block/args)`** (`preToolUse`) | **`OBS + TRF(block)`** (`PreToolUse`, bloqueio por exit code `2` / decisão) | **`OBS + TRF(block)`** (`PreToolUse`) | **`OBS + TRF(allow/deny/args)`** (`PreToolUse` com `matcher` obrigatório; resposta vazia pode negar) | **`OBS + TRF`** (`ctx.tool.hook("execute.before", ...)`) |
-| **4** | **`post.tool`** | **`OBS + INJ + TRF`** (`postToolUse`: `modifiedResult` com `resultType: "success"` + `additionalContext` + `suppressOutput`) | **`OBS + INJ`** (`PostToolUse`) | **`OBS + TRF`** (`PostToolUse`, rewrite) | **`OBS`** (`PostToolUse` com `matcher` obrigatório) | **`OBS + TRF`** (`execute.after`) |
-| **5** | **`pre.model`** (payload final) | **`N/D`** (montagem final controlada pelo runtime Copilot) | **`N/D`** (não expõe payload bruto final pré-API) | **`OBS`** (`PreModelRequest`) | **`N/D`** (apenas `PreInvocation` no início do turno) | **`OBS + TRF`** (server/HTTP plugin hooks) |
-| **6** | **`pre.compact` / compactação** | **`N/D`** | **`OBS`** (`PreCompact`: permite snapshot/backup externo, sem cancelar/reescrever resumo interno) | **`OBS`** (`PreCompact` / `PostCompact`) | **`N/D`** | **`OBS + TRF`** (plugin V2) |
-| **7** | **Reescrita de `system prompt` / prefixo** | **`N/D`** (somente `additionalContext` aditivo) | **`N/D`** (somente injeção adicional, sem substituir base) | **`N/D`** | **`N/D`** | **`TRF`** (plugin server transforma mensagens/agentes) |
-| **8** | **Inspeção / controle de `tool_schemas`** | **`N/D`** | **`N/D`** | **`N/D`** | **`N/D`** | **`TRF`** (registro/transformação de tools no `setup`) |
-| **9** | **Detecção de `cache_read` / `cache_write`** | **`UNK`** (não exposto em hooks locais) | **`UNK`** (não exposto em hooks; API Messages expõe apenas em `usage` remoto) | **`UNK`** (API Responses/Dashboard expõe; hook local `N/D`) | **`UNK`** | **`UNK`** (depende do provider upstream) |
-| **10** | **Interrupção / `Stop` / `Interrupt`** | **`N/D`** (via SDK fora de hooks declarativos) | **`OBS`** (`Stop` hook) | **`OBS`** (`Stop`, `Interrupt`, `SessionEnd`) | **`OBS`** (`PostInvocation`, `Stop`) | **`OBS`** (lifecycle/cleanup) |
-| **11** | **Escopo / Matcher / Config declarativa** | `.github/hooks/*.json` + Copilot SDK | `~/.claude/settings.json` / `.claude/settings.json` (matcher) | `/etc/codex`, `~/.codex/hooks.json`, `.codex/hooks.json` | `.agents/hooks.json`, `~/.gemini/config/hooks.json`, plugin `hooks.json` (`matcher` em `PreToolUse`/`PostToolUse`) | `opencode.json(c)` + `.opencode/plugins/` |
-
----
-
-## 3. Impacto Direto na Arquitetura de Estabilidade (`GAP-04`)
-
-| Host | Consegue controlar `Internal Prefix Stability` (Aether)? | Consegue garantir `Materialized Prefix Stability` sem drift? | Consegue medir `Provider Cache Effectiveness` localmente? |
-| :--- | :---: | :---: | :---: |
-| **GitHub Copilot** | Sim (via Aether CLI) | **Não** (host não expõe `pre.model`, `system prompt` nem `tool_schemas`) | **`UNKNOWN`** |
-| **Claude Code** | Sim (via Aether CLI) | **Não** (sem `pre.model`, sem controle de `system prompt`/`tool_schemas`, compactação apenas `OBS`) | **`UNKNOWN`** |
-| **OpenAI Codex CLI** | Sim (via Aether CLI) | **Parcial (`OBS`)** (`PreModelRequest` apenas observa; sem reescrita de `system prompt`/`tool_schemas`) | **`UNKNOWN`** |
-| **Google Antigravity** | Sim (via Aether CLI) | **Não** (sem `pre.model`, sem controle de `system prompt`/`tool_schemas`) | **`UNKNOWN`** |
-| **OpenCode V2 (Ref.)** | Sim (via Aether CLI) | **Parcial/Alto (`TRF`)** (plugin server `ctx` intercepta tools/mensagens; requer validação runtime) | **`UNKNOWN`** |
-
----
-
-## 4. Fontes Primárias Oficiais (Consultadas em `2026-12-23`)
-
-| Host | Fonte Primária Oficial | Notas de Verificação |
+| Host | Versão provada | Captura |
 | :--- | :--- | :--- |
-| **GitHub Copilot** | GitHub Docs — Copilot Hooks (`https://docs.github.com/en/copilot`) | Confirmados `sessionStart` (`additionalContext` até 10 MiB, `\n\n`), `userPromptSubmitted`, `preToolUse`, `postToolUse` (`modifiedResult` com `resultType: "success"`, `additionalContext`, `suppressOutput`). |
-| **Claude Code** | Anthropic / Claude Docs — Hooks Reference (`https://docs.claude.com`, `https://docs.anthropic.com`) | Confirmados `SessionStart`, `UserPromptSubmit`, `PreToolUse` (bloqueio), `PostToolUse`, `PreCompact` (observação/snapshot pré-compactação automática), `Stop` e API `POST /v1/messages/count_tokens`. |
-| **OpenAI Codex CLI** | OpenAI Developers / Platform Docs — Codex Hooks & Prompt Caching (`https://developers.openai.com`, `https://platform.openai.com`) | Confirmados escopo `hooks.json` (sistema, usuário e `.codex/hooks.json` em projetos confiáveis), Prompt Caching automático (prefixos >= 1.024 tokens) e Compaction API. |
-| **Google Antigravity** | Google Antigravity Docs — Hooks (`https://antigravity.google`) | Confirmados `.agents/hooks.json`, `~/.gemini/config/hooks.json`, `PreInvocation` (array plano), `PreToolUse` / `PostToolUse` (matcher obrigatório; `stdin` JSON + `stdout` decisão), `PostInvocation` e `Stop`. |
-| **OpenCode V2** | OpenCode Docs — Plugins V2 (`https://opencode.ai`) | Confirmados `@opencode/plugin`, `Plugin.define({ id, async setup(ctx) })` e `ctx.tool.hook("execute.before", async (input, output) => ...)`. Mantido fora do escopo inicial `R5` (diferido). |
+| Claude Code | `2.1.358` | `tests/fixtures/hosts/claude/2.1.358/CAPTURE.md` |
+| Codex CLI | `0.172.0` | `tests/fixtures/hosts/codex/0.172.0/CAPTURE.md` |
+| GitHub Copilot CLI | `1.0.129` | `tests/fixtures/hosts/copilot/1.0.129/CAPTURE.md` |
+| Antigravity (`agy`) | `1.5.32` | `tests/fixtures/hosts/antigravity/1.5.32/CAPTURE.md` |
+
+Outra versão: `aether host status` marca como não verificada e rebaixa `INJ`/`TRF` para `OBS`, sem bloqueio.
 
 ---
 
-## 5. Critérios para o `R5-HARNESS-ADAPTERS` (`ADR-006`)
+## 1. Taxonomia
 
-1. Capturar a **versão exata** do host instalado e executar smoke real contra cada linha marcada `INJ`/`TRF`.
-2. Rebaixar automaticamente qualquer capacidade não confirmada na versão instalada para `OBS` ou `N/D` (fail-honest).
-3. Emitir `cache_read`/`cache_write` numéricos **somente** quando o provider retornar usage oficial verificável; caso contrário, manter `"UNKNOWN"`.
-4. Preservar configurações alheias de host com instalação, diff e rollback idempotentes.
+| Classe | Significado | Pode ser anunciado como enforcement? |
+| :---: | :--- | :---: |
+| **`OBS`** | O hook dispara e o Aether só observa ou grava | Não |
+| **`INJ`** | Texto entregue pelo hook chegou ao modelo | Parcial (aditivo) |
+| **`TRF`** | O modelo recebeu o resultado trocado | Sim, só na ferramenta provada |
+| **`TRF(block)`** | A ferramenta não executou por decisão do hook | Sim, só na versão provada |
+| **`N/D`** | Sem evento ou sem prova | Não |
+
+**Tipo de prova:** `[M]` modelo real; `[S]` host real com provedor stub local (sem modelo); `[H]` host real sem modelo; `[D]` só documentação (nunca sustenta `INJ`/`TRF`).
+
+`cache_read` e `cache_write` permanecem **`"UNKNOWN"`** nas saídas do Aether. O Codex expõe `token_usage` em `PostModelRequest`, mas o R5 não o consome.
+
+---
+
+## 2. Matriz (o que o Aether anuncia no R5)
+
+Caminhos de fixture relativos a `tests/fixtures/hosts/`.
+
+| Capacidade | Host | Classe | Prova | Fixture | Ressalva |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `session.start` | Claude Code | **`INJ`** | `[M]` | `claude/2.1.358/SessionStart.startup.stdout.json` | `startup`, `resume`, `compact` |
+| `session.start` | Codex | **`INJ`** | `[M]` | `codex/0.172.0/SessionStart.stdout.json` | `startup`, `compact`; `resume` não testado |
+| `session.start` | Copilot | **`INJ`** | `[M]` | `copilot/1.0.129/sessionStart.stdout.json` | Pode rodar depois de `userPromptSubmitted` |
+| `session.start` | Antigravity | **`INJ`** | `[M]` | `antigravity/1.5.32/SessionStart.stdout.json` | Só conversa nova |
+| `pre.prompt` | Claude Code | **`INJ`** | `[M]` | `claude/2.1.358/UserPromptSubmit.stdout.json` | Limite de 10 000 caracteres `[D]` |
+| `pre.prompt` | Codex | **`INJ`** | `[M]` | `codex/0.172.0/UserPromptSubmit.stdout.json` | Limite de 2 500 tokens `[D]` |
+| `pre.prompt` | Copilot | **`INJ`** | `[M]` | `copilot/1.0.129/userPromptSubmitted.stdout.json` | Contradiz a documentação web |
+| `pre.prompt` | Antigravity | **`INJ`** | `[M]` | `antigravity/1.5.32/PreInvocation.stdout.json` | `PreInvocation` com `invocationNum == 0` |
+| `pre.tool (observação)` | Claude Code | **`OBS`** | `[M]` | `claude/2.1.358/PreToolUse.Bash.stdin.json` | — |
+| `pre.tool (observação)` | Codex | **`OBS`** | `[M]` | `codex/0.172.0/PreToolUse.stdin.json` | — |
+| `pre.tool (observação)` | Copilot | **`OBS`** | `[M]` | `copilot/1.0.129/preToolUse.stdin.json` | Exit diferente de 0 nega a ferramenta |
+| `pre.tool (observação)` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.5.32/PreToolUse.stdin.json` | O Aether só instala com `--enforce`: `{}` pode auto-aprovar |
+| `pre.tool (bloqueio)` | Claude Code | **`TRF(block)`** | `[M]` | `claude/2.1.358/PreToolUse.Bash.stdout.json` | Vale com `--allowedTools` |
+| `pre.tool (bloqueio)` | Codex | **`TRF(block)`** | `[M]` | `codex/0.172.0/PreToolUse.stdout.json` | Sempre por JSON; exit 2 se perde no PowerShell |
+| `pre.tool (bloqueio)` | Copilot | **`TRF(block)`** | `[M]` | `copilot/1.0.129/preToolUse.stdout.json` | Timeout permite |
+| `pre.tool (bloqueio)` | Antigravity | **`TRF(block)`** | `[M]` | `antigravity/1.5.32/PreToolUse.stdout.json` | Vale com `--dangerously-skip-permissions`; timeout permite |
+| `post.tool (troca de saída)` | Claude Code | **`TRF`** | `[M]` | `claude/2.1.358/PostToolUse.Bash.stdout.json` | `Bash` e `Read` (`claude/2.1.358/PostToolUse.Read.stdout.json`); string é ignorada |
+| `post.tool (ponteiro)` | Codex | **`INJ`** | `[M]` | `codex/0.172.0/PostToolUse.additionalContext.stdout.json` | Host permite troca por `block` (`codex/0.172.0/PostToolUse.stdout.json`), mas o Aether não usa: aparece como falha |
+| `post.tool (troca de saída)` | Copilot | **`TRF`** | `[M]` | `copilot/1.0.129/postToolUse.stdout.json` | Só `powershell`, `resultType: success` |
+| `post.tool (troca de saída)` | Antigravity | **`TRF`** | `[M]` | `antigravity/1.5.32/PostToolUse.truncated.stdout.json` | Só `run_command` síncrono; `output.txt` permanece |
+| `post.tool (outras ferramentas)` | Claude Code | **`OBS`** | `[M]` | `claude/2.1.358/PostToolUse.Read.stdin.json` | Ponteiro por `additionalContext` é só `[D]`, não anunciado |
+| `post.tool (outras ferramentas)` | Copilot | **`INJ`** | `[S]` | `copilot/1.0.129/postToolUse.additionalContext.stdout.json` | Cortado perto de 10 KB |
+| `post.tool (outras ferramentas)` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.5.32/PostToolUse.read_file.stdin.json` | Ponteiro adiado ao próximo `PreInvocation`; injeção no meio do turno não provada |
+| `compaction` | Claude Code | **`OBS`** | `[M]` | `claude/2.1.358/PreCompact.stdin.json` | `manual`; `auto` não testado |
+| `compaction` | Codex | **`OBS`** | `[M]` | `codex/0.172.0/PreCompact.stdin.json` | `auto`; `manual` não testado |
+| `compaction` | Copilot | **`OBS`** | `[S]` | `copilot/1.0.129/preCompact.stdin.json` | `auto` e `manual` |
+| `compaction` | Antigravity | **`N/D`** | `[M]` | — | Compacta sem evento; o contexto injetado se perde |
+| `reinjeção após compactação` | Claude Code | **`INJ`** | `[M]` | `claude/2.1.358/SessionStart.compact.stdout.json` | No mesmo ponto |
+| `reinjeção após compactação` | Codex | **`INJ`** | `[M]` | `codex/0.172.0/SessionStart.compact.stdout.json` | No mesmo ponto |
+| `reinjeção após compactação` | Copilot | **`N/D`** | — | — | Implementada no próximo prompt, mas não observada após compactar; o E2E `[S]` pode promovê-la a `INJ` |
+| `reinjeção após compactação` | Antigravity | **`N/D`** | — | — | Heurística pelo transcript, sem prova nativa |
+| `pre.model` | Claude Code | **`N/D`** | — | — | Só existe `PreModelSwitch` |
+| `pre.model` | Codex | **`OBS`** | `[M]` | `codex/0.172.0/PreModelRequest.stdin.json` | — |
+| `pre.model` | Copilot | **`N/D`** | — | — | Sem evento no schema do pacote |
+| `pre.model` | Antigravity | **`OBS`** | `[M]` | `antigravity/1.5.32/PreInvocation.follow-up.stdin.json` | `PreInvocation` com `invocationNum > 0` |
+| `system prompt / prefixo` | Todos | **`N/D`** | — | — | Nenhum host permite reescrever |
+| `tool_schemas` | Todos | **`N/D`** | — | — | Sem controle |
+| `Stop / SessionEnd` | Todos | **`OBS`** | `[M]` | — | Fora do R5 (sem evento no `HookEnvelope/v1`) |
+
+## 3. Saída extensa: o que o hook recebe
+
+| Host | Corte antes do hook | Original recuperável | Prova de 25k+ tokens com SHA-256 idêntico |
+| :--- | :--- | :--- | :--- |
+| Claude Code | `stdout` em 30 000 caracteres | `persistedOutputPath` | Possível |
+| Codex | ~10 k tokens (40 110 de 150 045 bytes) | Não | **Rebaixada**: só o que o hook recebeu |
+| Copilot | acima de 20 480 bytes | arquivo em `%TEMP%`, só durante o hook | Possível |
+| Antigravity | prévia de ~10 KB | `output.txt` do passo | Possível |
+
+## 4. Configuração e confiança
+
+| Host | Arquivo de projeto | Usuário | Confiança |
+| :--- | :--- | :--- | :--- |
+| Claude Code | `.claude/settings.local.json` (só no diretório onde a sessão começa) | `~/.claude/settings.json` | Diálogo de pasta no modo interativo; `status` = `UNKNOWN` |
+| Codex | `.codex/hooks.json` (chave de topo desconhecida descarta o arquivo) | `$CODEX_HOME/hooks.json` | Projeto e hash por hook; detectável por `app-server hooks/list` |
+| Copilot | `.github/hooks/aether.json` (também lê `.claude/settings*.json`) | `$COPILOT_HOME/hooks/*.json` | `trustedFolders`; `status` = `UNKNOWN` |
+| Antigravity | `.agents/hooks.json` | `~/.gemini/config/hooks.json` | Hooks de workspace rodaram sem flag em headless; interativo não testado |
+
+## 5. Impacto na estabilidade de prefixo (`GAP-04`)
+
+Nos quatro hosts o Aether controla só a própria projeção (`Internal Prefix Stability`). `Materialized Prefix Stability` não é garantida (Codex: parcial, apenas observação de requisições). `Provider Cache Effectiveness` é `UNKNOWN`.
+
+## 6. Fontes
+
+Captura nativa (acima) e as fontes listadas no `ADR-006`. O Context7 MCP não estava disponível.

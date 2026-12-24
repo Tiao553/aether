@@ -12,7 +12,7 @@
 | **Baseline** | `v0.5.0-r3`; branch `r5-harness-adapters` (HEAD `7a4036a` na data do Define) |
 | **Alvo** | `v0.6.0-r5` |
 | **Plano** | [GOAL_R5_HARNESS_ADAPTERS.md](GOAL_R5_HARNESS_ADAPTERS.md) (prevalece sobre o AgentSpec onde a seção 4 diz) |
-| **Status** | `Ready for Design` |
+| **Status** | `Designed` |
 | **Clarity Score** | `14/15` |
 
 ---

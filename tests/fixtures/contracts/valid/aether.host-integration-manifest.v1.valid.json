@@ -1,0 +1,26 @@
+{
+  "schema": "aether.HostIntegrationManifest/v1",
+  "host": "claude",
+  "install_scope": "project",
+  "root": "C:\\work\\project",
+  "aether_version": "0.5.0",
+  "host_version": "2.1.358",
+  "scope": { "workspace_id": "local", "project_id": "project-0a1b2c3d", "role": "builder" },
+  "enforce": false,
+  "installed_at": "2026-12-24T12:00:00.000Z",
+  "updated_at": "2026-12-24T12:00:00.000Z",
+  "command": { "node_path": "C:\\node\\node.exe", "bin_path": "C:\\aether\\dist\\cli\\bin.js" },
+  "config": {
+    "path": "C:\\work\\project\\.claude\\settings.local.json",
+    "existed_before": false,
+    "previous_sha256": null,
+    "previous_content_base64": null,
+    "installed_sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "exact_restore": true,
+    "created_dirs": ["C:\\work\\project\\.claude"],
+    "created_containers": [["hooks"], ["hooks", "SessionStart"]],
+    "entries": [
+      { "kind": "array_item", "path": ["hooks", "SessionStart"], "value": { "hooks": [] } }
+    ]
+  }
+}

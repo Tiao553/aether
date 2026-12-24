@@ -556,16 +556,20 @@ function parseCheckpointRow(raw: unknown): StoredCheckpoint {
 
 export interface SqliteStoreOptions {
   readonly lazy?: boolean;
+  /** Per-statement busy timeout; `hook run` uses a short one. */
+  readonly busyTimeoutMs?: number;
 }
 
 export class SqliteStoreAdapter implements SqliteStorePort {
   private readonly dbPath: string;
   private readonly lazy: boolean;
+  private readonly busyTimeoutMs: number;
   private db: DatabaseSync | undefined;
 
   constructor(dbPath: string, options: SqliteStoreOptions = {}) {
     this.dbPath = dbPath;
     this.lazy = options.lazy ?? false;
+    this.busyTimeoutMs = options.busyTimeoutMs ?? 5000;
     if (!this.lazy) {
       this.ensureOpen(true);
     }
@@ -584,7 +588,7 @@ export class SqliteStoreAdapter implements SqliteStorePort {
     const db = new DatabaseSync(this.dbPath, {
       enableForeignKeyConstraints: true,
       defensive: true,
-      timeout: 5000,
+      timeout: this.busyTimeoutMs,
       allowUnknownNamedParameters: false,
     });
     try {

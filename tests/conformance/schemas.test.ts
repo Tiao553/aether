@@ -21,8 +21,13 @@ const PREFIX_TO_SCHEMA_ID: readonly (readonly [string, string])[] = [
   ['logos.ontology-projection.v1', 'logos.OntologyProjection/v1'],
 ];
 
+/** Additive schemas with a positive fixture here and their negatives in their own suite. */
+const ADDITIVE_PREFIXES: readonly (readonly [string, string])[] = [
+  ['aether.host-integration-manifest.v1', 'aether.HostIntegrationManifest/v1'],
+];
+
 function schemaIdForFilename(filename: string): string {
-  const match = PREFIX_TO_SCHEMA_ID.find(([prefix]) => filename.startsWith(prefix));
+  const match = [...PREFIX_TO_SCHEMA_ID, ...ADDITIVE_PREFIXES].find(([prefix]) => filename.startsWith(prefix));
   if (!match) {
     throw new Error(`No schema mapping found for fixture: ${filename}`);
   }
@@ -33,8 +38,8 @@ describe('Contracts conformance (AT-003, AT-004, AT-005)', () => {
   const registry = loadSchemaRegistry(ROOT);
   const validator = new ContractValidator(registry);
 
-  it('AT-003: loads and compiles all 14 schemas (9 frozen R0 + 4 additive R4.1 + 1 additive R3) under Ajv2020 strict mode', () => {
-    expect(registry.list()).toHaveLength(14);
+  it('AT-003: loads and compiles all 15 schemas (9 frozen R0 + 4 additive R4.1 + 1 additive R3 + 1 additive R5, AT-509) under Ajv2020 strict mode', () => {
+    expect(registry.list()).toHaveLength(15);
     const ids = new Set(registry.list().map((entry) => entry.id));
     for (const [, frozenId] of PREFIX_TO_SCHEMA_ID) {
       expect(ids.has(frozenId), `Missing frozen R0 schema: ${frozenId}`).toBe(true);
@@ -46,7 +51,7 @@ describe('Contracts conformance (AT-003, AT-004, AT-005)', () => {
 
   it('AT-003: accepts 100% of positive contract fixtures', () => {
     const files = readdirSync(VALID_DIR).filter((f) => f.endsWith('.valid.json')).sort();
-    expect(files).toHaveLength(9);
+    expect(files).toHaveLength(10);
 
     for (const file of files) {
       const schemaId = schemaIdForFilename(file);

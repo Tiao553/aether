@@ -129,9 +129,9 @@ try {
   const schemaFilesInTarball = files.filter(
     (p) => p.startsWith('contracts/') && p.endsWith('.schema.json'),
   );
-  if (schemaFilesInTarball.length !== 14) {
+  if (schemaFilesInTarball.length !== 15) {
     throw new Error(
-      `Tarball esperava 14 schemas em contracts/, encontrou ${schemaFilesInTarball.length}: ${schemaFilesInTarball.join(', ')}`,
+      `Tarball esperava 15 schemas em contracts/, encontrou ${schemaFilesInTarball.length}: ${schemaFilesInTarball.join(', ')}`,
     );
   }
 
@@ -154,7 +154,7 @@ try {
   }
 
   process.stdout.write(
-    `[verify-pack] Tarball manifest OK (${files.length} arquivos, 14 schemas, 6 .wasm + LICENSE, 0 .node, 0 tests/fixtures, ${requiredAssets.length}/${requiredAssets.length} assets/benchmarks)\n`,
+    `[verify-pack] Tarball manifest OK (${files.length} arquivos, 15 schemas, 6 .wasm + LICENSE, 0 .node, 0 tests/fixtures, ${requiredAssets.length}/${requiredAssets.length} assets/benchmarks)\n`,
   );
 
   // 2. Pack real tarball into isolated dir
@@ -214,7 +214,7 @@ try {
   if (
     docRes?.status !== 'ok' ||
     docRes?.contracts?.strict_compiled !== true ||
-    docRes?.contracts?.loaded !== 14
+    docRes?.contracts?.loaded !== 15
   ) {
     throw new Error('doctor --strict-compile inválido');
   }
@@ -225,8 +225,8 @@ try {
 
   // [5] contracts list
   const listRes = JSON.parse(runAether(binPath, ['contracts', 'list', '--json'], installDir).stdout);
-  if (listRes?.count !== 14) {
-    throw new Error(`contracts list count esperado 14, recebido ${String(listRes?.count)}`);
+  if (listRes?.count !== 15) {
+    throw new Error(`contracts list count esperado 15, recebido ${String(listRes?.count)}`);
   }
 
   // [6] contracts validate
@@ -592,7 +592,7 @@ try {
     { cmd: 'none', ms: 0 },
   );
   process.stdout.write(
-    `[verify-pack] Isolated tarball install OK: 13/13 CLI groups + 14 contracts + 6 .wasm + 0 .node + 0 forbidden dist imports + ctx read + mcp serve --read-only (${smokeTimings.length} smokes, total=${totalSmokeMs}ms, slowest=${maxSmoke.cmd}:${maxSmoke.ms}ms)\n`,
+    `[verify-pack] Isolated tarball install OK: 13/13 CLI groups + 15 contracts + 6 .wasm + 0 .node + 0 forbidden dist imports + ctx read + mcp serve --read-only (${smokeTimings.length} smokes, total=${totalSmokeMs}ms, slowest=${maxSmoke.cmd}:${maxSmoke.ms}ms)\n`,
   );
 } finally {
   rmSync(packDir, { recursive: true, force: true });

@@ -94,19 +94,19 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
     expect(sqlite['driver']).toBe('node:sqlite');
     expect(sqlite['fts5']).toBe(true);
     const contracts = parsed['contracts'] as Record<string, unknown>;
-    expect(contracts['loaded']).toBe(14);
+    expect(contracts['loaded']).toBe(15);
     expect(contracts['draft_2020_12_verified']).toBe(true);
     expect(contracts['strict_compiled']).toBe(false);
   });
 
-  it('AT-001b: doctor --strict-compile --json compiles all 14 schemas with Ajv2020 strict', async () => {
+  it('AT-001b: doctor --strict-compile --json compiles all 15 schemas with Ajv2020 strict', async () => {
     const cap = captureIo();
     const code = await runCli(['doctor', '--strict-compile', '--json'], cap.io, ROOT);
     expect(code).toBe(EXIT_CODES.OK);
     expect(cap.stderr()).toBe('');
     const parsed = JSON.parse(cap.stdout()) as Record<string, unknown>;
     const contracts = parsed['contracts'] as Record<string, unknown>;
-    expect(contracts['loaded']).toBe(14);
+    expect(contracts['loaded']).toBe(15);
     expect(contracts['draft_2020_12_verified']).toBe(true);
     expect(contracts['strict_compiled']).toBe(true);
   });
@@ -142,7 +142,7 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
     expect(Array.isArray(commands.active_r1)).toBe(true);
     expect(commands.active_r1.length).toBe(1);
     expect(Array.isArray(parsed['contracts'])).toBe(true);
-    expect((parsed['contracts'] as unknown[]).length).toBe(14);
+    expect((parsed['contracts'] as unknown[]).length).toBe(15);
     expect(Array.isArray(parsed['exit_codes'])).toBe(true);
     expect((parsed['exit_codes'] as unknown[]).length).toBe(6);
   });
@@ -350,8 +350,8 @@ describe('Aether CLI contract, dispatcher, and smoke tests (AT-001, AT-002, AT-0
     expect(listJsonCap.stderr()).toBe('');
     const listJson = JSON.parse(listJsonCap.stdout()) as { schema: string; count: number; contracts: unknown[] };
     expect(listJson.schema).toBe('aether.ContractsListReport/v1');
-    expect(listJson.count).toBe(14);
-    expect(listJson.contracts.length).toBe(14);
+    expect(listJson.count).toBe(15);
+    expect(listJson.contracts.length).toBe(15);
 
     // Unknown help topic -> exit 2
     const badHelpCap = captureIo();

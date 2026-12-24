@@ -35,8 +35,8 @@ describe('R3 additive schema conformance (aether.CtxReadResult/v1, AT-312)', () 
   const registry = loadSchemaRegistry(ROOT, manifest);
   const validator = new ContractValidator(registry);
 
-  it('registers 14 total schemas, active_r3 commands, and preserves all 9 frozen R0 SHA-256 hashes', () => {
-    expect(registry.list()).toHaveLength(14);
+  it('registers 15 total (AT-509) schemas, active_r3 commands, and preserves all 9 frozen R0 SHA-256 hashes', () => {
+    expect(registry.list()).toHaveLength(15);
     expect(registry.get('aether.CtxReadResult/v1')).toBeDefined();
     expect(manifest.commands.active_r3?.map((c) => c.id)).toEqual([
       'ctx read',

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olimpo.aether/contracts/aether.host-integration-manifest.v1.schema.json",
+  "title": "aether.HostIntegrationManifest/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "host", "install_scope", "root", "aether_version", "host_version", "scope",
+               "enforce", "installed_at", "updated_at", "command", "config"],
+  "properties": {
+    "schema": { "const": "aether.HostIntegrationManifest/v1" },
+    "host": { "type": "string", "enum": ["claude", "codex", "copilot", "antigravity"] },
+    "install_scope": { "type": "string", "enum": ["project", "user"] },
+    "root": { "type": ["string", "null"], "minLength": 1 },
+    "aether_version": { "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/SemVer" },
+    "host_version": { "type": "string", "minLength": 1 },
+    "scope": { "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Scope" },
+    "enforce": { "type": "boolean" },
+    "installed_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "command": {
+      "type": "object", "additionalProperties": false, "required": ["node_path", "bin_path"],
+      "properties": { "node_path": { "type": "string", "minLength": 1 }, "bin_path": { "type": "string", "minLength": 1 } }
+    },
+    "config": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "existed_before", "previous_sha256", "previous_content_base64",
+                   "installed_sha256", "exact_restore", "created_dirs", "created_containers", "entries"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "existed_before": { "type": "boolean" },
+        "previous_sha256": { "type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$" },
+        "previous_content_base64": { "type": ["string", "null"] },
+        "installed_sha256": { "$ref": "https://olimpo.aether/contracts/r05.envelope.v1.schema.json#/$defs/Sha256Digest" },
+        "exact_restore": { "type": "boolean" },
+        "created_dirs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "created_containers": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } },
+        "entries": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["kind", "path", "value"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["array_item", "object_member"] },
+              "path": { "type": "array", "items": { "type": "string" } },
+              "key": { "type": "string", "minLength": 1 },
+              "value": { "type": "object" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

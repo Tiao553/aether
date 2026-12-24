@@ -19,7 +19,7 @@
 | Fase 2 Captura | PASS | 4 hosts, no máximo 3 chamadas cada | `6a86faf` |
 | Fase 2 Design | PASS | Checagem de cobertura e de donos sem falha | ver `git log` |
 | Chunk 0 Higiene | PASS | `npm run verify` exit 0, 37 arquivos, 168 testes; AT-548..555. Limite: com `--comparative` os avisos de seed não aparecem (contrato congelado) | ver `git log` |
-| Chunk 1 Núcleo | PENDING | | |
+| Chunk 1 Núcleo | PASS | `npm run verify` exit 0, 43 arquivos, 280 testes, 15 contratos; `git diff 7a4036a -- contracts/` vazio nos 14 antigos; código revisado pelo orquestrador. Provas parciais a completar: AT-519 (lock de outro processo), AT-540 (não lista processos), AT-523 (depende dos adapters) | ver `git log` |
 | Chunk 2 Piloto Claude Code | PENDING | | |
 | Chunk 3 Codex, Copilot, Antigravity | PENDING | | |
 | Chunk 4 Convivência | PENDING | | |

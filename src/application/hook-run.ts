@@ -1,0 +1,628 @@
+/**
+ * One delivery of a host hook: normalize, dedup, apply the event policy, render.
+ * Nothing about a particular host lives here; adapters supply the data.
+ */
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { isAbsolute, join, resolve } from 'node:path';
+import { DomainDecisionError, ProcessError, redactMessage } from '../contracts/exit-codes.js';
+import { assertNoSymlinkAncestors, isUncPath } from '../contracts/path-safety.js';
+import type { ContractValidator } from '../contracts/validator.js';
+import type { TaskAuthorizationPayload } from '../domain/authorization.js';
+import {
+  DEDUP_RETENTION_MS,
+  DEDUP_STALE_MS,
+  LEASE_TTL_MS,
+  LEASE_WAIT_MS,
+  computeDelta,
+  decideToolCall,
+  dedupKey,
+  renderProjection,
+  selectAuthorization,
+  type Delta,
+} from '../domain/hook-policy.js';
+import { isScopeEqual, type ScopeRef } from '../domain/layers.js';
+import { canonicalJson, compareCodeUnits } from '../domain/prefix-stability.js';
+import type { ModelProfile } from '../domain/token-budget.js';
+import type { ContextProvider } from '../ports/context-provider.js';
+import type { HookStatePort } from '../ports/hook-state.js';
+import {
+  NEUTRAL_OUTPUT,
+  type HookIo,
+  type HookResponse,
+  type HostAdapter,
+  type HostId,
+  type NativeInvocation,
+  type NormalizedHookEvent,
+} from '../ports/host-bridge.js';
+import type { PostToolRuntime } from './hook-post-tool.js';
+
+export const HOOK_MODEL_PROFILE: ModelProfile = {
+  id: 'aether-hook-default',
+  input_limit: 200000,
+  output_reserve: 8192,
+  lacuna_ratio: 0.3,
+};
+
+const NATIVE_SESSION_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
+const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
+const AUTHORIZATION_SCHEMA = 'themis.TaskAuthorization/v3';
+const LEASE_POLL_MS = 25;
+
+export interface ProviderFile {
+  readonly file: string;
+  readonly payload: Record<string, unknown>;
+}
+
+/** Everything that touches disk or SQLite, built only for events that persist something. */
+export interface HookRuntime extends PostToolRuntime {
+  readonly state: HookStatePort;
+  readonly createProviders: (dir: string, validator: ContractValidator) => readonly ContextProvider[];
+  readonly close: () => void;
+}
+
+export interface HookRunDeps {
+  readonly now: () => number;
+  readonly sleep: (ms: number) => Promise<void>;
+  readonly validator: () => Promise<ContractValidator>;
+  readonly loadProviderFiles: (dir: string) => Promise<readonly ProviderFile[]>;
+  readonly openRuntime: (dbPath: string, blobDir: string) => Promise<HookRuntime>;
+}
+
+export interface HookRunInput {
+  readonly host: HostId;
+  readonly adapter: HostAdapter;
+  readonly invocation: NativeInvocation;
+  readonly io: HookIo;
+  readonly rootFlag: string | null;
+  readonly enforce: boolean;
+  readonly nodePath: string;
+  readonly binPath: string;
+  readonly deps: HookRunDeps;
+}
+
+export interface HookLogRecord {
+  readonly ts: string;
+  readonly host: HostId;
+  readonly host_version: string | null;
+  readonly native_event: string | null;
+  readonly event: string | null;
+  readonly effect: string;
+  readonly reason: string;
+  readonly latency_ms: number;
+  readonly dedup_key: string | null;
+  readonly artifact_uri: string | null;
+  readonly original_complete: boolean | null;
+  readonly original_tokens: number | null;
+  readonly delivered_tokens: number | null;
+  readonly authorization_id: string | null;
+  readonly cache_read: 'UNKNOWN';
+  readonly cache_write: 'UNKNOWN';
+}
+
+export interface HookRunResult {
+  /** Exact stdout text. */
+  readonly output: string;
+  /** Project the records belong to; null when none could be resolved. */
+  readonly root: string | null;
+  /** Records state the delivery as done. Call synchronously right before writing the output. */
+  readonly commit: () => void;
+  readonly records: readonly HookLogRecord[];
+}
+
+interface Facts {
+  readonly scope: ScopeRef;
+  readonly hostVersion: string;
+}
+
+interface Outcome {
+  readonly response: HookResponse;
+  readonly effect: string;
+  readonly reason: string;
+  readonly artifactUri?: string | undefined;
+  readonly originalComplete?: boolean | undefined;
+  readonly originalTokens?: number | undefined;
+  readonly deliveredTokens?: number | undefined;
+  readonly authorizationId?: string | null | undefined;
+  /** State that only becomes true once the response is actually sent. */
+  readonly onSent?: (() => void) | undefined;
+}
+
+const NONE: HookResponse = { kind: 'none' };
+
+function nothing(reason: string, effect = 'observe'): Outcome {
+  return { response: NONE, effect, reason };
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** The process cwd never takes part: the root is `--root` or the payload directory. */
+export function resolveHookRoot(rootFlag: string | null, payloadRoot: string | null): string | null {
+  const raw = rootFlag ?? payloadRoot;
+  if (raw === null || !isAbsolute(raw) || isUncPath(raw) || raw.includes('\0')) return null;
+  const root = resolve(raw);
+  const aetherDir = join(root, '.aether');
+  if (!isDirectory(aetherDir)) return null;
+  assertNoSymlinkAncestors(aetherDir, 'hook root');
+  return root;
+}
+
+/** Light read (no Ajv) of the facts the install wrote down. */
+export function readInstallFacts(base: string, host: HostId): Facts | null {
+  const path = join(base, '.aether', 'hosts', `${host}.json`);
+  if (!existsSync(path)) return null;
+  assertNoSymlinkAncestors(path, 'host manifest');
+  if (statSync(path).size > MAX_MANIFEST_BYTES) return null;
+  const doc = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+  const scope = doc['scope'] as Record<string, unknown> | undefined;
+  const { workspace_id, project_id, role } = scope ?? {};
+  if (
+    doc['schema'] !== 'aether.HostIntegrationManifest/v1' ||
+    doc['host'] !== host ||
+    typeof doc['host_version'] !== 'string' ||
+    typeof workspace_id !== 'string' ||
+    typeof project_id !== 'string' ||
+    typeof role !== 'string'
+  ) {
+    return null;
+  }
+  return { scope: { workspace_id, project_id, role }, hostVersion: doc['host_version'] };
+}
+
+interface Context {
+  readonly input: HookRunInput;
+  readonly event: NormalizedHookEvent;
+  readonly root: string;
+  readonly facts: Facts;
+  readonly hostVersion: string;
+  readonly sessionId: string;
+  readonly key: string;
+  readonly nowIso: string;
+  readonly providersDir: string;
+  readonly extra: Array<{ effect: string; reason: string }>;
+}
+
+async function readAuthorizations(ctx: Context): Promise<readonly TaskAuthorizationPayload[]> {
+  if (!existsSync(ctx.providersDir)) return [];
+  const files = await ctx.input.deps.loadProviderFiles(ctx.providersDir);
+  const raw = files.filter((f) => f.payload['schema'] === AUTHORIZATION_SCHEMA);
+  if (raw.length === 0) return [];
+  const validator = await ctx.input.deps.validator();
+  return raw.map((f) => {
+    if (!validator.validate(AUTHORIZATION_SCHEMA, f.payload).valid) {
+      throw new Error(`invalid authorization file: ${f.file}`);
+    }
+    return f.payload as unknown as TaskAuthorizationPayload;
+  });
+}
+
+async function onPreTool(ctx: Context): Promise<Outcome> {
+  let authorizations: readonly TaskAuthorizationPayload[];
+  try {
+    authorizations = await readAuthorizations(ctx);
+  } catch {
+    return nothing('authorization_unreadable');
+  }
+  const decision = decideToolCall({
+    authorizations,
+    scope: ctx.facts.scope,
+    nowIso: ctx.nowIso,
+    enforce: ctx.input.enforce,
+    versionProven: ctx.input.adapter.installer.provenVersions.includes(ctx.hostVersion),
+  });
+  if (!decision.deny) {
+    return { ...nothing(decision.reason), authorizationId: decision.authorizationId };
+  }
+  return {
+    response: {
+      kind: 'deny',
+      reason: `Aether blocked this tool call: ${decision.reason} (authorization_id ${decision.authorizationId})`,
+    },
+    effect: 'deny',
+    reason: decision.reason,
+    authorizationId: decision.authorizationId,
+  };
+}
+
+function providerUnavailable(err: unknown): Error {
+  return new Error(`provider_unavailable: ${err instanceof Error ? err.message : String(err)}`);
+}
+
+/** Admits only when the non-authorization provider files changed. */
+async function syncProviders(ctx: Context, runtime: HookRuntime): Promise<'synced' | 'blocked'> {
+  let files: readonly ProviderFile[];
+  try {
+    files = await ctx.input.deps.loadProviderFiles(ctx.providersDir);
+  } catch (err: unknown) {
+    throw providerUnavailable(err);
+  }
+  const material = files
+    .filter((f) => f.payload['schema'] !== AUTHORIZATION_SCHEMA)
+    .sort((a, b) => compareCodeUnits(a.file, b.file))
+    .map((f) => [f.file, f.payload]);
+  const digest = createHash('sha256').update(canonicalJson(material), 'utf8').digest('hex');
+  if (runtime.state.getSession(ctx.sessionId).providersDigest === digest) return 'synced';
+
+  const [{ admitContext }, { SessionMutex }, validator] = await Promise.all([
+    import('./admit.js'),
+    import('./session-mutex.js'),
+    ctx.input.deps.validator(),
+  ]);
+  const admit = (): Promise<unknown> =>
+    admitContext({
+      request: {
+        schema: 'aether.ContextRequest/v1',
+        request_id: `hook-${ctx.key}-${randomUUID().slice(0, 8)}`,
+        session_id: ctx.sessionId,
+        harness: { name: ctx.input.host, version: ctx.hostVersion, hook_event: ctx.event.nativeEvent },
+        scope: ctx.facts.scope,
+        model_profile: HOOK_MODEL_PROFILE,
+        required_refs: [],
+        expected_revision: runtime.store.getSession(ctx.sessionId)?.revision ?? 0,
+      },
+      validator,
+      store: runtime.store,
+      providers: runtime.createProviders(ctx.providersDir, validator),
+      tokenCounter: runtime.tokenCounter,
+      mutex: new SessionMutex(),
+      nowIso: ctx.nowIso,
+    });
+  try {
+    await admit();
+  } catch (err: unknown) {
+    if (err instanceof ProcessError && err.code !== 'OPERATIONAL_FAILURE') throw providerUnavailable(err);
+    if (!(err instanceof DomainDecisionError)) throw err;
+    if (err.code === 'BLOCKED_REQUIRED_CONTEXT') return 'blocked';
+    await admit(); // one retry after a CAS conflict
+  }
+  runtime.state.updateSession(ctx.sessionId, { providersDigest: digest });
+  return 'synced';
+}
+
+/** Restore runs before admission, so the checkpoint still matches the live revision. */
+async function restoreLine(ctx: Context, runtime: HookRuntime): Promise<string | null> {
+  const checkpointId =
+    runtime.store.getLatestCheckpointForSession?.(ctx.sessionId)?.checkpoint_id ??
+    runtime.state.latestCheckpointId(ctx.facts.scope);
+  if (!checkpointId) return null;
+  let authorization: TaskAuthorizationPayload | null;
+  try {
+    authorization = selectAuthorization(await readAuthorizations(ctx), ctx.facts.scope);
+  } catch {
+    authorization = null;
+  }
+  if (!authorization) {
+    ctx.extra.push({ effect: 'restore_blocked', reason: 'no_authorization' });
+    return null;
+  }
+  const [{ restoreSession }, { SessionMutex }, validator] = await Promise.all([
+    import('./restore.js'),
+    import('./session-mutex.js'),
+    ctx.input.deps.validator(),
+  ]);
+  try {
+    const result = await restoreSession({
+      checkpointId,
+      scope: ctx.facts.scope,
+      authorization,
+      nowIso: ctx.nowIso,
+      validator,
+      store: runtime.store,
+      mutex: new SessionMutex(),
+    });
+    ctx.extra.push({ effect: 'restore', reason: 'restored' });
+    return `checkpoint: ${result.checkpoint_id} restored (revision ${result.revision}, side_effects_replayed: ${result.side_effects_replayed})`;
+  } catch (err: unknown) {
+    const reason =
+      err instanceof DomainDecisionError ? String(err.payload['reason'] ?? err.code) : 'restore_failed';
+    ctx.extra.push({ effect: 'restore_blocked', reason });
+    return null;
+  }
+}
+
+/** session.start, pre.prompt and pre.model. */
+async function onInjectable(ctx: Context, runtime: HookRuntime): Promise<Outcome> {
+  const { event, sessionId } = ctx;
+  const state = runtime.state.getSession(sessionId);
+  const markerChanged =
+    event.compactionMarker !== null && event.compactionMarker !== state.compactionMarker;
+  const reinject =
+    state.reinjectPending ||
+    markerChanged ||
+    (event.event === 'session.start' && event.sessionSource === 'compact');
+  if (event.event === 'pre.model' && !reinject && state.pendingNote === null) {
+    return nothing('nothing_pending');
+  }
+  // A host that cannot take context here keeps everything pending for the next event.
+  if (!event.canInject) return nothing('cannot_inject');
+
+  const notes: string[] = [];
+  if (event.event === 'session.start' || reinject) {
+    const line = await restoreLine(ctx, runtime);
+    if (line) notes.push(line);
+  }
+
+  let delta: Delta = { changed: [], removed: [] };
+  let blocked = false;
+  if (existsSync(ctx.providersDir)) {
+    blocked = (await syncProviders(ctx, runtime)) === 'blocked';
+    const session = runtime.store.getSession(sessionId);
+    if (!blocked && session && isScopeEqual(session.scope, ctx.facts.scope)) {
+      const items = runtime.store
+        .getSessionItems(sessionId)
+        .filter((i) => i.layer === 'L0' || i.layer === 'L1');
+      delta = computeDelta(items, reinject ? new Map() : runtime.state.getInjected(sessionId));
+    }
+  }
+  if (state.pendingNote !== null) notes.push(...state.pendingNote.split('\n'));
+
+  const projection = renderProjection({
+    delta,
+    notes,
+    limit: ctx.input.adapter.translator.injectionLimit,
+    countTokens: (text) => runtime.tokenCounter.count(text, HOOK_MODEL_PROFILE),
+  });
+  const onSent = (): void => {
+    if (reinject) runtime.state.clearInjected(sessionId);
+    if (projection) {
+      runtime.state.setInjected(sessionId, projection.upserts, delta.removed);
+      if (state.pendingNote !== null) runtime.state.consumeNote(sessionId, state.pendingNote);
+    }
+    runtime.state.updateSession(sessionId, {
+      reinjectPending: false,
+      ...(event.compactionMarker !== null ? { compactionMarker: event.compactionMarker } : {}),
+    });
+  };
+  if (!projection) {
+    return { ...nothing(blocked ? 'blocked_required_context' : 'nothing_new'), onSent };
+  }
+  return {
+    response: { kind: 'inject', text: projection.text },
+    effect: 'inject',
+    reason: reinject ? 'reinjection' : 'delta',
+    onSent,
+  };
+}
+
+async function onCompaction(ctx: Context, runtime: HookRuntime): Promise<Outcome> {
+  runtime.state.updateSession(ctx.sessionId, { reinjectPending: true });
+  const session = runtime.store.getSession(ctx.sessionId);
+  if (!session) return nothing('no_session');
+  let authorization: TaskAuthorizationPayload | null;
+  try {
+    authorization = selectAuthorization(await readAuthorizations(ctx), ctx.facts.scope);
+  } catch {
+    return nothing('authorization_unreadable');
+  }
+  if (!authorization) return nothing('no_authorization');
+  const [{ createCheckpoint }, { SessionMutex }, validator] = await Promise.all([
+    import('./checkpoint.js'),
+    import('./session-mutex.js'),
+    ctx.input.deps.validator(),
+  ]);
+  const baseId = `cp-${ctx.key}`;
+  try {
+    await createCheckpoint({
+      checkpointId: runtime.store.getCheckpoint?.(baseId) ? `${baseId}-${ctx.input.deps.now()}` : baseId,
+      sessionId: ctx.sessionId,
+      scope: ctx.facts.scope,
+      expectedRevision: session.revision,
+      authorization,
+      nowIso: ctx.nowIso,
+      validator,
+      store: runtime.store,
+      mutex: new SessionMutex(),
+    });
+  } catch (err: unknown) {
+    if (!(err instanceof DomainDecisionError)) throw err;
+    return {
+      ...nothing(String(err.payload['reason'] ?? err.code)),
+      authorizationId: authorization.authorization_id,
+    };
+  }
+  return {
+    response: NONE,
+    effect: 'checkpoint',
+    reason: 'created',
+    authorizationId: authorization.authorization_id,
+  };
+}
+
+async function onPostTool(ctx: Context, runtime: HookRuntime, dbPath: string, blobDir: string): Promise<Outcome> {
+  const { runPostTool } = await import('./hook-post-tool.js');
+  const outcome = await runPostTool({
+    tool: ctx.event.tool,
+    root: ctx.root,
+    scope: ctx.facts.scope,
+    sessionId: ctx.sessionId,
+    nodePath: ctx.input.nodePath,
+    binPath: ctx.input.binPath,
+    dbPath,
+    blobDir,
+    modelProfile: HOOK_MODEL_PROFILE,
+    nowMs: ctx.input.deps.now(),
+    runtime: () => Promise.resolve(runtime),
+  });
+  const note = outcome.note;
+  return {
+    ...outcome,
+    ...(note !== undefined ? { onSent: () => runtime.state.appendNote(ctx.sessionId, note) } : {}),
+  };
+}
+
+async function acquireLease(ctx: Context, runtime: HookRuntime, owner: string): Promise<boolean> {
+  const { deps } = ctx.input;
+  const giveUp = deps.now() + LEASE_WAIT_MS;
+  for (;;) {
+    if (runtime.state.acquireLease(ctx.sessionId, owner, LEASE_TTL_MS, deps.now())) return true;
+    if (deps.now() >= giveUp) return false;
+    await deps.sleep(LEASE_POLL_MS);
+  }
+}
+
+export async function runHook(input: HookRunInput): Promise<HookRunResult> {
+  const startMs = input.deps.now();
+  const { host, adapter, invocation, io, deps } = input;
+  const neutral = NEUTRAL_OUTPUT[host];
+  const nowIso = new Date(startMs).toISOString();
+  const extra: Context['extra'] = [];
+  let event: NormalizedHookEvent | null = null;
+  let hostVersion: string | null = null;
+  let root: string | null = null;
+  let key: string | null = null;
+
+  const record = (outcome: Omit<Outcome, 'response' | 'onSent'>): HookLogRecord => ({
+    ts: nowIso,
+    host,
+    host_version: hostVersion,
+    native_event: event?.nativeEvent ?? null,
+    event: event?.event ?? null,
+    effect: outcome.effect,
+    reason: outcome.reason,
+    latency_ms: Math.max(0, deps.now() - startMs),
+    dedup_key: key,
+    artifact_uri: outcome.artifactUri ?? null,
+    original_complete: outcome.originalComplete ?? null,
+    original_tokens: outcome.originalTokens ?? null,
+    delivered_tokens: outcome.deliveredTokens ?? null,
+    authorization_id: outcome.authorizationId ?? null,
+    cache_read: 'UNKNOWN',
+    cache_write: 'UNKNOWN',
+  });
+  const silent = (effect: string, reason: string): HookRunResult => ({
+    output: neutral,
+    root,
+    commit: () => {},
+    records: [record({ effect, reason })],
+  });
+
+  let runtime: HookRuntime | null = null;
+  const owner = randomUUID();
+  let leased = false;
+  let claimed = false;
+  const abandon = (): void => {
+    if (!runtime) return;
+    try {
+      if (claimed && key) runtime.state.release(key);
+      if (leased && event) runtime.state.releaseLease(`${host}:${event.nativeSessionId}`, owner);
+    } finally {
+      runtime.close();
+      runtime = null;
+    }
+  };
+
+  try {
+    // Logging needs a root even for events the adapter rejects.
+    root = resolveHookRoot(input.rootFlag, null);
+    const normalized = adapter.translator.normalize(invocation, io);
+    if (!normalized.ok) return silent('neutral', normalized.reason);
+    event = normalized.event;
+    root = resolveHookRoot(input.rootFlag, event.payloadRoot);
+    if (root === null) return silent('neutral', 'no_root');
+    const facts = readInstallFacts(input.rootFlag !== null ? root : io.homeDir, host);
+    if (!facts) return silent('neutral', 'not_installed');
+    hostVersion = adapter.translator.runtimeVersion?.(io) ?? facts.hostVersion;
+    if (!NATIVE_SESSION_ID_RE.test(event.nativeSessionId)) return silent('neutral', 'invalid_session_id');
+
+    const sessionId = `${host}:${event.nativeSessionId}`;
+    key = dedupKey(host, sessionId, event.event, event.discriminator);
+    const timestamp =
+      event.timestamp !== null && !Number.isNaN(Date.parse(event.timestamp))
+        ? new Date(event.timestamp).toISOString()
+        : nowIso;
+    const validator = await deps.validator();
+    const envelope = validator.validate('aether.HookEnvelope/v1', {
+      schema: 'aether.HookEnvelope/v1',
+      event_id: `he-${key}`,
+      session_id: sessionId,
+      harness_id: host,
+      event: event.event,
+      scope: facts.scope,
+      timestamp,
+      payload: {
+        native_event: event.nativeEvent,
+        tool_name: event.tool?.name ?? null,
+        tool_call_id: event.tool?.callId ?? null,
+        session_source: event.sessionSource,
+      },
+    });
+    if (!envelope.valid) return silent('error', 'invalid_envelope');
+
+    const ctx: Context = {
+      input,
+      event,
+      root,
+      facts,
+      hostVersion,
+      sessionId,
+      key,
+      nowIso,
+      providersDir: join(root, '.aether', 'providers'),
+      extra,
+    };
+
+    let outcome: Outcome;
+    if (event.event === 'pre.tool') {
+      outcome = await onPreTool(ctx);
+    } else {
+      const dbPath = join(root, '.aether', 'aether.db');
+      const blobDir = join(root, '.aether', 'blobs');
+      assertNoSymlinkAncestors(dbPath, 'hook database');
+      assertNoSymlinkAncestors(join(blobDir, 'objects'), 'hook blob store');
+      runtime = await deps.openRuntime(dbPath, blobDir);
+      if (runtime.state.claim(key, sessionId, deps.now(), event.dedupWindowMs, DEDUP_STALE_MS) === 'duplicate') {
+        runtime.close();
+        runtime = null;
+        return silent('duplicate', 'already_handled');
+      }
+      claimed = true;
+      if (event.event === 'session.start') runtime.state.prune(deps.now() - DEDUP_RETENTION_MS);
+      if (event.event !== 'post.tool') {
+        leased = await acquireLease(ctx, runtime, owner);
+        if (!leased) {
+          abandon();
+          return silent('neutral', 'session_busy');
+        }
+      }
+      if (event.event === 'post.tool') outcome = await onPostTool(ctx, runtime, dbPath, blobDir);
+      else if (event.event === 'compaction') outcome = await onCompaction(ctx, runtime);
+      else outcome = await onInjectable(ctx, runtime);
+    }
+
+    const rendered =
+      outcome.response.kind === 'none' ? neutral : adapter.translator.render(outcome.response, invocation, event);
+    const unsupported = outcome.response.kind !== 'none' && rendered === neutral;
+    const final = unsupported ? { ...outcome, effect: 'observe', reason: 'render_unsupported' } : outcome;
+    const open = runtime;
+    const commit = (): void => {
+      if (!open) return;
+      try {
+        if (!unsupported) final.onSent?.();
+        open.state.complete(key!);
+        if (leased) open.state.releaseLease(sessionId, owner);
+      } finally {
+        open.close();
+      }
+    };
+    return {
+      output: rendered,
+      root,
+      commit,
+      records: [...extra.map((e) => record(e)), record(final)],
+    };
+  } catch (err: unknown) {
+    try {
+      abandon();
+    } catch {
+      // A locked database must not turn a neutral answer into a failure.
+    }
+    const reason = err instanceof Error ? err.message : String(err);
+    return silent('error', redactMessage(reason));
+  }
+}

@@ -1,0 +1,245 @@
+/**
+ * Entry point of `aether hook run`. Always exits 0: a host must never be blocked by an Aether
+ * failure. Only built-ins are imported statically; the rest loads inside the guarded path.
+ */
+import { homedir, tmpdir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import type { HookRunDeps, HookRuntime } from '../application/hook-run.js';
+import type { ContractValidator } from '../contracts/validator.js';
+import type { HostId } from '../ports/host-bridge.js';
+
+export const HOOK_DEADLINE_MS = 1500;
+export const HOOK_BUSY_TIMEOUT_MS = 250;
+export const MAX_HOOK_STDIN_BYTES = 10 * 1024 * 1024;
+const OPEN_RETRY_WINDOW_MS = 300;
+
+function readStdin(): Promise<Buffer | null> {
+  return new Promise((done, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    process.stdin.on('data', (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > MAX_HOOK_STDIN_BYTES) {
+        chunks.length = 0;
+        process.stdin.destroy();
+        done(null);
+        return;
+      }
+      chunks.push(chunk);
+    });
+    process.stdin.on('end', () => done(Buffer.concat(chunks)));
+    process.stdin.on('error', reject);
+  });
+}
+
+async function openRuntime(dbPath: string, blobDir: string): Promise<HookRuntime> {
+  const [sqlite, stateStore, blob, counter, snip, metadata, source, providers] = await Promise.all([
+    import('../adapters/sqlite/sqlite-store.js'),
+    import('../adapters/sqlite/hook-state-store.js'),
+    import('../adapters/blob/atomic-blob-store.js'),
+    import('../adapters/token-counter/calibrated-lexical.js'),
+    import('../adapters/output-filter/snip-adapter.js'),
+    import('../adapters/output-filter/metadata-extractor.js'),
+    import('../adapters/hosts/shared/output-source.js'),
+    import('../adapters/fixture-providers/fixture-providers.js'),
+  ]);
+  const open = () => {
+    const store = new sqlite.SqliteStoreAdapter(dbPath, { busyTimeoutMs: HOOK_BUSY_TIMEOUT_MS });
+    try {
+      return { store, state: new stateStore.SqliteHookStateStore(dbPath, HOOK_BUSY_TIMEOUT_MS) };
+    } catch (err: unknown) {
+      store.close();
+      throw err;
+    }
+  };
+  // Switching a fresh database to WAL ignores the busy timeout, so a concurrent first run retries.
+  const giveUp = performance.now() + OPEN_RETRY_WINDOW_MS;
+  let opened: ReturnType<typeof open> | undefined;
+  while (!opened) {
+    try {
+      opened = open();
+    } catch (err: unknown) {
+      if (performance.now() >= giveUp) throw err;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  }
+  const { store, state } = opened;
+  return {
+    store,
+    state,
+    blobStore: new blob.AtomicBlobStore({ rootDir: blobDir }),
+    tokenCounter: new counter.CalibratedLexicalTokenCounter(),
+    createOutputFilter: () => new snip.SnipOutputFilter(),
+    extractMetadata: metadata.extractOutputMetadata,
+    readExternalOutput: source.readExternalOutput,
+    createProviders: (dir: string, validator: ContractValidator) =>
+      providers.createFixtureProviders({ fixturesDir: dir, validator }),
+    close: () => {
+      try {
+        state.close();
+      } finally {
+        store.close();
+      }
+    },
+  };
+}
+
+export function createHookDeps(): HookRunDeps {
+  let validator: Promise<ContractValidator> | undefined;
+  return {
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+    validator: () =>
+      (validator ??= Promise.all([
+        import('../contracts/registry.js'),
+        import('../contracts/validator.js'),
+      ]).then(
+        ([registry, contracts]) =>
+          new contracts.ContractValidator(registry.loadSchemaRegistry(), { eagerCompile: false }),
+      )),
+    loadProviderFiles: async (dir) => {
+      const { loadJsonFiles } = await import('../adapters/fixture-providers/fixture-providers.js');
+      return loadJsonFiles(dir);
+    },
+    openRuntime,
+  };
+}
+
+/** `argv` starts at `hook`, `run`. Ends the process. */
+export async function runHookEntry(argv: readonly string[]): Promise<void> {
+  const startMs = Date.now();
+  // Only the single final write below may reach stdout, whatever a dependency prints.
+  const writeStdout = process.stdout.write.bind(process.stdout);
+  process.stdout.write = () => true;
+  let neutral = '';
+  let finished = false;
+  let report: (reason: string) => void = () => {};
+
+  const finish = (output: string): void => {
+    if (finished) return;
+    finished = true;
+    process.exitCode = 0;
+    if (output === '') process.exit(0);
+    setTimeout(() => process.exit(0), 200);
+    writeStdout(output, () => process.exit(0));
+  };
+  const fail = (reason: string): void => {
+    if (finished) return;
+    try {
+      report(reason);
+    } catch {
+      // Diagnostics are best effort.
+    }
+    finish(neutral);
+  };
+  const failWith = (err: unknown): void => fail(err instanceof Error ? err.message : String(err));
+
+  try {
+    process.stderr.on('error', () => {});
+    process.on('uncaughtException', failWith);
+    process.on('unhandledRejection', failWith);
+    // Kept referenced on purpose: it must fire even while I/O is pending.
+    setTimeout(() => fail('deadline'), HOOK_DEADLINE_MS);
+
+    const hostArg = argv[argv.indexOf('--host') + 1];
+    if (hostArg === 'antigravity' || argv.includes('--host=antigravity')) neutral = '{}';
+
+    const [bridge, redaction] = await Promise.all([
+      import('../ports/host-bridge.js'),
+      import('../contracts/exit-codes.js'),
+    ]);
+    report = (reason) => {
+      process.stderr.write(
+        `${JSON.stringify({ aether_hook: redaction.redactMessage(reason).slice(0, 500) })}\n`,
+      );
+    };
+
+    const { values } = parseArgs({
+      args: argv.slice(2),
+      options: {
+        host: { type: 'string' },
+        root: { type: 'string' },
+        event: { type: 'string' },
+        enforce: { type: 'boolean', default: false },
+      },
+      strict: true,
+      allowPositionals: false,
+    });
+    const host = bridge.HOST_IDS.find((id): id is HostId => id === values.host);
+    if (!host) return fail('unknown_host');
+    neutral = bridge.NEUTRAL_OUTPUT[host];
+    const rootFlag = values.root ?? null;
+
+    // Failures from here on are also logged in the project named by --root.
+    const toStderr = report;
+    const { appendHookLog } = await import('../adapters/telemetry/hook-log.js');
+    const { resolveHookRoot, runHook } = await import('../application/hook-run.js');
+    report = (reason) => {
+      toStderr(reason);
+      const root = resolveHookRoot(rootFlag, null);
+      if (root === null) return;
+      appendHookLog(root, {
+        ts: new Date().toISOString(),
+        host,
+        native_event: values.event ?? null,
+        effect: 'neutral',
+        reason: redaction.redactMessage(reason),
+        latency_ms: Date.now() - startMs,
+        cache_read: 'UNKNOWN',
+        cache_write: 'UNKNOWN',
+      });
+    };
+
+    const raw = await readStdin();
+    if (raw === null) return fail('payload_too_large');
+    const { parseJsonObject } = await import('../adapters/hosts/shared/payload.js');
+    const text = raw.toString('utf8');
+    if (text.trim() === '') return fail('empty_payload');
+    const payload = parseJsonObject(text);
+    if (!payload) return fail('invalid_json');
+
+    let adapter;
+    try {
+      const { loadHostAdapter } = await import('../adapters/hosts/registry.js');
+      adapter = await loadHostAdapter(host);
+    } catch {
+      return fail('adapter_unavailable');
+    }
+
+    const binPath = resolve(dirname(fileURLToPath(import.meta.url)), 'bin.js');
+    const result = await runHook({
+      host,
+      adapter,
+      invocation: { payload, nativeEventArg: values.event ?? null },
+      io: { env: process.env, homeDir: homedir(), tmpDir: tmpdir() },
+      rootFlag,
+      enforce: values.enforce,
+      nodePath: process.execPath,
+      binPath,
+      deps: createHookDeps(),
+    });
+    // The deadline already answered: leave the delivery unclaimed so it can be retaken.
+    if (finished) return;
+    try {
+      result.commit();
+    } catch (err: unknown) {
+      toStderr(`commit_failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    for (const record of result.records) {
+      if (record.effect === 'error' || record.effect === 'neutral') toStderr(record.reason);
+      if (result.root !== null) {
+        try {
+          appendHookLog(result.root, { ...record, latency_ms: Date.now() - startMs });
+        } catch {
+          // Telemetry never changes the answer.
+        }
+      }
+    }
+    finish(result.output);
+  } catch (err: unknown) {
+    failWith(err);
+  }
+}

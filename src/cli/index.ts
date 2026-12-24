@@ -168,6 +168,14 @@ export async function runCli(
                 'ctx read',
                 'mcp',
                 'mcp serve',
+                'host',
+                'host detect',
+                'host plan',
+                'host install',
+                'host status',
+                'host uninstall',
+                'hook',
+                'hook run',
                 'version',
                 'help',
               ],
@@ -1144,6 +1152,72 @@ export async function runCli(
       return EXIT_CODES.OK;
     }
 
+    if (command === 'host' || command === 'hook') {
+      const subcommand = argv[1];
+      const isGroup = argv.length === 1 || subcommand === '--help' || subcommand === '-h';
+      const { values } = parseArgs({
+        args: argv.slice(isGroup ? 1 : 2),
+        options: {
+          help: { type: 'boolean', short: 'h', default: false },
+          json: { type: 'boolean', default: false },
+          host: { type: 'string' },
+          scope: { type: 'string' },
+          root: { type: 'string' },
+          enforce: { type: 'boolean', default: false },
+          workspace: { type: 'string' },
+          project: { type: 'string' },
+          role: { type: 'string' },
+        },
+        strict: true,
+        allowPositionals: false,
+      });
+      const { buildHelpReport, formatHelpText, resolveHelpTopic } =
+        await import('./commands/help.js');
+      const topic = resolveHelpTopic(isGroup ? [command] : [command, subcommand as string]);
+      if (!topic) {
+        throw new ProcessError(
+          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+          'INVALID_SCHEMA_OR_ARGS',
+          `Subcomando de "${command}" inválido: ${subcommand ?? '(nenhum)'}`,
+          [{ supported: ['host detect', 'host plan', 'host install', 'host status', 'host uninstall', 'hook run'] }],
+        );
+      }
+      if (isGroup || values.help) {
+        if (values.json) {
+          io.writeStdout(`${JSON.stringify(buildHelpReport(topic, rootDir))}\n`);
+        } else {
+          io.writeStdout(formatHelpText(topic, rootDir));
+        }
+        return EXIT_CODES.OK;
+      }
+      if (command === 'hook') {
+        // `bin.ts` handles "hook run" itself; reaching this point means it was called in-process.
+        throw new ProcessError(
+          EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
+          'INVALID_SCHEMA_OR_ARGS',
+          '"hook run" só é executado pelo binário "aether".',
+        );
+      }
+      const { runHostCommand } = await import('./commands/host.js');
+      const report = await runHostCommand(
+        {
+          subcommand: subcommand as 'detect' | 'plan' | 'install' | 'status' | 'uninstall',
+          host: values.host,
+          installScope: values.scope,
+          root: values.root,
+          enforce: values.enforce,
+          workspace: values.workspace,
+          project: values.project,
+          role: values.role,
+        },
+        rootDir,
+      );
+      io.writeStdout(
+        values.json ? `${JSON.stringify(report)}\n` : `${JSON.stringify(report, null, 2)}\n`,
+      );
+      return EXIT_CODES.OK;
+    }
+
     throw new ProcessError(
       EXIT_CODES.INVALID_SCHEMA_OR_ARGS,
       'INVALID_SCHEMA_OR_ARGS',
@@ -1167,6 +1241,12 @@ export async function runCli(
             'benchmark run',
             'ctx read',
             'mcp serve',
+            'host detect',
+            'host plan',
+            'host install',
+            'host status',
+            'host uninstall',
+            'hook run',
             'version',
             'help',
           ],

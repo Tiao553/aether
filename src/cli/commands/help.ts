@@ -32,6 +32,14 @@ export type HelpTopic =
   | 'ctx read'
   | 'mcp'
   | 'mcp serve'
+  | 'host'
+  | 'host detect'
+  | 'host plan'
+  | 'host install'
+  | 'host status'
+  | 'host uninstall'
+  | 'hook'
+  | 'hook run'
   | 'version'
   | 'help';
 
@@ -94,7 +102,97 @@ interface TopicSpec {
   readonly includePlanned?: boolean;
 }
 
+const JSON_OPTION = { flags: '--json', description: 'Emite saída compacta em JSON puro em stdout' };
+const HELP_OPTION = { flags: '-h, --help', description: 'Exibe a ajuda' };
+const HOST_OPTION = { flags: '--host <id>', description: 'claude | codex | copilot | antigravity' };
+const ROOT_OPTION = { flags: '--root <dir>', description: 'Raiz do projeto (default: cwd)' };
+const SCOPE_OPTION = { flags: '--scope <project|user>', description: 'Escopo de instalação (default: project)' };
+const ENFORCE_OPTION = { flags: '--enforce', description: 'pre.tool passa a negar sem autorização válida (só em versão de host provada)' };
+
+function hostTopic(
+  name: string,
+  summary: string,
+  options: readonly HelpOptionDescriptor[],
+  example: string,
+): TopicSpec {
+  return {
+    summary,
+    usage: `aether host ${name} [opções]`,
+    options: [...options, JSON_OPTION, HELP_OPTION],
+    examples: [example],
+  };
+}
+
+const HOST_TOPICS = {
+  host: {
+    summary: 'Integra o Aether aos hosts de agente por hooks instaláveis e reversíveis.',
+    usage: 'aether host <subcomando> [opções]',
+    commands: [
+      { usage: 'detect', description: 'Lista os 4 hosts com presença e versão' },
+      { usage: 'plan', description: 'Mostra o que install faria, sem escrever' },
+      { usage: 'install', description: 'Instala os hooks e grava o manifesto reversível' },
+      { usage: 'status', description: 'Instalação, consistência, capacidades e confiança' },
+      { usage: 'uninstall', description: 'Remove só o que o Aether adicionou' },
+    ],
+    options: [JSON_OPTION, HELP_OPTION],
+    examples: ['aether host install --host claude --json'],
+  },
+  'host detect': hostTopic('detect', 'Lista os 4 hosts com presença e versão.', [], 'aether host detect --json'),
+  'host plan': hostTopic(
+    'plan',
+    'Calcula a instalação em memória; não escreve nada.',
+    [HOST_OPTION, SCOPE_OPTION, ENFORCE_OPTION, ROOT_OPTION],
+    'aether host plan --host codex --json',
+  ),
+  'host install': hostTopic(
+    'install',
+    'Instala os hooks do host; repetir não altera nenhum byte.',
+    [
+      HOST_OPTION,
+      SCOPE_OPTION,
+      ENFORCE_OPTION,
+      ROOT_OPTION,
+      { flags: '--workspace <id>', description: 'Escopo gravado no manifesto (default: local)' },
+      { flags: '--project <id>', description: 'Default: <diretório>-<8 hex do caminho real>' },
+      { flags: '--role <role>', description: 'Default: builder' },
+    ],
+    'aether host install --host claude --root ./repo --json',
+  ),
+  'host status': hostTopic(
+    'status',
+    'Relata instalação, versão, capacidades por evento e confiança.',
+    [HOST_OPTION, ROOT_OPTION],
+    'aether host status --json',
+  ),
+  'host uninstall': hostTopic(
+    'uninstall',
+    'Remove as entradas do Aether, preservando o que é do usuário.',
+    [HOST_OPTION, SCOPE_OPTION, ROOT_OPTION],
+    'aether host uninstall --host claude --json',
+  ),
+  hook: {
+    summary: 'Handler único dos hooks de host.',
+    usage: 'aether hook run --host <id> [opções]',
+    commands: [{ usage: 'run', description: 'Processa um evento do host recebido em stdin' }],
+    options: [HELP_OPTION],
+    examples: ['aether help hook run'],
+  },
+  'hook run': {
+    summary:
+      'Processa um evento de hook (JSON em stdin). Exceção aos exit codes: sai sempre com 0, mesmo com diagnóstico em stderr; stdout só tem a resposta do host.',
+    usage: 'aether hook run --host <id> [--root <dir>] [--event <nativo>] [--enforce]',
+    options: [
+      HOST_OPTION,
+      { flags: '--root <dir>', description: 'Raiz do projeto instalado (ausente no escopo user)' },
+      { flags: '--event <nativo>', description: 'Nome do evento, para hosts que não o enviam no payload' },
+      ENFORCE_OPTION,
+    ],
+    examples: ['aether hook run --host claude --root ./repo'],
+  },
+} satisfies Record<string, TopicSpec>;
+
 const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
+  ...HOST_TOPICS,
   root: {
     summary: 'CLI determinística (D3) de Context Engineering do ecossistema Olimpo.',
     usage: 'aether <comando> [opções]',
@@ -130,6 +228,14 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
       {
         usage: 'session <checkpoint|restore>',
         description: 'Cria snapshots determinísticos e restaura sessão com revalidação TaskAuthorization/v3',
+      },
+      {
+        usage: 'host <detect|plan|install|status|uninstall>',
+        description: 'Instala e inspeciona os hooks do Aether em Claude Code, Codex, Copilot e Antigravity',
+      },
+      {
+        usage: 'hook run --host <id>',
+        description: 'Handler chamado pelos hosts; sempre sai com exit 0',
       },
       {
         usage: 'benchmark run',
@@ -172,7 +278,7 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
     summary: 'Executa verificação de saúde do runtime, SQLite/FTS5 e contratos carregados.',
     usage: 'aether doctor [opções]',
     options: [
-      { flags: '--strict-compile', description: 'Compila todos os 14 schemas com Ajv2020 em modo strict' },
+      { flags: '--strict-compile', description: 'Compila todos os 15 schemas com Ajv2020 em modo strict' },
       { flags: '--json', description: 'Emite saída compacta em JSON puro em stdout' },
       { flags: '-h, --help', description: 'Exibe a ajuda do comando doctor' },
     ],
@@ -195,7 +301,7 @@ const TOPIC_SPECS: Readonly<Record<HelpTopic, TopicSpec>> = {
     summary: 'Inspeciona e valida contratos JSON Schema Draft 2020-12 registrados.',
     usage: 'aether contracts <subcomando> [opções]',
     commands: [
-      { usage: 'list', description: 'Lista os 14 contratos registrados (id, produtor -> consumidor, arquivo)' },
+      { usage: 'list', description: 'Lista os 15 contratos registrados (id, produtor -> consumidor, arquivo)' },
       {
         usage: 'validate <file> --schema <id>',
         description: 'Valida um payload JSON contra o schema especificado (limite <= 10 MiB)',
@@ -644,6 +750,15 @@ export function resolveHelpTopic(tokens: readonly string[]): HelpTopic | undefin
       return 'mcp';
     case 'mcp serve':
       return 'mcp serve';
+    case 'host':
+    case 'host detect':
+    case 'host plan':
+    case 'host install':
+    case 'host status':
+    case 'host uninstall':
+    case 'hook':
+    case 'hook run':
+      return normalized;
     case 'version':
       return 'version';
     case 'help':

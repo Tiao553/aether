@@ -70,7 +70,7 @@ function runDoctorStrict() {
   if (
     parsed?.status !== 'ok' ||
     parsed?.contracts?.strict_compiled !== true ||
-    parsed?.contracts?.loaded !== 14
+    parsed?.contracts?.loaded !== 15
   ) {
     throw new Error(
       `Health check estrito falhou: status=${String(parsed?.status)}, strict_compiled=${String(parsed?.contracts?.strict_compiled)}, loaded=${String(parsed?.contracts?.loaded)}`,

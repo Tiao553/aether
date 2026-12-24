@@ -85,3 +85,71 @@ Revisor Sonnet que não escreveu o código: 1 HIGH, 6 MEDIUM, 7 LOW. Os 14 foram
 - **`agy` se atualizou sozinho** de `1.5.32` (captura) para `1.6.4` durante o round. A versão provada é a do E2E.
 - **Copilot acima de 20 KiB:** o próprio host já entrega ao modelo um aviso de cerca de 1 KB. Uma troca do Aether seria maior, então o original é guardado e só o ponteiro é somado. Sem economia declarada nessa faixa.
 - **Copilot, versão no hook:** `COPILOT_CLI_BINARY_VERSION` é a do executável lançador (`1.0.117` em sessão `1.0.129`). O adapter lê o diretório do pacote em `COPILOT_CLI_RESOLVED_DIST_DIR`. DESIGN corrigido.
+
+## E2E dos 4 hosts (`npm run e2e:hosts`)
+
+- **Execução 1**, commit `1ef4409`, exit `1`: Claude Code, Codex e Antigravity `PASS` com 32/32 checagens cada. Copilot `INCONCLUSIVE`: o modelo se recusou a rodar os scripts da chamada 1, porque o prompt o proibia de lê-los antes. As etapas com stub e a chamada 2 passaram. Digests globais iguais e nenhum hook do Aether no repositório.
+- **Correção:** o cenário do Copilot passa a usar scripts legíveis, com o valor secreto gerado na execução, e o modelo pode inspecioná-los. Nenhuma checagem foi relaxada.
+- `~/.codex/config.toml` mudou às 17:00:56, antes desta execução, no mesmo intervalo em que o app do Codex aberto na máquina gravava o próprio estado. O arquivo não cita projeto temporário do Aether. `~/.codex/hooks.json` não mudou.
+
+## Rastreabilidade AT -> prova
+
+Gerada por script a partir das citações nos testes (primeira linha de cada arquivo). `host-harness.ts` roda para os 4 hosts por `tests/integration/host-<host>.test.ts`.
+
+| AT | Testes | E2E nativo |
+| :--- | :--- | :--- |
+| AT-501 | `host-install.test.ts:126` | — |
+| AT-502 | `host-harness.ts:308`, `host-install.test.ts:164` | — |
+| AT-503 | `host-harness.ts:315`, `host-antigravity.test.ts:177`, `host-claude.test.ts:168`, `host-codex.test.ts:203`, `host-copilot.test.ts:155`, `host-install.test.ts:174` | — |
+| AT-504 | `host-harness.ts:323`, `host-install.test.ts:188`, `json-edit.test.ts:36` | — |
+| AT-505 | `host-harness.ts:333`, `host-install.test.ts:196`, `json-edit.test.ts:36` | — |
+| AT-506 | `host-harness.ts:352`, `host-install.test.ts:223`, `json-edit.test.ts:36` | — |
+| AT-507 | `host-antigravity.test.ts:193`, `host-claude.test.ts:180`, `host-codex.test.ts:236`, `host-copilot.test.ts:272`, `host-copilot.test.ts:253`, `host-install.test.ts:249` | — |
+| AT-508 | `host-harness.ts:399`, `host-install.test.ts:285` | — |
+| AT-509 | `r3-schemas.test.ts:38`, `r5-schemas.test.ts:35`, `schemas.test.ts:41` | — |
+| AT-510 | `host-harness.ts:374`, `host-install.test.ts:304` | — |
+| AT-511 | `host-harness.ts:384`, `host-install.test.ts:326` | — |
+| AT-512 | `host-harness.ts:364`, `host-install.test.ts:347`, `json-edit.test.ts:36` | — |
+| AT-513 | `host-install.test.ts:377` | — |
+| AT-514 | `host-install.test.ts:415` | — |
+| AT-515 | `hook-entry.test.ts:165`, `host-antigravity.test.ts:205`, `host-claude.test.ts:192`, `host-codex.test.ts:222`, `host-copilot.test.ts:163` | — |
+| AT-516 | `hook-entry.test.ts:171` | — |
+| AT-517 | `hook-entry.test.ts:179` | — |
+| AT-518 | `hook-entry.test.ts:188` | — |
+| AT-519 | `hook-entry.test.ts:341`, `host-coexistence.test.ts:619`, `hook-run.test.ts:571` | — |
+| AT-520 | `hook-run.test.ts:264` | — |
+| AT-521 | `hook-entry.test.ts:212` | — |
+| AT-522 | `hook-entry.test.ts:386`, `host-antigravity.test.ts:205`, `host-claude.test.ts:192`, `host-codex.test.ts:222` | — |
+| AT-523 | `host-antigravity.test.ts:43`, `host-claude.test.ts:33`, `host-codex.test.ts:38`, `host-copilot.test.ts:42` | — |
+| AT-524 | `hook-run.test.ts:164` | — |
+| AT-525 | `host-copilot.test.ts:175`, `hook-run.test.ts:164` | sim |
+| AT-526 | `hook-run.test.ts:164` | — |
+| AT-527 | `host-claude.test.ts:215`, `host-codex.test.ts:263`, `host-copilot.test.ts:184`, `hook-run.test.ts:280` | sim |
+| AT-528 | `host-antigravity.test.ts:237`, `host-claude.test.ts:226`, `host-codex.test.ts:274`, `host-copilot.test.ts:191`, `hook-run.test.ts:280`, `host-antigravity.test.ts:205`, `host-claude.test.ts:139`, `host-codex.test.ts:133` | sim |
+| AT-529 | `host-antigravity.test.ts:249`, `host-claude.test.ts:256`, `host-codex.test.ts:296`, `host-copilot.test.ts:221`, `hook-run.test.ts:375`, `host-antigravity.test.ts:123`, `host-claude.test.ts:105`, `host-codex.test.ts:103`, `host-copilot.test.ts:122` | sim |
+| AT-530 | `hook-run.test.ts:375`, `host-antigravity.test.ts:123`, `host-claude.test.ts:105`, `host-codex.test.ts:103`, `host-copilot.test.ts:122` | — |
+| AT-531 | `host-claude.test.ts:354`, `host-codex.test.ts:316`, `host-copilot.test.ts:245`, `hook-run.test.ts:499` | — |
+| AT-532 | `host-claude.test.ts:354`, `host-codex.test.ts:316`, `host-copilot.test.ts:245`, `hook-run.test.ts:499` | Copilot só `host-stub`; Antigravity `N/D` |
+| AT-533 | `hook-run.test.ts:499`, `host-antigravity.test.ts:205`, `host-claude.test.ts:139`, `host-codex.test.ts:133` | — |
+| AT-534 | `host-coexistence.test.ts:378` | Copilot com Claude instalado, no host real |
+| AT-535 | `hook-entry.test.ts:411`, `host-antigravity.test.ts:278`, `host-claude.test.ts:366`, `host-codex.test.ts:330`, `host-coexistence.test.ts:529`, `host-copilot.test.ts:259`, `hook-run.test.ts:571` | — |
+| AT-536 | `host-coexistence.test.ts:662`, `hook-run.test.ts:571` | — |
+| AT-537 | `hook-entry.test.ts:443`, `hook-run.test.ts:456`, `host-fixtures.test.ts:24` | — |
+| AT-538 | `hook-run.test.ts:673` | — |
+| AT-539 | `host-harness.ts:45` | — |
+| AT-540 | `hook-entry.test.ts:361`, `host-coexistence.test.ts:818` | — |
+| AT-541 | `host-matrix.test.ts:2` | — |
+| AT-542 | `e2e-hosts.test.ts:130` | sim |
+| AT-543 | `e2e-hosts.test.ts:177`, `e2e-lib.test.ts:91` | — |
+| AT-544 | `e2e-hosts.test.ts:189`, `e2e-lib.test.ts:118` | — |
+| AT-545 | `e2e-hosts.test.ts:210` | ordem dos commits `288f999` (piloto) e `de22c8b` (expansão) |
+| AT-546 | `e2e-hosts.test.ts:210`, `e2e-lib.test.ts:186` | sim |
+| AT-547 | `host-matrix.test.ts:3` | — |
+| AT-548 | `r5-hygiene.test.ts:49` | — |
+| AT-549 | `r5-hygiene.test.ts:77` | — |
+| AT-550 | `r5-hygiene.test.ts:119` | — |
+| AT-551 | `r5-hygiene.test.ts:176` | — |
+| AT-552 | `r5-hygiene.test.ts:177` | — |
+| AT-553 | `r5-hygiene.test.ts:178` | — |
+| AT-554 | `cli.test.ts:66`, `r5-hygiene.test.ts:193` | — |
+| AT-555 | `r5-hygiene.test.ts:223` | — |

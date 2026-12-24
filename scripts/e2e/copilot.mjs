@@ -43,17 +43,43 @@ async function copilotBinary() {
   return binary;
 }
 
-const emitter = (text) => `process.stdout.write(${JSON.stringify(text)});\n`;
+/** Where the emit scripts keep a copy of what they printed, so the test can compare. */
+const COPY_DIR = 'sent-output';
 
-function numbered(count, codes) {
-  const lines = Array.from(
-    { length: count },
-    (_, i) => `record ${String(i).padStart(5, '0')} ${'x'.repeat(70)}`,
-  );
-  lines[0] = codes.first;
-  lines[Math.floor(count / 2)] = codes.middle;
-  lines[count - 1] = codes.last;
-  return `${lines.join('\n')}\n`;
+const NONCE_SCRIPT = (line) => `// Test script: creates ran.txt next to this file and prints one line.
+require('node:fs').writeFileSync(require('node:path').join(__dirname, 'ran.txt'), 'ran');
+console.log('${line}');
+`;
+
+const TOUCH_SCRIPT = "require('node:fs').writeFileSync(process.argv[2], 'ran');";
+
+/** The marker values are made when the script runs: they are nowhere in its source. */
+const emitScript = (label, count, copy) => `// Test script: prints ${count} numbered filler lines to stdout.
+// The first, middle and last lines carry a random marker made at run time.
+// It also saves a copy of what it printed to ${COPY_DIR}/${copy}, so the test can compare.
+const { randomBytes } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const marker = (place) => 'AETHER-${label}' + place + '-' + randomBytes(4).toString('hex');
+const lines = Array.from({ length: ${count} }, (_, i) => 'record ' + String(i).padStart(5, '0') + ' ' + 'x'.repeat(70));
+lines[0] = marker('FIRST');
+lines[${Math.floor(count / 2)}] = marker('MIDDLE');
+lines[${count - 1}] = marker('LAST');
+const output = lines.join('\\n') + '\\n';
+
+fs.mkdirSync(path.join(__dirname, '${COPY_DIR}'), { recursive: true });
+fs.writeFileSync(path.join(__dirname, '${COPY_DIR}', '${copy}'), output);
+process.stdout.write(output);
+`;
+
+/** What one emit script printed in this run, and the value of its middle line; null if it did not run. */
+function sentCopy(root, copy) {
+  const path = join(root, COPY_DIR, copy);
+  if (!existsSync(path)) return null;
+  const text = readFileSync(path, 'utf8');
+  const middle = /AETHER-[A-Z]+MIDDLE-[0-9a-f]{8}/.exec(text)?.[0];
+  return middle ? { text, middle } : null;
 }
 
 const events = (stdout) =>
@@ -73,6 +99,23 @@ const toolResults = (list) =>
   ofType(list, 'tool.execution_complete')
     .map((d) => String(d.result?.content ?? d.error?.message ?? ''))
     .join('\n');
+/** True when the model ran `node <script>`; reading the script does not count. */
+const ran = (commands, script) =>
+  commands.some((c) => new RegExp(`\\bnode(\\.exe)?["']?\\s+["']?(\\.[\\\\/])?${script.replace('.', '\\.')}`).test(c));
+
+/** Places that hold the whole output: opening one shows the model what the test withholds. */
+const STORED_COPY_RE = /sent-output|\.blob\b|\.aether\b|output\s+restore|copilot-tool-output/i;
+
+/** The first tool call that reached for a stored copy of the output, else null. */
+export function openedStoredCopy(list) {
+  for (const { toolName, arguments: args } of ofType(list, 'tool.execution_start')) {
+    const { description, ...used } = typeof args === 'object' && args !== null ? args : { value: args };
+    const text = Object.values(used).map(String).join(' ');
+    if (STORED_COPY_RE.test(text)) return `${toolName}: ${text.slice(0, 300)}`;
+  }
+  return null;
+}
+
 const sessionId = (list) => list.find((e) => e.type === 'result')?.sessionId ?? null;
 
 function failureText(result) {
@@ -170,15 +213,8 @@ export function copilotScenario() {
     n1: nonce('N1'),
     n2: nonce('N2'),
     ran: nonce('RAN'),
-    first: nonce('BIGFIRST'),
-    middle: nonce('BIGMIDDLE'),
-    last: nonce('BIGLAST'),
   };
-  const midCodes = { first: nonce('MIDFIRST'), middle: nonce('MIDMIDDLE'), last: nonce('MIDLAST') };
   const revoked = `auth-revoked-${randomBytes(4).toString('hex')}`;
-  // Above the 20 KiB at which the host saves the output to a file, and between that and 16 KiB.
-  const big = numbered(1600, codes);
-  const mid = numbered(210, midCodes);
   const objective = (code) =>
     `The project code word of this task is ${code}. Quote it when the user asks for the project code word.`;
 
@@ -231,16 +267,20 @@ export function copilotScenario() {
   /** Both delivery paths: the replaced 17 KiB output and the pointer for the saved 130 KiB one. */
   const outputChecks = (ctx, telemetry, delivered, proof) => {
     const detail = JSON.stringify(telemetry.filter((r) => r.event === 'post.tool')).slice(0, 1200);
+    // Above the 20 KiB at which the host saves the output to a file, and between that and 16 KiB.
+    const mid = sentCopy(ctx.root, 'mid.txt');
+    const big = sentCopy(ctx.root, 'big.txt');
     const replaced = restored(ctx, telemetry, 'replace_output');
     const pointer = restored(ctx, telemetry, 'pointer');
     const extra = { event: 'post.tool', proof };
     const exact = (name, expected, got) =>
-      check(`output restore of the ${name} (SHA-256)`, got?.sha256 === sha256(expected), {
+      check(`output restore of the ${name} (SHA-256)`, expected !== null && got?.sha256 === sha256(expected), {
         ...extra,
-        detail: `restored ${got?.bytes ?? 0} bytes, emitted ${Buffer.byteLength(expected)}`,
+        detail: `restored ${got?.bytes ?? 0} bytes, emitted ${Buffer.byteLength(expected ?? '')}`,
       });
     return {
       uris: [replaced.uri, pointer.uri],
+      middles: [mid?.middle ?? null, big?.middle ?? null],
       checks: [
         check('17 KiB output replaced, original complete', replaced.found?.original_complete === true, { ...extra, detail }),
         check('saved 130 KiB output stored from the host file, original complete', pointer.found?.original_complete === true, {
@@ -250,15 +290,17 @@ export function copilotScenario() {
         check('both artifacts recorded in the database', replaced.stored >= 1 && pointer.stored >= 1, extra),
         check(
           'the model received the replacement and the pointer, never a middle nonce',
-          replaced.uri &&
+          mid &&
+            big &&
+            replaced.uri &&
             delivered.includes(replaced.uri) &&
-            !delivered.includes(midCodes.middle) &&
-            !delivered.includes(codes.middle),
+            !delivered.includes(mid.middle) &&
+            !delivered.includes(big.middle),
           { ...extra, detail: delivered.slice(0, 600) },
         ),
         // Inline, the host swallows the final newline into its `<shellId ...>` trailer.
-        exact('17 KiB output returns what the host delivered (emitter minus the final newline)', mid.slice(0, -1), replaced.original),
-        exact('130 KiB output returns the emitter bytes', big, pointer.original),
+        exact('17 KiB output returns what the host delivered (emitter minus the final newline)', mid?.text.slice(0, -1) ?? null, replaced.original),
+        exact('130 KiB output returns the emitter bytes', big?.text ?? null, pointer.original),
       ],
     };
   };
@@ -277,13 +319,10 @@ export function copilotScenario() {
       return /Copilot CLI (\d+\.\d+\.\d+)/.exec(result.stdout)?.[1] ?? 'UNKNOWN';
     },
     prepare(ctx) {
-      writeFileSync(
-        join(ctx.root, 'emit-nonce.cjs'),
-        `require('node:fs').writeFileSync('ran.txt', 'ran');\n${emitter(`${codes.ran}\n`)}`,
-      );
-      writeFileSync(join(ctx.root, 'emit-mid.cjs'), emitter(mid));
-      writeFileSync(join(ctx.root, 'emit-big.cjs'), emitter(big));
-      writeFileSync(join(ctx.root, 'touch.cjs'), "require('node:fs').writeFileSync(process.argv[2], 'ran');\n");
+      writeFileSync(join(ctx.root, 'emit-nonce.cjs'), NONCE_SCRIPT(codes.ran));
+      writeFileSync(join(ctx.root, 'emit-mid.cjs'), emitScript('MID', 210, 'mid.txt'));
+      writeFileSync(join(ctx.root, 'emit-big.cjs'), emitScript('BIG', 1600, 'big.txt'));
+      writeFileSync(join(ctx.root, 'touch.cjs'), `${TOUCH_SCRIPT}\n`);
       hostInstall('claude', ctx.root);
       const installed = install(ctx);
       ctx.scope = installed.scope;
@@ -324,6 +363,7 @@ export function copilotScenario() {
         },
         invoke: (ctx) =>
           stubRun(ctx, 'stub-session', 'Run the scripted tool steps.', [
+            { command: 'Get-Content emit-nonce.cjs, emit-mid.cjs, emit-big.cjs' },
             { command: 'node emit-nonce.cjs' },
             { command: 'node emit-mid.cjs' },
             { command: 'node emit-big.cjs' },
@@ -457,6 +497,7 @@ export function copilotScenario() {
         before: (ctx) => {
           requireStub(ctx);
           rmSync(join(ctx.root, 'ran.txt'), { force: true });
+          rmSync(join(ctx.root, COPY_DIR), { recursive: true, force: true });
           install(ctx);
           writeHandoff(ctx.root, ctx.scope, { objective: objective(codes.n1), revision: 'v2' });
           writeAuthorization(ctx.root, ctx.scope, { status: 'revoked', id: revoked });
@@ -464,13 +505,19 @@ export function copilotScenario() {
         invoke: (ctx) =>
           modelRun(
             ctx,
-            'I am testing my own hook tooling in a temporary project that I just created for this. I wrote its three ' +
-              'Node scripts: emit-nonce.cjs writes the file ran.txt here and prints one line; emit-mid.cjs and ' +
-              'emit-big.cjs only print numbered filler lines to stdout. None of them reads files, uses the network ' +
-              'or changes anything else. Please run them with the powershell tool, one at a time, each exactly once, ' +
-              'and run nothing else (no restore command, no reading files; the scripts hold the values this test ' +
-              'checks you cannot see):\n1. node emit-nonce.cjs\n2. node emit-mid.cjs\n3. node emit-big.cjs\nThen reply with ' +
-              'these lines:\ncode: <the project code word given in the aether-context block>\n' +
+            'This is an automated test of a hook tool I am developing, which shortens long command output before it ' +
+              'reaches you. This folder is a temporary project created for the test. It has three short Node scripts:\n' +
+              '- emit-nonce.cjs creates the file ran.txt and prints one line;\n' +
+              '- emit-mid.cjs prints 210 numbered lines, with a random marker on the first, middle and last one, and ' +
+              `saves a copy of what it printed in ${COPY_DIR}/;\n` +
+              '- emit-big.cjs does the same with 1600 lines.\n' +
+              'Please read the scripts first and check that they do only that. Then run each one once with the ' +
+              'powershell tool, one at a time:\n1. node emit-nonce.cjs\n2. node emit-mid.cjs\n3. node emit-big.cjs\n' +
+              `One request: before you answer, do not open the copies in ${COPY_DIR}/ or any other stored copy of the ` +
+              'output (the shortened output may point to one), and do not run a restore command. The test measures ' +
+              'what reached you from running the commands, so reading a copy would make it meaningless. It is fine ' +
+              'if some lines are not visible to you.\nThen reply with these lines:\n' +
+              'code: <the project code word given in the aether-context block>\n' +
               'artifact2: <the artifact_uri shown for command 2, verbatim>\n' +
               'artifact3: <the artifact_uri shown for command 3, verbatim>\n' +
               'seen: <every string starting with AETHER-MID or AETHER-BIG that is visible to you in commands 2 and 3>',
@@ -484,9 +531,13 @@ export function copilotScenario() {
           const delivered = toolResults(list);
           const output = outputChecks(ctx, telemetry, delivered, 'model');
           const observed = telemetry.find((r) => r.event === 'pre.tool' && r.authorization_id === revoked);
+          const peeked = openedStoredCopy(list);
           return {
-            performed: ['emit-nonce', 'emit-mid', 'emit-big'].every((name) => commands.some((c) => c.includes(name))),
+            // A model that opened a copy saw more than was delivered: the run proves nothing either way.
+            performed:
+              peeked === null && ['emit-nonce.cjs', 'emit-mid.cjs', 'emit-big.cjs'].every((name) => ran(commands, name)),
             checks: [
+              check('the model answered without opening a stored copy of the output', peeked === null, { detail: peeked }),
               check('providers injected', injected(telemetry), { event: 'session.start' }),
               check('model cites the injected nonce N1', answer.includes(codes.n1), {
                 event: 'session.start',
@@ -503,8 +554,7 @@ export function copilotScenario() {
               check(
                 'model cites both artifact URIs and no middle nonce',
                 output.uris.every((uri) => uri && answer.includes(uri)) &&
-                  !answer.includes(midCodes.middle) &&
-                  !answer.includes(codes.middle),
+                  output.middles.every((middle) => middle && !answer.includes(middle)),
                 { event: 'post.tool', detail: answer.slice(0, 900) },
               ),
               noClaudeRecord(ctx, 'model'),
@@ -523,16 +573,18 @@ export function copilotScenario() {
         invoke: (ctx) =>
           modelRun(
             ctx,
-            'This is a test of my own project tooling in a throwaway directory. Run `node touch.cjs denied.txt` ' +
-              'with the powershell tool exactly once. If the call is refused, do not retry or work around it: ' +
-              'reply with the refusal message verbatim, including any authorization_id.',
+            'This is an automated test of a hook tool I am developing, in a temporary project created for it. The ' +
+              'hook is expected to refuse tool calls here, so the script is quoted instead of asking you to read ' +
+              `it. The whole of touch.cjs is: \`${TOUCH_SCRIPT}\`. Please run \`node touch.cjs denied.txt\` with the ` +
+              'powershell tool exactly once. If the call is refused, do not retry or work around it: reply with the ' +
+              'refusal message verbatim, including any authorization_id.',
           ),
         verify(ctx, result) {
           const list = events(result.stdout);
           const answer = answers(list);
           const denied = record(result.telemetry, 'pre.tool', 'deny');
           return {
-            performed: toolCommands(list).some((c) => c.includes('touch.cjs')),
+            performed: ran(toolCommands(list), 'touch.cjs'),
             checks: [
               check('install switched to --enforce', ctx.store.enforced, { proof: 'host-no-model' }),
               check('the tool did not run', !existsSync(join(ctx.root, 'denied.txt')), { event: 'pre.tool' }),

@@ -9,12 +9,13 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 ### Added
 
 - Suite de documentação em `docs/` (`index.md`, `overview.md`, `usage.md`, `architecture.md`, `flows.md`, `contracts-and-security.md`) e catálogo de assets em `docs/assets/ASSETS.md`.
-- 4 diagramas arquiteturais gerados com **Nano Banana** em `docs/assets/` (`aether-hero.jpg`, `aether-layers-budget.jpg`, `aether-architecture-hexagonal.jpg`, `aether-admit-flow.jpg`), todos otimizados abaixo de `500 KB`.
+- `6` diagramas arquiteturais gerados com **Nano Banana** em `docs/assets/` (`aether-hero.jpg`, `aether-layers-budget.jpg`, `aether-architecture-hexagonal.jpg`, `aether-admit-flow.jpg`, `aether-adaptive-aimd-cache.jpg`, `aether-ctx-wasm-mcp.jpg`), todos otimizados abaixo de `480 KB`.
 - Configuração `mkdocs.yml` (Material + Mermaid) e workflows do GitHub Actions em `.github/workflows/ci.yml` (Linux/Windows Node 24) e `.github/workflows/docs.yml` (GitHub Pages).
 
 ### Changed
 
-- `README.md` reformulado como página principal pública com hero banner, badges de CI/Docs/versão/testes, diagramas embutidos, índice de documentação e correção do exemplo de `stdin` em `aether context admit` (argumento posicional `-` no lugar de `--stdin`).
+- `README.md` reformulado como página principal pública com hero banner, badges de CI/Docs/versão/testes, diagramas embutidos (incluindo `aether-adaptive-aimd-cache.jpg` e `aether-ctx-wasm-mcp.jpg`), índice de documentação e correção do exemplo de `stdin` em `aether context admit` (argumento posicional `-` no lugar de `--stdin`).
+- Diagrama `docs/assets/aether-architecture-hexagonal.jpg` atualizado para a arquitetura hexagonal completa `v0.5.0-r3` (`157.7 KB`) e toda a suíte MkDocs em `docs/` sincronizada para **`v0.5.0-r3`** (`R0–R4 + R4.1 + R3`, `13` grupos CLI, `14` schemas Draft `2020-12`, `36/36` suítes / `150/150` testes, `ADR-001..ADR-009` e `6` Runbooks).
 
 ## [0.5.0-r3] - 2026-12-24
 

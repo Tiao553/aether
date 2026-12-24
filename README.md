@@ -44,7 +44,15 @@ O **Aether CLI** entrega um **plano de controle 100% determinístico (`D3`)** em
 </p>
 
 <p align="center">
-  <img src="docs/assets/aether-architecture-hexagonal.jpg" alt="Arquitetura Hexagonal D3 do Aether" width="100%" />
+  <img src="docs/assets/aether-architecture-hexagonal.jpg" alt="Aether Hexagonal Architecture D3 (v0.5.0-r3)" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/aether-adaptive-aimd-cache.jpg" alt="Adaptive Context Control Plane & 3-Level KV Cache (R2 / R4.1)" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/aether-ctx-wasm-mcp.jpg" alt="R3 CTX Data Plane (Zero node-gyp WASM) & Read-Only MCP" width="100%" />
 </p>
 
 ---
@@ -150,7 +158,7 @@ Veja os **5 diagramas detalhados** (sequência end-to-end, árvore *lazy DB*, co
 | [docs/usage.md](docs/usage.md) | Guia completo de instalação, flags, exemplos Bash/PowerShell (`-`), exit codes e troubleshooting |
 | [docs/architecture.md](docs/architecture.md) | Arquitetura hexagonal, fórmulas matemáticas, SQLite WAL `STRICT`, `ADR-003` e registro de ADRs |
 | [docs/flows.md](docs/flows.md) | 5 diagramas Mermaid cobrindo admissão, exit codes, CAS/mutex FIFO, prefixo multi-turno e segurança |
-| [docs/contracts-and-security.md](docs/contracts-and-security.md) | Os 9 schemas JSON Schema `2020-12`, envelope `R05`, modelo de ameaças, *redaction* e Gate V9 |
+| [docs/contracts-and-security.md](docs/contracts-and-security.md) | Os `14` schemas JSON Schema `2020-12` (`9` congelados R0 + `4` R4.1 + `1` R3), modelo de ameaças, *redaction* e Gate V9 |
 | [docs/assets/ASSETS.md](docs/assets/ASSETS.md) | Catálogo dos diagramas visuais gerados com **Nano Banana** |
 
 ---

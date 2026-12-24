@@ -31,6 +31,6 @@ A third of the window is out of reach by design. The **lacuna** is what lets a l
 You set three values in the request: `input_limit` (at least 1,024), `output_reserve`, and `lacuna_ratio` (0.05 to 0.8). The sample uses 200,000, 8,192 and 0.3.
 
 !!! note "Estimates, and in arrival order"
-    Tokens come from a [built-in counter](architecture.md#the-token-counter), not from the provider. `context admit` also keeps items in the order it receives them. It does not rank them by relevance.
+    Tokens come from a [built-in counter](token-counter.md), not from the provider. `context admit` also keeps items in the order it receives them. It does not rank them by relevance.
 
 **Next:** [how one command fills these layers](admission.md).

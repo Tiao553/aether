@@ -16,6 +16,7 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 - README e documentação em `docs/` reescritos em inglês e reorganizados por seções (conceitos, primeiros passos, referência, guias e projeto), com definições dos termos no primeiro uso.
 - Documentação condensada em torno de uma única sessão de exemplo, com 16 visuais SVG, uma cena por página principal, baseados em saídas reais ou rotulados como ilustração, e comandos no formato `aether ...` em vez de `node dist/cli/bin.js`.
+- Página de arquitetura reescrita a partir do percurso de um comando, com a tabela de ports e a estrutura de `.aether/`. A contagem de tokens ganhou página própria, com exemplo, gráfico de erro e recomendações de uso.
 - Guia da janela de contexto passa a explicar que, com a janela cheia, `context admit` omite os turnos L3 mais novos (`cwnd_l3_exceeded`).
 - Plugin `mermaid2` substituído pelo suporte nativo a Mermaid do Material for MkDocs.
 
@@ -23,6 +24,7 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 - Caminhos de exemplo incorretos corrigidos nos comandos da documentação (requisição, providers e fixtures).
 - Diagramas que não renderizavam no site do GitHub Pages corrigidos.
+- Página de arquitetura deixa de afirmar que um teste cobre todos os imports de adaptadores no domínio e na aplicação; hoje ele cobre dois arquivos.
 - Afirmações que atribuíam ao `context admit` funcionalidades exclusivas do `benchmark run` (orçamento proporcional, ranking de relevância, política de artefatos extensos e materializador) corrigidas.
 
 ## [0.5.0-r3] - 2026-12-24

@@ -78,6 +78,7 @@ nav:
       - Admission: concepts/admission.md
       - Adaptive window: concepts/adaptive-window.md
       - Code reading: concepts/ctx-data-plane.md
+      - Token counting: concepts/token-counter.md
       - Architecture: concepts/architecture.md
   - Reference:
       - CLI: reference/cli.md

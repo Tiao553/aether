@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 450" role="img" aria-labelledby="t d">
+<title id="t">One command, with every read and write at the edge</title>
+<desc id="d">At the edge: read the request, exit 2; load the session, exit 4 or 6; collect the items, exit 5. These three feed one decision in the centre, which can stop with exit 3. Only then comes the single write at the edge, exit 4 or 6. A dashed line named src/ports separates edge and centre.</desc>
+<rect width="900" height="450" rx="12" fill="#0b1222"/>
+<text x="32" y="44" font-size="22" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">Reads first, one decision, one write last</text>
+<text x="32" y="71" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">One run of context admit, from left to right</text>
+<text x="32" y="112" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">The edge: files, SQLite, the clock. Anything here can fail.</text>
+<rect x="32" y="126" width="188" height="92" rx="6" fill="#5d6b8a" fill-opacity="0.25" stroke="#5d6b8a" stroke-width="2"/>
+<text x="46" y="152" font-size="16" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">1  Read the request</text>
+<text x="46" y="176" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">a JSON file</text>
+<text x="46" y="203" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">exit 2</text>
+<rect x="248" y="126" width="188" height="92" rx="6" fill="#5d6b8a" fill-opacity="0.25" stroke="#5d6b8a" stroke-width="2"/>
+<text x="262" y="152" font-size="16" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">2  Load the session</text>
+<text x="262" y="176" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">SQLite</text>
+<text x="262" y="203" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">exit 4 or 6</text>
+<rect x="464" y="126" width="188" height="92" rx="6" fill="#5d6b8a" fill-opacity="0.25" stroke="#5d6b8a" stroke-width="2"/>
+<text x="478" y="152" font-size="16" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">3  Collect the items</text>
+<text x="478" y="176" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">the providers folder</text>
+<text x="478" y="203" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">exit 5</text>
+<rect x="680" y="126" width="188" height="92" rx="6" fill="#22a7c3" fill-opacity="0.25" stroke="#22a7c3" stroke-width="2"/>
+<text x="694" y="152" font-size="16" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">5  Save once</text>
+<text x="694" y="176" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">SQLite, one transaction</text>
+<text x="694" y="203" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">exit 4 or 6</text>
+<path d="M32 262H868" stroke="#a3afc8" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M126 220V296" fill="none" stroke="#a3afc8" stroke-width="2.5"/><path d="M119.7 292.3L126 304L132.3 292.3z" fill="#a3afc8"/>
+<path d="M342 220V296" fill="none" stroke="#a3afc8" stroke-width="2.5"/><path d="M335.7 292.3L342 304L348.3 292.3z" fill="#a3afc8"/>
+<path d="M558 220V296" fill="none" stroke="#a3afc8" stroke-width="2.5"/><path d="M551.7 292.3L558 304L564.3 292.3z" fill="#a3afc8"/>
+<path d="M774 304V228" fill="none" stroke="#22a7c3" stroke-width="2.5"/><path d="M767.7 231.7L774 220L780.3 231.7z" fill="#22a7c3"/>
+<rect x="184" y="249" width="100" height="26" fill="#0b1222"/>
+<text x="234" y="267" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="ui-monospace,'Cascadia Code',Consolas,Menlo,monospace">src/ports</text>
+<rect x="32" y="306" width="836" height="92" rx="6" fill="#c4861c" fill-opacity="0.2" stroke="#c4861c" stroke-width="2"/>
+<text x="46" y="332" font-size="16" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">4  Decide</text>
+<text x="46" y="357" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">Compare revisions, place each item in L0 to L3, check the budget</text>
+<text x="46" y="383" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">exit 3</text>
+<text x="32" y="428" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">The centre: no disk, no clock, no network. The same input gives the same answer.</text>
+</svg>

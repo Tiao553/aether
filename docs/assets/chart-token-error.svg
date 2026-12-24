@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 350" role="img" aria-labelledby="t d">
+<title id="t">Token count error for 36 samples</title>
+<desc id="d">For gpt-4o against o200k_base: 5 samples under-counted, 1 exact, 30 over-counted. Lowest -7.55%, average +11.62%. Highest +92.11% for multilingual text and +43.79% for tool schemas.</desc>
+<rect width="900" height="350" rx="12" fill="#0b1222"/>
+<text x="32" y="44" font-size="22" fill="#eef2fb" font-weight="600" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">30 of 36 samples are over-counted, and 5 are under-counted</text>
+<text x="32" y="71" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">Error against o200k_base, for gpt-4o. One dot is one sample, in steps of 2.5 points.</text>
+<path d="M161 104V270" stroke="#a3afc8" stroke-width="2"/>
+<text x="161" y="292" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">exact</text>
+<path d="M299 150V270" stroke="#24304d" stroke-width="1"/>
+<text x="299" y="292" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">+20%</text>
+<path d="M437 150V270" stroke="#24304d" stroke-width="1"/>
+<text x="437" y="292" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">+40%</text>
+<path d="M575 150V270" stroke="#24304d" stroke-width="1"/>
+<text x="575" y="292" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">+60%</text>
+<path d="M713 150V270" stroke="#24304d" stroke-width="1"/>
+<text x="713" y="292" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">+80%</text>
+<path d="M851 150V270" stroke="#24304d" stroke-width="1"/>
+<text x="851" y="292" font-size="15" fill="#a3afc8" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">+100%</text>
+<circle cx="169.6" cy="253" r="6.5" fill="#a3afc8"><title>unicode_cjk_emoji: +0%</title></circle>
+<circle cx="100.6" cy="253" r="6.5" fill="#eb6263"><title>numbers_special: -7.55%</title></circle>
+<circle cx="117.9" cy="253" r="6.5" fill="#eb6263"><title>spark_log: -6.5%</title></circle>
+<circle cx="117.9" cy="236" r="6.5" fill="#eb6263"><title>spark_log: -5.93%</title></circle>
+<circle cx="152.4" cy="253" r="6.5" fill="#eb6263"><title>markdown: -2.43%</title></circle>
+<circle cx="152.4" cy="236" r="6.5" fill="#eb6263"><title>portuguese: -2.04%</title></circle>
+<circle cx="169.6" cy="236" r="6.5" fill="#22a7c3"><title>sql: +0.53%</title></circle>
+<circle cx="169.6" cy="219" r="6.5" fill="#22a7c3"><title>build_log: +0.91%</title></circle>
+<circle cx="186.9" cy="253" r="6.5" fill="#22a7c3"><title>portuguese: +3.35%</title></circle>
+<circle cx="186.9" cy="236" r="6.5" fill="#22a7c3"><title>build_log: +4.44%</title></circle>
+<circle cx="204.1" cy="253" r="6.5" fill="#22a7c3"><title>xml: +5.28%</title></circle>
+<circle cx="204.1" cy="236" r="6.5" fill="#22a7c3"><title>json: +5.56%</title></circle>
+<circle cx="204.1" cy="219" r="6.5" fill="#22a7c3"><title>sql: +5.56%</title></circle>
+<circle cx="204.1" cy="202" r="6.5" fill="#22a7c3"><title>git_diff: +5.99%</title></circle>
+<circle cx="204.1" cy="185" r="6.5" fill="#22a7c3"><title>markdown: +6.52%</title></circle>
+<circle cx="204.1" cy="168" r="6.5" fill="#22a7c3"><title>rust: +6.86%</title></circle>
+<circle cx="221.4" cy="253" r="6.5" fill="#22a7c3"><title>xml: +7.84%</title></circle>
+<circle cx="221.4" cy="236" r="6.5" fill="#22a7c3"><title>typescript: +8.12%</title></circle>
+<circle cx="221.4" cy="219" r="6.5" fill="#22a7c3"><title>stack_trace: +8.97%</title></circle>
+<circle cx="238.6" cy="253" r="6.5" fill="#22a7c3"><title>long_identifiers: +10.12%</title></circle>
+<circle cx="238.6" cy="236" r="6.5" fill="#22a7c3"><title>yaml: +12.12%</title></circle>
+<circle cx="255.9" cy="253" r="6.5" fill="#22a7c3"><title>numbers_special: +13.66%</title></circle>
+<circle cx="255.9" cy="236" r="6.5" fill="#22a7c3"><title>structured_messages: +14%</title></circle>
+<circle cx="255.9" cy="219" r="6.5" fill="#22a7c3"><title>git_diff: +14.24%</title></circle>
+<circle cx="255.9" cy="202" r="6.5" fill="#22a7c3"><title>long_identifiers: +14.29%</title></circle>
+<circle cx="255.9" cy="185" r="6.5" fill="#22a7c3"><title>python: +14.53%</title></circle>
+<circle cx="255.9" cy="168" r="6.5" fill="#22a7c3"><title>stack_trace: +14.61%</title></circle>
+<circle cx="273.1" cy="253" r="6.5" fill="#22a7c3"><title>english: +15%</title></circle>
+<circle cx="273.1" cy="236" r="6.5" fill="#22a7c3"><title>yaml: +15.64%</title></circle>
+<circle cx="273.1" cy="219" r="6.5" fill="#22a7c3"><title>rust: +16.43%</title></circle>
+<circle cx="290.4" cy="253" r="6.5" fill="#22a7c3"><title>json: +19.02%</title></circle>
+<circle cx="290.4" cy="236" r="6.5" fill="#22a7c3"><title>python: +19.17%</title></circle>
+<circle cx="307.6" cy="253" r="6.5" fill="#22a7c3"><title>english: +20.44%</title></circle>
+<circle cx="324.9" cy="253" r="6.5" fill="#22a7c3"><title>typescript: +23.5%</title></circle>
+<circle cx="462.9" cy="253" r="6.5" fill="#22a7c3"><title>structured_messages: +43.79%</title></circle>
+<circle cx="790.6" cy="253" r="6.5" fill="#22a7c3"><title>unicode_cjk_emoji: +92.11%</title></circle>
+<text x="149" y="118" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">too low</text>
+<text x="173" y="118" font-size="16" fill="#eef2fb" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">too high</text>
+<text x="868" y="234" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="end" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">Chinese, Japanese, Korean: +92%</text>
+<text x="462.875" y="234" font-size="15" fill="#eef2fb" font-weight="400" text-anchor="middle" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">tool schemas: +44%</text>
+<text x="32" y="328" font-size="16" fill="#a3afc8" font-weight="400" text-anchor="start" font-family="'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">Lowest: -7.6%, a sample full of numbers. Average: +11.6%.</text>
+</svg>

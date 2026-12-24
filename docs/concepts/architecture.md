@@ -1,50 +1,69 @@
 # Architecture
 
-A rule that reads the clock or the disk cannot give the same answer twice. So Aether keeps its rules where neither exists.
+A rule that reads the clock or the disk cannot promise the same answer twice. So Aether pushes both to the edge, and decides in the middle.
 
-![Four rings: domain, application, ports and adapters](../assets/aether-architecture-hexagonal.jpg)
+![One run of context admit. At the edge: read the request, load the session, collect the items. In the centre: decide. Back at the edge: save once](../assets/scene-edge-and-centre.svg)
 
-Read from the centre outwards. The orange core holds the rules as plain functions. The outer grey ring holds everything that can change or fail: SQLite, files, the parser, the terminal. Dependencies point inward only, so you can test every rule with plain inputs.
+Follow the numbers. Everything is read before step 4, and there is a single write after it. That is why a refusal leaves the session as it was: until step 5, nothing has been written.
 
-| Ring | Folder | May import |
+## The folders
+
+Dependencies point towards the centre, never out.
+
+| Folder | Holds | May import |
 | :--- | :--- | :--- |
-| Domain: layers, budget, window states | `src/domain/` | Nothing external, only hashing from Node.js |
-| Application: admit, checkpoint, restore, read | `src/application/` | Domain, ports, contracts |
-| Ports: interfaces | `src/ports/` | Types only |
-| Adapters: SQLite, blobs, parser, MCP | `src/adapters/` | Anything |
-| CLI | `src/cli/` | All of the above, loaded on demand |
+| `src/domain/` | The rules: layers, budget, revisions, window states | Only hashing from Node.js |
+| `src/application/` | The use cases: admit, checkpoint, restore, read | Domain, ports, contracts |
+| `src/ports/` | The interfaces between centre and edge | Types from the domain |
+| `src/contracts/` | JSON schema validation, exit codes | Domain, ports, the schema files |
+| `src/adapters/` | SQLite, blobs, parser, Git, MCP | Anything except the CLI |
+| `src/cli/` | Commands and output | Anything |
 
-A test fails if the domain or the application imports an adapter or `node:sqlite`. Another check keeps sibling CLIs out: Aether reads the JSON of Themis, Metis and Logos, never their code.
+Use cases that need the time accept it as an input, so a test can fix the clock.
 
-## Where a session lives
+!!! note "What the tests enforce"
+    One test reads every file in `src/` and fails if it imports a sibling CLI: Aether uses the JSON of Themis, Metis and Logos, never their code. For adapters and `node:sqlite`, a test covers two files in `src/application/`. The rest of the table is kept by review.
 
-```mermaid
-flowchart LR
-  A["aether command"] --> B[("aether.db")]
-  A --> C["blobs folder"]
-  B --> B1["sessions, context_items"]
-  B --> B2["projections, window_states"]
-  B --> B3["checkpoints, telemetry_events_seen"]
-  B --> B4["artifacts, with full-text search"]
-  B4 -.->|"SHA-256 address"| C
+## Change a part, keep the rules
+
+The centre never names SQLite or tree-sitter. It asks a port, and an adapter answers. You can see it with one log and two filters:
+
+```bash
+aether output filter assets/benchmarks/outputs/pytest-fail.log --snip
+aether output filter assets/benchmarks/outputs/pytest-fail.log --rtk
 ```
 
-Both are in `.aether/`, in the folder where you run the command.
+Both answer the same interface. The first returns 356 tokens, the second 320, and nothing else in Aether has to know which one ran.
 
-- **SQLite** is the one built into Node.js, so there is nothing native to compile. Each admission is one transaction.
-- **Blobs** are named by the SHA-256 of their content. The same log stored twice takes the space of one, and a changed byte is noticed on restore. A file is written aside and then renamed, so a crash never leaves half of it.
+| The centre asks | Port | Who answers today |
+| :--- | :--- | :--- |
+| What is in this session? Save this decision | `sqlite-store` | SQLite, built into Node.js |
+| Which items exist for this task? | `context-provider` | JSON files in the providers folder |
+| How many tokens is this? | `token-counter` | [A built-in estimate](token-counter.md) |
+| Shorten this log | `output-filter` | Snip or RTK |
+| Keep these bytes | `blob-store` | Files named by SHA-256 |
+| Give me this function | `code-provider` | tree-sitter, Git and ripgrep |
+| Record what happened | `telemetry-sink` | An NDJSON file |
+| Build the final messages | `context-materializer` | A simulation, used only by the benchmark |
 
-## The token counter
+The picture below puts the same parts on one map. The centre is orange, the ports sit on the cyan ring, and the green boxes outside are the adapters.
 
-Aether counts tokens itself, offline, so that the same request always costs the same. It leans towards over-counting, because the opposite mistake overflows the window. Measured on 36 samples from 18 domains:
+![Map of the modules: domain in the centre, then application, ports, and adapters outside](../assets/aether-architecture-hexagonal.jpg)
 
-| Model family | Average bias | Worst under-count |
-| :--- | ---: | ---: |
-| Claude | +15.71% | -9.29% |
-| GPT-4o | +11.62% | -7.55% |
-| GPT-4, GPT-3.5 | +11.64% | -12.39% |
-| Gemini | +16.87% | -3.3% |
+## What is on your disk
 
-These compare against OpenAI's public tokenizers, also for Claude and Gemini, so read those two rows as approximations. [ADR-003](https://github.com/Tiao553/aether/blob/master/design/ADR-003-deterministic-token-counter.md) has the full method, in Portuguese.
+Everything is in one folder, `.aether/`, where you run the command. Delete it and Aether forgets every session.
 
-**Next:** [the decisions behind this](../project/decisions.md).
+```text
+.aether/
+├── aether.db                      sessions, items, checkpoints, log search
+└── blobs/
+    ├── objects/f0/f0c170dd….blob  one stored log, named by its content
+    └── tmp/                       files still being written
+```
+
+- **One admission is one transaction.** It is saved whole or not at all.
+- **A blob's name is the SHA-256 of its content.** Storing the same log twice takes the space of one, and a changed byte is noticed on restore.
+- **A blob is written in `tmp/`, then renamed.** A crash never leaves half a file under a valid name.
+
+**Next:** [how tokens are counted](token-counter.md), or [the decisions behind this](../project/decisions.md).

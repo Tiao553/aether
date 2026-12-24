@@ -19,7 +19,7 @@ The film poster is the thumbnail of the [Aether film](https://youtu.be/35fOmo_El
 | :--- | :--- | :---: | :---: | :--- | :--- |
 | [`aether-film-poster.jpg`](./aether-film-poster.jpg) | Poster that links to the one-minute film | `1280×720` (16:9) | `102.4 KB` | Frame from the film (`q=88`) | [README.md](https://github.com/Tiao553/aether/blob/master/README.md) |
 
-The 16 `.svg` visuals are drawn from recorded output or labelled as illustrations, with a dark background that works on both themes:
+The 19 `.svg` visuals are drawn from recorded output or labelled as illustrations, with a dark background that works on both themes:
 
 | File | Shows | Source of the numbers | Used in |
 | :--- | :--- | :--- | :--- |
@@ -39,6 +39,9 @@ The 16 `.svg` visuals are drawn from recorded output or labelled as illustration
 | [`chart-budget.svg`](./chart-budget.svg) | The token budget, to scale | `aether window inspect` on the sample session | [Layers and budget](../concepts/layers-and-budget.md) |
 | [`chart-window-pressure.svg`](./chart-window-pressure.svg) | A session that moves to a smaller model | A recorded run: 14 turns of 10,323 tokens, with `window maintain --input-limit 128000` after turn 12 | [Context window](../guides/context-window.md) |
 | [`chart-benchmark.svg`](./chart-benchmark.svg) | Active tokens by strategy | `aether benchmark run --comparative` | [Benchmarks](../guides/benchmarks.md) |
+| [`scene-edge-and-centre.svg`](./scene-edge-and-centre.svg) | One run of `context admit`: three reads, one decision, one write | The order of the calls in `src/application/admit.ts` | [Architecture](../concepts/architecture.md) |
+| [`scene-one-line-two-counts.svg`](./scene-one-line-two-counts.svg) | One log line counted by Aether and by `o200k_base` | The weights in `calibrated-lexical.ts`, and `gpt-tokenizer` | [Token counting](../concepts/token-counter.md) |
+| [`chart-token-error.svg`](./chart-token-error.svg) | The error of the token estimate, one dot for each sample | `npm run calibrate:tokens -- --json`, `gpt-4o` against `o200k_base` | [Token counting](../concepts/token-counter.md) |
 
 ## Maintenance rules
 

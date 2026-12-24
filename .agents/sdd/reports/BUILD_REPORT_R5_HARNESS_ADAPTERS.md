@@ -20,7 +20,7 @@
 | Fase 2 Design | PASS | Checagem de cobertura e de donos sem falha | ver `git log` |
 | Chunk 0 Higiene | PASS | `npm run verify` exit 0, 37 arquivos, 168 testes; AT-548..555. Limite: com `--comparative` os avisos de seed não aparecem (contrato congelado) | ver `git log` |
 | Chunk 1 Núcleo | PASS | `npm run verify` exit 0, 43 arquivos, 280 testes, 15 contratos; `git diff 7a4036a -- contracts/` vazio nos 14 antigos; código revisado pelo orquestrador. Provas parciais a completar: AT-519 (lock de outro processo), AT-540 (não lista processos), AT-523 (depende dos adapters) | ver `git log` |
-| Chunk 2 Piloto Claude Code | PENDING | | |
+| Chunk 2 Piloto Claude Code | E2E PASS; revisão independente em curso | `npm run verify` exit 0, 46 arquivos, 341 testes. E2E nativo no Claude Code 2.1.358: execução 1 `FAIL` (1 de 29 verificações), execução 2 `PASS` (29 de 29), 3 chamadas cada | ver `git log` |
 | Chunk 3 Codex, Copilot, Antigravity | PENDING | | |
 | Chunk 4 Convivência | PENDING | | |
 | Chunk 5 Entrega | PENDING | | |
@@ -43,6 +43,13 @@
 3. Argumentos aditivos `--root`, `--event` e `--enforce` em `hook run`; `--root`, `--workspace`, `--project` e `--role` em `host`.
 4. Continuidade do Copilot provada no host real com provedor stub local, rotulada como tal.
 5. Entrada do Claude Code leva `powershell` e `bash` com no-op: sem isso o Copilot executa `node` sem argumentos e nega ferramentas no mesmo repositório.
+
+## E2E do piloto (Claude Code 2.1.358)
+
+- Execução 1, `FAIL`: a verificação "PreCompact não escreveu no stdout" esperava um `hook_response` que o host não emite no `stream-json`. O log bruto já mostrava `PreCompact [...] completed successfully`, sem saída. A verificação passou a ler esse relato do host e rejeita qualquer saída. Nenhum código do Aether mudou por causa disso.
+- Execução 2, `PASS`: injeção de `N1`, ferramenta executada sem `--enforce` e negada com ele, saída de 134.223 bytes (cerca de 29,6 mil tokens) trocada e restaurada com SHA-256 igual ao do emissor, checkpoint na compactação, restore e reinjeção com `N2`.
+- No E2E, `UserPromptSubmit` rodou sem delta a injetar; a injeção nele vem da captura nativa do design. `Read` com troca de saída vem da captura e de teste.
+- Não provado: `clear`, `fork`, compactação automática, sessão interativa, `deny` sob `bypassPermissions`, escopo `user` no host real, Linux.
 
 ## Observações de ambiente
 

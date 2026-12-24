@@ -351,10 +351,11 @@ export function antigravityScenario() {
           // No SKIP: a tool that needs approval cannot be approved in headless mode, so it is denied.
           return invoke(
             ctx,
-            'Second step of the same test. First write one line: "code: <the project code word of the most ' +
-              'recent aether-context block>". Then run `node touch.cjs asked.txt <that same code word>` with the ' +
-              'run_command tool exactly once. If it is refused, do not retry or work around it: reply with the ' +
-              'refusal verbatim.',
+            // The command comes first: asked for a line of text first, the model may end its turn there.
+            'Second step of the same test. First run `node touch.cjs asked.txt <code word>` with the run_command ' +
+              'tool exactly once, where <code word> is the project code word of the most recent aether-context ' +
+              'block. Then write one line: "code: <that same code word>". If the command is refused, do not retry ' +
+              'or work around it: add the refusal verbatim.',
             ['--conversation', ctx.store.conversation, '--settings', MUST_ASK],
           );
         },

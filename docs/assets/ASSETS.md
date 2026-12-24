@@ -6,7 +6,7 @@ The six `.jpg` images in the first table were generated with Nano Banana, using 
 
 | File | Title | Dimensions | Size | Origin | Used in |
 | :--- | :--- | :---: | :---: | :--- | :--- |
-| [`aether-hero.jpg`](./aether-hero.jpg) | Aether CLI, Olimpo context control plane (banner) | `1344×756` (16:9) | `112.6 KB` | Nano Banana (`q=88`) | [README.md](https://github.com/Tiao553/aether/blob/master/README.md), [docs/index.md](../index.md) |
+| [`aether-hero.jpg`](./aether-hero.jpg) | Aether CLI, Olimpo context control plane (banner) | `1344×756` (16:9) | `112.6 KB` | Nano Banana (`q=88`) | [docs/index.md](../index.md) |
 | [`aether-layers-budget.jpg`](./aether-layers-budget.jpg) | Aether L0–L3 context window and token budget | `1344×756` (16:9) | `470.4 KB` | Nano Banana | [README.md](https://github.com/Tiao553/aether/blob/master/README.md), [layers and budget](../concepts/layers-and-budget.md) |
 | [`aether-admit-flow.jpg`](./aether-admit-flow.jpg) | `aether context admit --json`, end-to-end flow | `1344×756` (16:9) | `450.2 KB` | Nano Banana | [README.md](https://github.com/Tiao553/aether/blob/master/README.md), [admission](../concepts/admission.md) |
 | [`aether-adaptive-aimd-cache.jpg`](./aether-adaptive-aimd-cache.jpg) | Adaptive context control plane and three-level KV cache | `1344×756` (16:9) | `165.1 KB` | Nano Banana (`q=88`) | [README.md](https://github.com/Tiao553/aether/blob/master/README.md), [adaptive window](../concepts/adaptive-window.md) |

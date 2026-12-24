@@ -10,10 +10,6 @@
 
 <p align="center"><b>Decide what enters your coding agent's context window, and get the same answer every time.</b></p>
 
-<p align="center">
-  <img src="docs/assets/aether-hero.jpg" alt="Four stacked context layers feeding one deterministic core" width="100%" />
-</p>
-
 Aether is a local CLI. It sorts context into four layers, from **L0** (must be there, or the command stops) to **L3** (first to go), and saves each session in SQLite. It never calls a model and never sends a prompt.
 
 <p align="center">

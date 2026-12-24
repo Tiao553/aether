@@ -2,7 +2,7 @@
 
 This page lists the images in `docs/assets/`, where each one is used, and the rules for adding or replacing one.
 
-The six `.jpg` images were generated with Nano Banana, using one palette across the set: obsidian slate background `#0B1120`, cyan `#22D3EE`, amber `#F59E0B`, emerald `#10B981`, indigo `#3B82F6`, red `#EF4444` for the isolation barrier, and slate `#94A3B8`. Each file is kept under the 500 KB limit of the `check-added-large-files` hook in [`.pre-commit-config.yaml`](https://github.com/Tiao553/aether/blob/master/.pre-commit-config.yaml).
+The six `.jpg` images in the first table were generated with Nano Banana, using one palette across the set: obsidian slate background `#0B1120`, cyan `#22D3EE`, amber `#F59E0B`, emerald `#10B981`, indigo `#3B82F6`, red `#EF4444` for the isolation barrier, and slate `#94A3B8`. Each file is kept under the 500 KB limit of the `check-added-large-files` hook in [`.pre-commit-config.yaml`](https://github.com/Tiao553/aether/blob/master/.pre-commit-config.yaml).
 
 | File | Title | Dimensions | Size | Origin | Used in |
 | :--- | :--- | :---: | :---: | :--- | :--- |
@@ -12,6 +12,12 @@ The six `.jpg` images were generated with Nano Banana, using one palette across 
 | [`aether-adaptive-aimd-cache.jpg`](./aether-adaptive-aimd-cache.jpg) | Adaptive context control plane and three-level KV cache | `1344×756` (16:9) | `165.1 KB` | Nano Banana (`q=88`) | [README.md](https://github.com/Tiao553/aether/blob/master/README.md), [adaptive window](../concepts/adaptive-window.md) |
 | [`aether-ctx-wasm-mcp.jpg`](./aether-ctx-wasm-mcp.jpg) | CTX data plane (WASM parsing, no node-gyp) and read-only MCP | `1344×756` (16:9) | `139.6 KB` | Nano Banana (`q=88`) | [README.md](https://github.com/Tiao553/aether/blob/master/README.md), [CTX data plane](../concepts/ctx-data-plane.md) |
 | [`aether-architecture-hexagonal.jpg`](./aether-architecture-hexagonal.jpg) | Aether hexagonal architecture (D3) | `1344×756` (16:9) | `157.7 KB` | Nano Banana (`q=88`) | [README.md](https://github.com/Tiao553/aether/blob/master/README.md), [architecture](../concepts/architecture.md) |
+
+The film poster is the thumbnail of the [Aether film](https://youtu.be/35fOmo_ElWE) on YouTube, with a play label added:
+
+| File | Title | Dimensions | Size | Origin | Used in |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| [`aether-film-poster.jpg`](./aether-film-poster.jpg) | Poster that links to the one-minute film | `1280×720` (16:9) | `102.4 KB` | Frame from the film (`q=88`) | [README.md](https://github.com/Tiao553/aether/blob/master/README.md) |
 
 The 16 `.svg` visuals are drawn from recorded output or labelled as illustrations, with a dark background that works on both themes:
 

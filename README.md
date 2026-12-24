@@ -16,6 +16,12 @@
 
 Aether is a local CLI. It sorts context into four layers, from **L0** (must be there, or the command stops) to **L3** (first to go), and saves each session in SQLite. It never calls a model and never sends a prompt.
 
+<p align="center">
+  <a href="https://youtu.be/35fOmo_ElWE"><img src="docs/assets/aether-film-poster.jpg" alt="Watch the one-minute Aether film on YouTube: the L0 to L3 layers stacked under the Aether name" width="100%" /></a>
+  <br/>
+  <a href="https://youtu.be/35fOmo_ElWE">Watch the one-minute film on YouTube</a>
+</p>
+
 ## What goes wrong without it
 
 | When context is glued together by hand | What Aether does |

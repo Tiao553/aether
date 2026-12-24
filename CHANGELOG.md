@@ -8,6 +8,7 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 ### Added
 
+- Filme de um minuto no README, com capa clicável que abre o [vídeo no YouTube](https://youtu.be/35fOmo_ElWE).
 - Licença MIT (`LICENSE` e campo `license` no `package.json`).
 - `THIRD_PARTY_NOTICES.md` com os projetos de terceiros e suas licenças, incluindo os avisos de copyright das gramáticas WASM redistribuídas no pacote.
 

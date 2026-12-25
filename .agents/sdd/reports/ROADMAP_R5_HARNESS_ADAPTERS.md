@@ -6,18 +6,18 @@
 |-----------|-------|
 | Feature | R5-HARNESS-ADAPTERS |
 | Generated At | 2026-12-24 |
-| Current Score | 96,58/100 (cinco dimensões); 96,45 (três crews), SHA `33d8397` |
-| Target Score | 5 dimensões >= 90, zero MEDIUM |
-| Current Verdict | CONDITIONAL (rodada 3, a última); goal parado pela seção 8 do GOAL |
+| Current Score | 96,48/100 (cinco dimensões); 96,25 (três crews), SHA `d42f2db` |
+| Target Score | 5 dimensões >= 90, zero MEDIUM (atingido) |
+| Current Verdict | PASS (conferência extra pós-rodada 3, autorizada pelo usuário, fora do limite de 3 rodadas) |
 | Related Validation | `VALIDATION_REPORT_R5_HARNESS_ADAPTERS.md` |
 
-## Rodada 3 (aberto)
+## Backlog (aberto)
 
-8 itens: 1 MEDIUM, 7 LOW. Não há rodada 4 prevista: antes de corrigir, o usuário decide entre autorizar a correção do item 1 com uma conferência extra ou aceitar o risco e liberar a Fase 4. Os itens 3, 4 e 5 tocam `host-install.ts`; 5 e 4, `git-tracking.ts`; 6 e 7, `host-files.ts`: não paralelizar cada grupo.
+10 itens, todos LOW, para o SHIPPED. Nenhum bloqueia a Fase 4. Na rodada 3 (`33d8397`) o estado era CONDITIONAL, 96,58 e 96,45, com 1 MEDIUM e 7 LOW, e o goal parado pela seção 8 do GOAL. O item 1 (DEL-R5-18, MEDIUM) está **FECHADO** em `d42f2db`; a numeração 2 a 8 é a da rodada 3 e 9 a 11 vêm da conferência extra. Os itens 3, 4, 5, 9 e 10 tocam `host-install.ts`; 4 e 5, `git-tracking.ts`; 6 e 7, `host-files.ts`: não paralelizar cada grupo.
 
 | # | Pri. | Achado | Arquivos | Critério de pronto |
 |---|------|--------|----------|--------------------|
-| 1 | P2 | DEL-R5-18 | `RUNBOOK` §6; `docs/guides/agent-hosts.md` (Troubleshooting); `host-install.ts` (relatório do `uninstall`, se for por código) | Seguindo só o texto: instalar com `--enforce`, autorização `active`, renomear, desinstalar e reinstalar mantém o mesmo `scope` e o `enforce`; `SessionStart` injeta e `PreToolUse` não nega. Teste que executa esse roteiro e falha em `33d8397` |
+| 1 | — | ~~DEL-R5-18~~ **FECHADO** | `RUNBOOK` §6; `docs/guides/agent-hosts.md` (Troubleshooting); `host-install.ts` (relatório do `uninstall`, se for por código) | Seguindo só o texto: instalar com `--enforce`, autorização `active`, renomear, desinstalar e reinstalar mantém o mesmo `scope` e o `enforce`; `SessionStart` injeta e `PreToolUse` não nega. Teste que executa esse roteiro e falha em `33d8397` |
 | 2 | P3 | CODE-R5-21 | `tests/unit/` | Os três mutantes (marcar `omitted:` sem anúncio; sem prioridade para `authorization`; sem prazo de leitura) fazem um teste falhar |
 | 3 | P3 | CODE-R5-19 (= SPEC-R5-12) | `host-install.ts`; `provider-files.ts` | 101 arquivos sem `--enforce`: `status` traz `provider_files_over_limit`. Arquivos não lidos por tempo aparecem na telemetria |
 | 4 | P3 | DEL-R5-20 (= SPEC-R5-13) | `host-install.ts`; `git-tracking.ts` | Sem `git` no PATH: a mensagem diz "não verificável" e o que fazer; o primeiro `install` avisa ou recusa antes de escrever |
@@ -25,6 +25,9 @@
 | 6 | P3 | CODE-R5-18 | `host-files.ts` | Pasta sem permissão de escrita: o erro nomeia a permissão, não "another host operation"; corrida do lock continua sem erro cru |
 | 7 | P3 | CODE-R5-14 (resíduo) | `host-files.ts` | Um concorrente não apaga claim alheio (teste com a concorrência injetada), ou comentário corrigido e risco aceito no BUILD_REPORT |
 | 8 | P3 | SPEC-R5-11 | `DESIGN` linha 445 | A frase sobre `host_binary_changed` concorda com a linha 478 |
+| 9 | P3 | CODE-R5-22 | `host-install.ts`; `exit-codes.ts` | Projeto movido sem entrada reconhecida, pasta `sk-learn-experiments`: a saída do processo ainda permite recuperar escopo e `--enforce` (flags íntegras ou instrução de ler o manifesto antes de apagar) |
+| 10 | P3 | DEL-R5-21 | `host-install.ts`; guia; `RUNBOOK` §6; `security.md` | Relatório e texto avisam que as flags vêm de um manifesto achado na pasta e só valem se a pasta e os providers são seus |
+| 11 | P3 | DEL-R5-22 | `RUNBOOK` §6 | O bloco "cópia independente" manda repetir `--enforce` se `reinstall_with` o trouxe |
 
 ## Rodada 2 (histórico: 13 fechados; CODE-R5-14 parcial, reaberto no item 7 acima)
 

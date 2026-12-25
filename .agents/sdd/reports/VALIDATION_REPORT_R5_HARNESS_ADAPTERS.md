@@ -8,25 +8,25 @@
 |-----------|-------|
 | Feature | R5-HARNESS-ADAPTERS |
 | Generated At | 2026-12-24 |
-| Rodada atual | 3 de 3, a última (SHA `33d8397`) |
-| Validation Score | **96,58/100** (cinco dimensões); 96,45/100 (três crews) |
-| Verdict | **CONDITIONAL** |
-| Recommended Artifact | `ROADMAP_R5_HARNESS_ADAPTERS.md` |
+| Rodada atual | Conferência extra, pós-rodada 3, autorizada pelo usuário (SHA `d42f2db`) |
+| Validation Score | **96,48/100** (cinco dimensões); 96,25/100 (três crews) |
+| Verdict | **PASS** |
+| Recommended Artifact | `RUNBOOK_R5_HARNESS_ADAPTERS.md` |
 | Gate Owner | CouncilCrew |
 | Source Artifacts | `DEFINE_R5_HARNESS_ADAPTERS.md`, `DESIGN_R5_HARNESS_ADAPTERS.md`, `BUILD_REPORT_R5_HARNESS_ADAPTERS.md` |
 
 ## Executive Summary
 
-A rodada 3 está **CONDITIONAL**: zero CRITICAL e zero HIGH, as cinco dimensões acima de 90 e todos os AT com prova, mas há **1 MEDIUM** aberto (DEL-R5-18) e 7 LOW. Dos 14 achados da rodada 2, 13 estão FECHADOS e 1 PARCIAL (CODE-R5-14). `verify`, `verify:pack` e `e2e:hosts` saíram com exit 0 no SHA avaliado. PASS exige zero MEDIUM, portanto **a validação não passou em 3 rodadas**. Pela seção 8 do GOAL, isso manda parar e relatar `BLOCKED` o goal, com a menor ação humana necessária (ver "Veredito da rodada 3"). `CONDITIONAL` é o veredito da Fase 3.5 pela tabela; a parada é consequência de processo da seção 8.
+O estado final é **PASS**: a conferência extra fechou o DEL-R5-18; há 0 CRITICAL, 0 HIGH, 0 MEDIUM e 10 LOW abertos, as cinco dimensões >= 90 e todos os AT com prova. A conferência está **além das 3 rodadas do plano** e foi autorizada pelo usuário: a rodada 3 terminou CONDITIONAL e parou o goal pela seção 8 do GOAL. A SpecCrew não voltou; a nota Spec é a da rodada 3 (`33d8397`). Ver "Conferência extra (pós-rodada 3)".
 
 | Decision Item | Result |
 |---------------|--------|
-| Production readiness | Condicional: corrigir o DEL-R5-18 |
-| Runbook eligibility | Não para o bloco "projeto movido" (§6) até a correção; o restante sim |
-| Roadmap eligibility | Sim |
-| Blocking issues | 0 CRITICAL, 0 HIGH; 1 MEDIUM impede o PASS |
+| Production readiness | Sim, com 10 LOW no backlog |
+| Runbook eligibility | Sim; o bloco "cópia independente" (§6) omite o `--enforce` (DEL-R5-22) |
+| Roadmap eligibility | Só como backlog dos LOW |
+| Blocking issues | Nenhum |
 
-As seções "Rodada 1" e "Rodada 2" são histórico: notas, veredito e cobertura são dos SHAs `01a24c5` e `7e7b6d7`. A coluna "Situação" da rodada 2 é a do fim daquela rodada; a situação atual está na "Rodada 3".
+As seções "Rodada 1", "Rodada 2" e "Rodada 3" são histórico: notas, veredito e cobertura são dos SHAs `01a24c5`, `7e7b6d7` e `33d8397`. A coluna "Situação" da rodada 2 é a do fim daquela rodada. Resumo da rodada 3: CONDITIONAL, 96,58 (cinco dimensões), 96,45 (três crews), 1 MEDIUM (DEL-R5-18) e 7 LOW.
 
 ---
 
@@ -424,6 +424,139 @@ Era a última rodada. Pela seção 8 do GOAL ("a validação não passar em 3 ro
 
 ---
 
+## Conferência extra (pós-rodada 3)
+
+**Está além das 3 rodadas do plano.** O usuário a autorizou (`corrige`) depois que a rodada 3 parou o goal pela seção 8 do GOAL, restrita ao DEL-R5-18. Voltaram a CodeCrew e a DeliveryCrew; **a SpecCrew não voltou**.
+
+### SHA e gates
+
+SHA avaliado: `d42f2dbec6fdf30f54e712dd74704e30768a1e80`. Mudança desde a rodada 3: `git diff f4e819c..HEAD`, 7 arquivos, +336/-18 (código: só `src/application/host-install.ts`; 1 arquivo de teste novo; guia, `cli.md`, RUNBOOK, DESIGN e BUILD_REPORT). A CouncilCrew não rodou os gates; os números vêm dos logs em `validate-r3x/`.
+
+| Gate | Resultado real |
+|------|----------------|
+| `npm run verify` | exit 0: 62 arquivos, 791 testes; `hook run` a frio no run-gate: claude 266, codex 264, copilot 260, antigravity 306 ms |
+| `npm run verify:pack` | exit 0: 388 arquivos, 15 schemas, 15/15 grupos de CLI, 24 smokes |
+| `npm run e2e:hosts` | exit 0: 4 hosts PASS |
+| — claude 2.1.358 | 32/32, 3 chamadas; install-proof PASS |
+| — codex 0.172.0 | 32/32, 3 chamadas; install-proof PASS |
+| — copilot 1.0.129 | 48/48, 2 chamadas; install-proof PASS (compactação só em host-stub) |
+| — antigravity 1.6.4 | 32/32, 3 chamadas; install-proof PASS |
+| Arquivos globais de hooks | SHA-256 iguais antes e depois (`digests.diff` vazio); nenhum hook do Aether no repositório |
+
+### DEL-R5-18: **FECHADO**
+
+Reprodução da CouncilCrew com `dist/cli/bin.js`, host claude falso (`.cmd` que responde 2.1.358), HOME/USERPROFILE falsos, em `validate-r3x/council/repro.mjs`. O efeito foi medido executando os argumentos gravados no arquivo do host.
+
+| Passo | Resultado |
+| :--- | :--- |
+| `install --enforce` + providers, autorização `active` | injeta, sem `deny` |
+| renomear; `install` puro | exit 6; manda rodar `uninstall` primeiro |
+| `uninstall --json` | exit 0, `edited`, `enforce: true`, `reinstall_with: --workspace local --project orig-64fd1d1e --role builder --enforce` |
+| `install` com essas flags | mesmo escopo, `enforce_active: true`, injeta, sem `deny` |
+| controle: `install --enforce` sem flags de escopo | escopo `renamed-b79bc0b0`, `authorization_out_of_scope`, sem injeção, `deny` (o defeito original) |
+| renomear sem `--enforce` | mesmo roteiro: injeta, sem `deny` |
+
+`npx vitest run tests/integration/host-moved-project.test.ts`: 41/41. O critério do item 1 do ROADMAP pedia um teste que falha em `33d8397`: o BUILD_REPORT registra 38 de 41 vermelhos com o `src` de `f4e819c`; não refiz. CodeCrew (claude) e DeliveryCrew (4 hosts, com e sem `--enforce`) chegaram a FECHADO por reprodução própria.
+
+### Achados novos
+
+3 achados, todos LOW. As duas crews usaram `DEL-R5-21`: fica o da DeliveryCrew; o da CodeCrew passa a `DEL-R5-22`. Nenhum dos 7 LOW da rodada 3 foi agravado de forma material.
+
+| ID | Severidade | arquivo:linha | Cenário | Conferência da CouncilCrew | Correção | Origem |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| CODE-R5-22 | LOW | `src/application/host-install.ts:727-731`; `redactMessage` em `src/contracts/exit-codes.ts` | Projeto movido **sem entrada reconhecida**, em pasta cujo nome casa com o padrão de chave `sk-` + 20 caracteres (`sk-learn-experiments`, `app-sk-translation-service-backend`): a mensagem sai `--project [REDACTED_KEY]`. O guia e o runbook mandam copiar as flags e apagar o manifesto | Reproduzido nos dois nomes; `install` com o valor mutilado sai 2 (`Invalid project_id`). `task-translation-…` sai íntegro | Se `redactMessage(flags) !== flags`, mandar ler `scope` e `enforce` no manifesto antes de apagar; testar passando por `formatProcessError` | CodeCrew |
+| DEL-R5-21 | LOW | `src/application/host-install.ts:654-662`, `:702`; guia; RUNBOOK §6; `docs/reference/security.md:61` | Pasta de terceiro sem Git, com manifesto de outra máquina e providers do mesmo escopo: seguir o procedimento faz adotar o escopo alheio | Reproduzido: `uninstall` dá `manifest_only` com `--project their-scope --enforce`; o `install` com elas injeta o handoff alheio e aplica a revogação alheia, avisando só `enforce_trust_unverified` | Aviso no texto e no relatório: as flags vêm de um manifesto achado na pasta; usar só se a pasta e `.aether/providers/` são suas | DeliveryCrew |
+| DEL-R5-22 | LOW | `RUNBOOK_R5_HARNESS_ADAPTERS.md:96` | Cópia independente de um projeto com `--enforce`, seguindo ao pé da letra o bloco do runbook: a cópia fica sem bloqueio e sem aviso `enforce_removed` (o manifesto já saiu) | Reproduzido: `uninstall` diz `enforce: true`; a cópia fica `enforce: false`, revogada sem `deny`; a origem segue negando. O guia (`agent-hosts.md`) diz "keep `--enforce`" | Acrescentar "mais `--enforce` se `reinstall_with` o trouxe" | CodeCrew (lá, DEL-R5-21) |
+
+### Severidade
+
+Só pelas definições da rubrica (MEDIUM: defeito real em cenário plausível, ou AT sem prova efetiva; LOW: melhoria, borda improvável, texto, estilo; CRITICAL inclui "execução indevida" e "bloqueado por engano em uso normal").
+
+- **DEL-R5-21 é LOW.** Examinei MEDIUM. Exige, juntos: pasta recebida por fora do Git (o `.aether/.gitignore` exclui `hosts/`; manifesto rastreado é recusado) com o manifesto de outra máquina; o usuário instalar o Aether nela; esbarrar no exit 6 e seguir o roteiro de "projeto movido" numa pasta que ele não moveu; e executar um comando com o nome de projeto alheio à vista. O acréscimo real é só a **injeção**: controle sem o manifesto, com os mesmos providers e `install --enforce`, já dá `deny` em tudo (escopo divergente), sem injeção. O bloco injetado é marcado como não confiável, `security.md:52-53` já manda olhar o `.aether/` de um repositório alheio, e quem controla a pasta controla outros arquivos que o agente lê. É borda improvável. Ressalva: a frase de `security.md:61` sobre pasta sem Git não menciona as flags; e, numa cópia legítima de um colega, herdar o escopo é o efeito desejado.
+- **CODE-R5-22 é LOW.** Examinei MEDIUM. Exige três condições: nome de pasta com `sk-` em início de palavra seguido de 20 ou mais caracteres, projeto movido, e nenhuma entrada do Aether reconhecida no arquivo do host. A falha é ruidosa (o `install` recusa o valor; não troca o escopo em silêncio) e o escopo continua nos providers. No caminho normal (relatório em stdout) o valor sai íntegro. É borda improvável.
+- **DEL-R5-22 é LOW.** O precedente DEL-R5-08 (rodada 1, MEDIUM) era do mesmo tipo, mas no caminho rotineiro (atualização do host, §5) e sem nenhuma menção às flags. Aqui é a variante "cópia independente" de um projeto com bloqueio, só no RUNBOOK; o parágrafo anterior da mesma seção trata do `--enforce`, o relatório do `uninstall` mostra `enforce: true` e o guia do usuário está certo. É omissão de texto em borda.
+
+### Notas por crew
+
+| Crew | Peso | Nota | Itens | Origem |
+|------|:---:|:---:|-------|--------|
+| SpecCrew | 40% | 98 | objetivo 24/25; requisitos 35/35; ATs 25/25; bordas 14/15 | rodada 3 (`33d8397`); não voltou |
+| CodeCrew | 35% | 93 | aderência 29/30; caminho crítico 24/25; tipagem/erros 22/25; testes 18/20 | conferência extra |
+| DeliveryCrew | 25% | 98 | Segurança 98 (25+24+24+25); Operação 98 (29+24+25+20) | conferência extra, com um ajuste da CouncilCrew |
+
+Spec vem da rodada 3 porque a mudança não altera requisito nem AT: `git diff 33d8397..HEAD` é vazio em `DEFINE_R5_HARNESS_ADAPTERS.md` e em `contracts/`; em `tests/` há só um arquivo **adicionado**; o DESIGN ganha um parágrafo que descreve campos novos do relatório de `uninstall`.
+
+Descontos frente à rodada 3:
+
+- Tipagem/erros 23 -> 22: CODE-R5-22 (-1).
+- Segurança, payload não confiável 25 -> 24: DEL-R5-21 (-1).
+- Operação, runbook 26 -> 30 com o DEL-R5-18 fechado (+4), depois 29 por DEL-R5-22 (-1). A DeliveryCrew não viu o DEL-R5-22 e dera 30/30 e 99; **é o único ajuste da CouncilCrew**.
+
+### Notas por dimensão
+
+| Dimensão | Peso | Nota | Gate (>= 90) |
+|----------|:---:|:---:|:---:|
+| Spec | 0,30 | 98 | sim |
+| Code | 0,25 | 93 | sim |
+| Arquitetura (29/30) | 0,20 | 96,67 | sim |
+| Segurança | 0,15 | 98 | sim |
+| Operação | 0,10 | 98 | sim |
+
+### Conta (comando e saída)
+
+```bash
+node -e '
+const s=24+35+25+14,c=29+24+22+18,seg=25+24+24+25,op=29+24+25+20,d=seg*0.6+op*0.4,a=29/30*100;
+console.log(`Spec = 24+35+25+14 = ${s} (rodada 3, 33d8397)\nCode = 29+24+22+18 = ${c}\nSeguranca = 25+24+24+25 = ${seg}; Operacao = 29+24+25+20 = ${op}\nDelivery = ${seg}*0.60 + ${op}*0.40 = ${d.toFixed(2)}\nArquitetura = 29/30*100 = ${a.toFixed(2)}\nTres crews = ${s}*0.40 + ${c}*0.35 + ${d.toFixed(2)}*0.25 = ${(s*.4+c*.35+d*.25).toFixed(2)}\nCinco dimensoes = ${s}*0.30 + ${c}*0.25 + ${a.toFixed(2)}*0.20 + ${seg}*0.15 + ${op}*0.10 = ${(s*.3+c*.25+a*.2+seg*.15+op*.1).toFixed(2)}`)'
+```
+
+```text
+Spec = 24+35+25+14 = 98 (rodada 3, 33d8397)
+Code = 29+24+22+18 = 93
+Seguranca = 25+24+24+25 = 98; Operacao = 29+24+25+20 = 98
+Delivery = 98*0.60 + 98*0.40 = 98.00
+Arquitetura = 29/30*100 = 96.67
+Tres crews = 98*0.40 + 93*0.35 + 98.00*0.25 = 96.25
+Cinco dimensoes = 98*0.30 + 93*0.25 + 96.67*0.20 + 98*0.15 + 98*0.10 = 96.48
+```
+
+### Achados abertos
+
+10 itens: 0 CRITICAL, 0 HIGH, 0 MEDIUM, **10 LOW** (7 da rodada 3, detalhados na tabela dela, e 3 novos).
+
+| ID | Severidade | Resumo |
+| :--- | :--- | :--- |
+| CODE-R5-14 (resíduo) | LOW | claim de lock órfão pode ser apagado por concorrente |
+| CODE-R5-18 | LOW | falta de permissão em `.aether/hosts` aparece como "outra operação em andamento" |
+| CODE-R5-19 (= SPEC-R5-12) | LOW | acima de 100 arquivos de provider, aviso e telemetria incompletos |
+| CODE-R5-21 | LOW | três comportamentos sem teste |
+| CODE-R5-22 | LOW | flags redigidas na mensagem de erro |
+| DEL-R5-19 (inclui CODE-R5-20) | LOW | contornos da guarda do manifesto (`/proc` e variáveis `GIT_*`) |
+| DEL-R5-20 (= SPEC-R5-13) | LOW | `.git` sem `git` no PATH: mensagem de "corrompido" |
+| DEL-R5-21 | LOW | o roteiro adota o escopo de manifesto que veio com a pasta |
+| DEL-R5-22 | LOW | RUNBOOK §6, cópia independente sem `--enforce` |
+| SPEC-R5-11 | LOW | frase do DESIGN sobre `host_binary_changed` |
+
+### O que não foi verificado
+
+Nenhum host real nesta conferência. A CouncilCrew reproduziu à mão só o claude; codex, copilot e antigravity por teste (41/41) e pelo parecer da DeliveryCrew. Linux, macOS, SMB, mover entre volumes, `--scope user`, shim real do `npm link`, o `node -e` do RUNBOOK §8, mutantes (só a CodeCrew rodou), latência, suíte completa e gates (só logs), digests globais (só pelo log). A SpecCrew não reavaliou o SHA `d42f2db`; os 55 AT com prova vêm da rodada 3.
+
+### Veredito
+
+**PASS.** Zero CRITICAL, HIGH e MEDIUM; as cinco dimensões >= 90; todos os AT com prova (55, da rodada 3, sem AT alterado). Os 10 LOW vão para o backlog do SHIPPED. Este PASS foi obtido **fora do limite de 3 rodadas do plano**, numa conferência extra autorizada pelo usuário.
+
+---
+
+## Gate Criteria (conferência extra)
+
+| Gate | Pass Condition | Result | Evidence |
+|------|----------------|--------|----------|
+| Specification alignment | Requisitos atendidos | PASSOU | 98 (rodada 3); diff sem requisito nem AT alterado |
+| Architecture fidelity | Segue o DESIGN | PASSOU | 96,67 |
+| Code quality | Lint, tipos, testes, manutenção | PASSOU | 93; só LOW |
+| Security and DevOps | Sem defeito de segurança acima de LOW | PASSOU | 98 |
+| Production readiness | Rollback e diagnóstico corretos | PASSOU | 98; DEL-R5-18 fechado |
+
 ## Gate Criteria (rodada 3)
 
 | Gate | Pass Condition | Result | Evidence |
@@ -464,17 +597,17 @@ Nenhum aberto. O CRITICAL da rodada 1 (DEL-R5-01) está fechado.
 |---------------|-----------------|--------|-------|
 | Requirements | `DEFINE_R5_HARNESS_ADAPTERS.md` | Presente | 55 REQ, 55 AT |
 | Architecture | `DESIGN_R5_HARNESS_ADAPTERS.md` | Presente | Linha 445 a corrigir (SPEC-R5-11) |
-| Build output | `BUILD_REPORT_R5_HARNESS_ADAPTERS.md` | Presente | Seção "Correções da rodada 2" |
-| Code tree | `git diff master...HEAD` | 226 arquivos, +23079/-363 | Nada faltando |
-| Pareceres | SpecCrew, CodeCrew, DeliveryCrew | Presentes | Pastas temporárias `validate-r1` a `validate-r3` da sessão; reproduções em `validate-r3/council` |
+| Build output | `BUILD_REPORT_R5_HARNESS_ADAPTERS.md` | Presente | Seções "Correções da rodada 2" e "Correção pós-rodada 3" |
+| Code tree | `git diff master...HEAD` | 226 arquivos, +23079/-363 | Nada faltando (medido na rodada 3) |
+| Pareceres | SpecCrew, CodeCrew, DeliveryCrew | Presentes | Pastas temporárias `validate-r1` a `validate-r3x` da sessão; reprodução da conferência extra em `validate-r3x/council` |
 
 ## Follow-up Actions
 
 | Priority | Action | Exit Criteria |
 |----------|--------|---------------|
-| P2 | DEL-R5-18 | Zero MEDIUM, conferido; depende de decisão do usuário (seção 8 do GOAL) |
-| P3 | 7 LOW | Corrigir ou levar ao backlog do SHIPPED |
+| — | Fase 4 (ship) | Conforme o GOAL, com `e2e:hosts` e gates no commit final |
+| P3 | 10 LOW | Backlog do SHIPPED, ou correção |
 
 ## Audit Notes
 
-Estado atual: retrato do SHA `33d8397` (rodada 3); as rodadas 1 (`01a24c5`) e 2 (`7e7b6d7`) ficam como histórico. A CouncilCrew não alterou código, não fez commit, não rodou os gates nem chamou host real; do repositório só escreveu este relatório e o ROADMAP.
+Estado atual: SHA `d42f2db` (conferência extra); as rodadas 1 (`01a24c5`), 2 (`7e7b6d7`) e 3 (`33d8397`) ficam como histórico. Na conferência extra a CouncilCrew não alterou código, não fez commit, não rodou `verify`, `verify:pack` nem `e2e:hosts` e não chamou host real; do repositório só escreveu este relatório e o ROADMAP.

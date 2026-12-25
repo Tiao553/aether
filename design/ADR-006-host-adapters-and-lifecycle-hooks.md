@@ -3,11 +3,11 @@
 | Atributo | Valor |
 | :--- | :--- |
 | **ID** | `ADR-006` |
-| **Status** | `PROPOSED` (vira `ACCEPTED` no ship do R5) |
+| **Status** | `ACCEPTED` (`2026-12-24`, ship do R5) |
 | **Date** | `2026-12-24` |
 | **Round** | `R5-HARNESS-ADAPTERS` |
 | **Deciders** | `design-agent`, sobre a direção do orquestrador |
-| **Evidência** | `tests/fixtures/hosts/<host>/<versão>/CAPTURE.md`; [CAPABILITY_MATRIX_HOSTS.md](CAPABILITY_MATRIX_HOSTS.md); [DESIGN](../.agents/sdd/features/DESIGN_R5_HARNESS_ADAPTERS.md) |
+| **Evidência** | `tests/fixtures/hosts/<host>/<versão>/CAPTURE.md`; [CAPABILITY_MATRIX_HOSTS.md](CAPABILITY_MATRIX_HOSTS.md); [DESIGN](../.agents/sdd/archive/R5-HARNESS-ADAPTERS/DESIGN_R5_HARNESS_ADAPTERS.md) |
 
 ## Contexto
 
@@ -25,7 +25,7 @@ O Aether admite contexto, descarrega saídas e grava checkpoints, mas nenhum hos
 8. **Sem daemon, sem LLM, sem dependência nova.**
 9. **Em `pre.model` o Aether só observa, em todos os hosts.** Nota e reinjeção pendentes ficam guardadas para o próximo `pre.prompt` ou `session.start`.
 10. **Arquivos de provider são lidos um a um.** Um arquivo quebrado é ignorado e nomeado na telemetria; qualquer autorização legível e válida decide; enquanto algum arquivo está ignorado, nenhuma remoção é anunciada.
-11. **Nenhum executável vem do diretório atual:** `taskkill` e `cmd.exe` por caminho em `System32`, demais binários resolvidos no `PATH`, filhos com `NoDefaultCurrentDirectoryInExePath=1`. No comando instalado, Claude, Copilot e Antigravity já usavam o node por caminho absoluto; o Codex passa a usar também no Windows, porque o `cmd.exe` (fallback dele) pega um `node.exe` do diretório atual antes do `PATH`. Provado localmente em `powershell` 5.1, `pwsh` 7 e `cmd` com a linha literal; se o `cmd` receber a linha reescapada (`\"`), nem a forma antiga nem a nova rodam. **O E2E nativo do Codex precisa confirmar a forma nova.** Risco residual: o comando de restauração no ponteiro continua `node "<bin.js>"` (o shell do modelo é desconhecido; em Git Bash a forma absoluta quebraria).
+11. **Nenhum executável vem do diretório atual:** `taskkill` e `cmd.exe` por caminho em `System32`, demais binários resolvidos no `PATH`, filhos com `NoDefaultCurrentDirectoryInExePath=1`. No comando instalado, Claude, Copilot e Antigravity já usavam o node por caminho absoluto; o Codex passa a usar também no Windows, porque o `cmd.exe` (fallback dele) pega um `node.exe` do diretório atual antes do `PATH`. Provado localmente em `powershell` 5.1, `pwsh` 7 e `cmd` com a linha literal; se o `cmd` receber a linha reescapada (`\"`), nem a forma antiga nem a nova rodam. O E2E nativo do Codex confirmou a forma nova em `7e7b6d7`. Risco residual: o comando de restauração no ponteiro continua `node "<bin.js>"` (o shell do modelo é desconhecido; em Git Bash a forma absoluta quebraria).
 
 ## Alternativas Rejeitadas
 

@@ -10,7 +10,7 @@
 | **Orquestrador** | Opus 5.6 (`claude-opus-5-6`) |
 | **Agentes de execução e validação** | Sonnet 5.6 (`model: "sonnet"` em toda chamada da ferramenta Agent), para economizar |
 | **Data do plano** | `2026-12-24` |
-| **Status** | `Ready for Define` |
+| **Status** | `✅ Shipped` |
 
 ---
 
@@ -30,7 +30,7 @@ O round termina no `/ship` do AgentSpec (Fase 4): artefatos arquivados, commit e
 | :--- | :--- | :--- |
 | Os 4 hosts estão instalados: Claude Code `2.1.358`, Codex `0.172.0`, Copilot CLI `1.0.129`, Antigravity `agy 1.5.32` | `--version` de cada um | O teste nativo é possível nesta máquina |
 | Os 4 têm modo headless: `claude -p`, `codex exec`, `copilot -p`, `agy -p` | `--help` de cada um | O E2E pode ser automatizado. Login e cota ainda não foram testados |
-| O Claude Code troca a saída de ferramentas com `hookSpecificOutput.updatedToolOutput` | Documentação oficial de hooks | [CAPABILITY_MATRIX_HOSTS.md](../../../design/CAPABILITY_MATRIX_HOSTS.md) está defasada: registra só `OBS + INJ` em `post.tool` |
+| O Claude Code troca a saída de ferramentas com `hookSpecificOutput.updatedToolOutput` | Documentação oficial de hooks | [CAPABILITY_MATRIX_HOSTS.md](../../../../design/CAPABILITY_MATRIX_HOSTS.md) está defasada: registra só `OBS + INJ` em `post.tool` |
 | O Copilot também carrega hooks do `.claude/settings.json` do repositório | `copilot help hooks` | Instalar nos dois hosts pode disparar o mesmo evento duas vezes |
 | No Claude Code, exit `2` de um hook bloqueia a ação. No Copilot, `preToolUse` que falha nega a chamada | Documentação e `copilot help hooks` | O exit `2` do Aether (`INVALID_SCHEMA_OR_ARGS`) bloquearia o usuário por engano |
 | O Codex exige confiança registrada para rodar hooks | `codex exec --help` (`--dangerously-bypass-hook-trust`) | Instalar não basta; `status` precisa mostrar que falta a confiança |
@@ -258,7 +258,7 @@ claude --model claude-opus-5-6 --permission-mode auto
 Cole:
 
 ```text
-/goal Entregue o round R5-HARNESS-ADAPTERS do Aether de ponta a ponta, do define ao ship do AgentSpec, seguindo .agents/sdd/features/GOAL_R5_HARNESS_ADAPTERS.md. Leia esse arquivo inteiro antes de agir e de novo após cada compactação. As decisões da seção 3 estão fechadas e os limites da seção 7 valem sempre.
+/goal Entregue o round R5-HARNESS-ADAPTERS do Aether de ponta a ponta, do define ao ship do AgentSpec, seguindo .agents/sdd/archive/R5-HARNESS-ADAPTERS/GOAL_R5_HARNESS_ADAPTERS.md. Leia esse arquivo inteiro antes de agir e de novo após cada compactação. As decisões da seção 3 estão fechadas e os limites da seção 7 valem sempre.
 
 COMO TRABALHAR
 Você é o orquestrador. Use a ferramenta Agent para executar cada fase com subagentes general-purpose e model "sonnet" em toda chamada, inclusive nas crews de validação. Autorizo os subagentes previstos no plano, inclusive em paralelo. Cada um lê primeiro a persona e a skill indicadas na seção 4 e recebe escopo, arquivos que pode alterar, critérios de aceite e formato de retorno. Confira o resultado no disco; relato de subagente não é prova. Avance entre fases e chunks sem pedir aprovação quando o gate passar.

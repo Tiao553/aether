@@ -521,7 +521,7 @@ describe('documents', () => {
   });
 
   it('DEL-R5-16: the runbook covers the reasons the hook emits', () => {
-    const symptoms = section(read('.agents/sdd/reports/RUNBOOK_R5_HARNESS_ADAPTERS.md'), '## 3.', '## 4.');
+    const symptoms = section(read('.agents/sdd/archive/R5-HARNESS-ADAPTERS/RUNBOOK_R5_HARNESS_ADAPTERS.md'), '## 3.', '## 4.');
     for (const reason of [
       'provider_skipped',
       'authorization_unreadable',
@@ -534,7 +534,7 @@ describe('documents', () => {
   });
 
   it('SPEC-R5-10: the DESIGN lists every status field', () => {
-    const status_ = section(read('.agents/sdd/features/DESIGN_R5_HARNESS_ADAPTERS.md'), '### `status`', '## Data Flow');
+    const status_ = section(read('.agents/sdd/archive/R5-HARNESS-ADAPTERS/DESIGN_R5_HARNESS_ADAPTERS.md'), '### `status`', '## Data Flow');
     expect(status_).toContain('proven_versions');
     expect(status_).toContain('UNKNOWN`, quando o host não pôde ser verificado');
   });

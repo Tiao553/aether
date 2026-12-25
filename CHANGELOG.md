@@ -6,14 +6,25 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 ## [Unreleased]
 
+## [0.6.0-r5] - 2026-12-24
+
 ### Added
 
+- **Round 5 (`R5-HARNESS-ADAPTERS`), Onda 2 (integração com hosts):** tags `r5-harness-adapters` / `v0.6.0-r5`. A validação não passou nas 3 rodadas do plano; o veredito `PASS` (`96,48/100`, cinco dimensões) veio de uma conferência extra autorizada pelo usuário, sem a SpecCrew, em `d42f2db`, com `10` LOW abertos (`9` após a correção de texto do DEL-R5-22).
+- Hooks de ciclo de vida para Claude Code `2.1.358`, Codex `0.172.0`, GitHub Copilot CLI `1.0.129` e Antigravity `1.6.4`, provados só nessas versões, em Windows 11 e modo headless. Em outra versão o Aether injeta e aponta, sem bloquear nem trocar saída.
+- Comandos `aether host detect|plan|install|status|uninstall` (instalação reversível, escopo de projeto por padrão, `--enforce` opcional) e `aether hook run`, que sai sempre com `0`.
+- 15º contrato, `aether.HostIntegrationManifest/v1`; os `14` anteriores não mudaram.
+- `npm run e2e:hosts` (hosts reais, no máximo 3 chamadas por host, fora do `verify` e do CI).
+- Guia `docs/guides/agent-hosts.md`, `design/ADR-006-host-adapters-and-lifecycle-hooks.md` e artefatos SDD em `.agents/sdd/archive/R5-HARNESS-ADAPTERS/`.
 - Filme de um minuto no README, com capa clicável que abre o [vídeo no YouTube](https://youtu.be/35fOmo_ElWE).
 - Licença MIT (`LICENSE` e campo `license` no `package.json`).
 - `THIRD_PARTY_NOTICES.md` com os projetos de terceiros e suas licenças, incluindo os avisos de copyright das gramáticas WASM redistribuídas no pacote.
 
 ### Changed
 
+- Versão da CLI elevada de `0.5.0` para `0.6.0`; `manifest.yaml` registra `commands.active_r5` e o 15º contrato.
+- Itens herdados do R3: avisos de seed de telemetria deixam de ser descartados em `benchmark run` (`SPEC-02`; não aparecem com `--comparative`), truncamento por tokens unificado (`CODE-R3-02`) e checagem de caminho consolidada (`CODE-R3-04`). `DEL-R3-02`, `DEL-R3-03` e `DEL-R3-05` são irrecuperáveis e não foram declarados corrigidos.
+- O Aether lê o Git sem lock opcional (`GIT_OPTIONAL_LOCKS=0`).
 - README e documentação em `docs/` reescritos em inglês e reorganizados por seções (conceitos, primeiros passos, referência, guias e projeto), com definições dos termos no primeiro uso.
 - Documentação condensada em torno de uma única sessão de exemplo, com 16 visuais SVG, uma cena por página principal, baseados em saídas reais ou rotulados como ilustração, e comandos no formato `aether ...` em vez de `node dist/cli/bin.js`.
 - Página de arquitetura reescrita a partir do percurso de um comando, com a tabela de ports e a estrutura de `.aether/`. A contagem de tokens ganhou página própria, com exemplo, gráfico de erro e recomendações de uso.

@@ -131,7 +131,7 @@ describe('DEL-R5-15 and 16: the commands the documents print', () => {
 
   it.each([
     'docs/guides/agent-hosts.md',
-    '.agents/sdd/reports/RUNBOOK_R5_HARNESS_ADAPTERS.md',
+    '.agents/sdd/archive/R5-HARNESS-ADAPTERS/RUNBOOK_R5_HARNESS_ADAPTERS.md',
   ])('every `contracts validate` of %s runs as written', (document) => {
     const commands = [...readFileSync(join(PACKAGE_ROOT, document), 'utf8').matchAll(/aether contracts validate ([^`\n|]+)/g)];
     expect(commands.length).toBeGreaterThan(0);

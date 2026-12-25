@@ -1,6 +1,6 @@
 # RUNBOOK: R5 Harness Adapters
 
-> Operação dos hooks do Aether em Claude Code, Codex, Copilot CLI e Antigravity. Instalação e uso: [`docs/guides/agent-hosts.md`](../../../docs/guides/agent-hosts.md). Os comandos rodam na raiz do **projeto do usuário**, nunca neste repositório.
+> Operação dos hooks do Aether em Claude Code, Codex, Copilot CLI e Antigravity. Instalação e uso: [`docs/guides/agent-hosts.md`](../../../../docs/guides/agent-hosts.md). Os comandos rodam na raiz do **projeto do usuário**, nunca neste repositório.
 
 ## 1. Fatos que orientam o diagnóstico
 
@@ -93,7 +93,7 @@ aether host install --host <id> <flags de reinstall_with>
 O `uninstall` retira só as entradas que o próprio Aether escreveria (aviso `manifest_root_mismatch`), sem restaurar nada do manifesto. Entrada editada por você fica (`modified_entry_kept`): apagar à mão. Se nenhuma for reconhecida, ele sai com `6` e a mensagem termina com `reinstall_with`: **copiar as flags**, seguir o passo 1 da §8, apagar o manifesto e instalar com elas.
 
 - **Já desinstalou (ou reinstalou sem as flags):** o escopo antigo está no campo `scope` dos arquivos de `.aether/providers/`. Rodar `install` com os três valores em `--workspace`, `--project` e `--role`, mais `--enforce` se usava (os providers não registram isso).
-- **Cópia que deve ser independente:** `uninstall` na cópia, `install` com um `--project` novo e ajustar o `scope` de todos os arquivos de `.aether/providers/` da cópia.
+- **Cópia que deve ser independente:** `uninstall` na cópia, `install` com um `--project` novo (mais `--enforce`, se `reinstall_with` o trouxe) e ajustar o `scope` de todos os arquivos de `.aether/providers/` da cópia.
 
 ## 7. Rollback
 

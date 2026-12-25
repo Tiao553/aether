@@ -1,5 +1,5 @@
 name: aether
-cli_version: 0.5.0
+cli_version: 0.6.0
 ecosystem: olimpo
 contract_standard: r05.local.v1
 json_schema_draft: "https://json-schema.org/draft/2020-12/schema"

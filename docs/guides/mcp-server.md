@@ -89,7 +89,7 @@ aether mcp serve --read-only --workspace ws-01 --project proj-a --root tests/fix
 Three replies come back, one JSON line each. The notification gets none, because it has no `id`. The first reply starts like this:
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"aether-mcp-readonly","version":"0.5.0"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"aether-mcp-readonly","version":"0.6.0"}}}
 ```
 
 The server also speaks protocol versions `2025-03-26` and `2024-11-05`. It exits when stdin closes. A message line can have up to 1 MiB.

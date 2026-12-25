@@ -12,7 +12,7 @@
 | **Baseline** | `v0.5.0-r3`; branch `r5-harness-adapters` (HEAD `7a4036a` na data do Define) |
 | **Alvo** | `v0.6.0-r5` |
 | **Plano** | [GOAL_R5_HARNESS_ADAPTERS.md](GOAL_R5_HARNESS_ADAPTERS.md) (prevalece sobre o AgentSpec onde a seção 4 diz) |
-| **Status** | `Designed` |
+| **Status** | `✅ Shipped` |
 | **Clarity Score** | `14/15` |
 
 ---
@@ -384,9 +384,10 @@ Nenhuma bloqueia o Design. C-01..C-13 e A-501..A-507 são entradas obrigatórias
 |---------|------|--------|---------|
 | 1.0 | `2026-12-24` | `define-agent` | Versão inicial |
 | 1.1 | `2026-12-24` | orquestrador | `REQ-555`/`AT-555`: leitura de Git sem lock opcional |
+| 1.2 | `2026-12-24` | `ship-agent` | Shipped and archived |
 
 ---
 
 ## Next Step
 
-**Ready for:** `/design .agents/sdd/features/DEFINE_R5_HARNESS_ADAPTERS.md`
+**Ready for:** `/design .agents/sdd/archive/R5-HARNESS-ADAPTERS/DEFINE_R5_HARNESS_ADAPTERS.md`

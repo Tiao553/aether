@@ -1,6 +1,6 @@
 {
   "name": "@olimpo/aether",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "CLI determinística de Context Engineering do ecossistema Olimpo",
   "license": "MIT",
   "type": "module",

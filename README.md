@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/Tiao553/aether/actions/workflows/ci.yml"><img src="https://github.com/Tiao553/aether/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/Tiao553/aether/actions/workflows/docs.yml"><img src="https://github.com/Tiao553/aether/actions/workflows/docs.yml/badge.svg" alt="Docs" /></a>
-  <img src="https://img.shields.io/badge/version-0.5.0-22d3ee?style=flat" alt="Version 0.5.0" />
+  <img src="https://img.shields.io/badge/version-0.6.0-22d3ee?style=flat" alt="Version 0.6.0" />
   <img src="https://img.shields.io/badge/node-%3E%3D24.0.0-10b981?style=flat&logo=node.js&logoColor=white" alt="Node.js >= 24.0.0" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat" alt="MIT License" /></a>
 </p>
@@ -97,7 +97,7 @@ That is the shortened output. The session is now in `.aether/aether.db`.
 
 ## Use it with your agent
 
-In delivery for 0.6.0: hooks for Claude Code, Codex, GitHub Copilot CLI and Antigravity. After building, in your project:
+New in 0.6.0: hooks for Claude Code, Codex, GitHub Copilot CLI and Antigravity. After building, in your project:
 
 ```bash
 aether host install --host claude --json

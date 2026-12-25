@@ -235,7 +235,7 @@ describe('DEL-R5-18: the other uninstall and refusal reports', () => {
     },
   );
 
-  it.each(['docs/guides/agent-hosts.md', '.agents/sdd/reports/RUNBOOK_R5_HARNESS_ADAPTERS.md', 'docs/reference/cli.md'])(
+  it.each(['docs/guides/agent-hosts.md', '.agents/sdd/archive/R5-HARNESS-ADAPTERS/RUNBOOK_R5_HARNESS_ADAPTERS.md', 'docs/reference/cli.md'])(
     '%s names the field that keeps the scope',
     async (document) => {
       await sandbox('claude');

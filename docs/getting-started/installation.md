@@ -19,7 +19,7 @@ aether doctor --strict-compile
 ```json5
 {
   "status": "ok",                  // ready to use
-  "cli_version": "0.5.0",
+  "cli_version": "0.6.0",
   "node_version": "v24.19.0",
   "contracts": { "loaded": 15 }    // shortened: more fields follow
 }

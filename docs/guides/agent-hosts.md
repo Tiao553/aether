@@ -2,7 +2,7 @@
 
 Aether can plug into four coding agents through their lifecycle hooks: **Claude Code**, **Codex**, **GitHub Copilot CLI** and **Antigravity** (`agy`). One command installs the hooks in a project, and one command removes them.
 
-This is in delivery for version 0.6.0. It works from a build of this repository.
+Available since version 0.6.0. Aether is not on npm, so it runs from a build of this repository.
 
 ## What you get
 
@@ -46,7 +46,7 @@ npm link
 aether --version
 ```
 
-If you prefer a copy that does not depend on the repository folder, run `npm pack` instead of `npm link`, then `npm install -g ./olimpo-aether-0.5.0.tgz`.
+If you prefer a copy that does not depend on the repository folder, run `npm pack` instead of `npm link`, then `npm install -g ./olimpo-aether-0.6.0.tgz`.
 
 The hooks store the **full path** of `node` and of Aether's `bin.js`. If you move the repository, upgrade Node.js or switch Node versions, run `aether host install` again.
 

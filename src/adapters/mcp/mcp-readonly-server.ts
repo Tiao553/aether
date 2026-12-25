@@ -181,7 +181,7 @@ export class McpReadOnlyServer {
     this.timeoutMsCap = timeoutMsCap;
 
     this.packageRoot = options.packageRoot ?? resolvePackageRoot();
-    this.serverVersion = options.serverVersion ?? '0.5.0';
+    this.serverVersion = options.serverVersion ?? '0.6.0';
     this.tokenCounter = options.tokenCounter ?? new CalibratedLexicalTokenCounter();
     this.injectedCodeProvider = options.codeProvider;
     this.cachedValidator = options.validator;

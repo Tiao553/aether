@@ -10,10 +10,10 @@
 | **Date** | `2026-12-24` |
 | **Author** | `design-agent` |
 | **DEFINE** | [DEFINE_R5_HARNESS_ADAPTERS.md](./DEFINE_R5_HARNESS_ADAPTERS.md) |
-| **ADR** | [ADR-006](../../../design/ADR-006-host-adapters-and-lifecycle-hooks.md) (`PROPOSED`) |
-| **Capacidades** | [CAPABILITY_MATRIX_HOSTS.md](../../../design/CAPABILITY_MATRIX_HOSTS.md) |
+| **ADR** | [ADR-006](../../../../design/ADR-006-host-adapters-and-lifecycle-hooks.md) (`ACCEPTED` em `2026-12-24`) |
+| **Capacidades** | [CAPABILITY_MATRIX_HOSTS.md](../../../../design/CAPABILITY_MATRIX_HOSTS.md) |
 | **Evidência nativa** | `tests/fixtures/hosts/<host>/<versão>/CAPTURE.md` |
-| **Status** | `Ready for Build` |
+| **Status** | `✅ Shipped` |
 
 Versões provadas: Claude Code `2.1.358`, Codex `0.172.0`, Copilot CLI `1.0.129`, `agy` `1.5.32` na captura e `1.6.4` no E2E do adapter (Windows 11, Node `24.19.0`). Linux e macOS não têm prova nativa. O repositório não tem KB TypeScript/SQLite: os padrões vêm do código existente e das capturas.
 
@@ -761,7 +761,7 @@ Dono = agente. Chunks 0, 1, 2, 4, 5 são sequenciais; só o 3 é paralelo (3X = 
 | 85 | 5 | delivery | `docs/reference/security.md` | Modify | AT-537, AT-547 |
 | 86 | 5 | delivery | `docs/project/roadmap.md` | Modify | AT-547 |
 | 87 | 5 | delivery | `docs/project/decisions.md` | Modify | AT-547 |
-| 88 | 5 | delivery | `.agents/sdd/reports/RUNBOOK_R5_HARNESS_ADAPTERS.md` | Create | AT-547 |
+| 88 | 5 | delivery | `.agents/sdd/archive/R5-HARNESS-ADAPTERS/RUNBOOK_R5_HARNESS_ADAPTERS.md` | Create | AT-547 |
 | 89 | 5 | delivery | `design/CAPABILITY_MATRIX_HOSTS.md` | Modify | AT-541 |
 | 90 | 5 | delivery | `tests/unit/host-matrix.test.ts` | Create | AT-541, AT-545, AT-547 |
 | 91 | R1 | fix-b | `src/application/authorization-source.ts` | Create | rodada 1, itens 3, 4 |
@@ -1019,7 +1019,8 @@ Limites não cobertos: campos `powershell`/`bash` em `.claude` não são documen
 | 1.1 | `2026-12-24` | `build-agent` | Revisão independente do piloto (F1–F14): leitura do original pelo blob bruto, versão do host no hook (`runtimeVersion`, `host_binary`), ponteiro em vez de troca sem original ou sem versão provada, claim devolvido no prazo, `.gitignore`, `superseded_entries`, latência por evento. O schema do manifesto 15 ganhou `host_binary` (obrigatório) e `superseded_entries`; o texto em §Contrato é o resumo, o arquivo em `contracts/` é a fonte |
 | 1.2 | `2026-12-24` | `build-agent` | Correções da rodada 1 de validação: porta `host-files.ts`, tipos de capacidade no domínio, helpers comuns dos adapters, comando do Codex com `node` por caminho no Windows, fixtures do Antigravity 1.6.4, `enforce_active` igual ao que o hook faria |
 | 1.3 | `2026-12-24` | `build-agent` | Correções da rodada 2 de validação: `enforce_active` espelha o hook e a confiança, `removed:` sem supressão, autorizações lidas acima de 100 arquivos, leitor único de providers em `adapters/`, consulta ao Git que falha fechada e `uninstall` que não regrava conteúdo estranho |
+| 1.4 | `2026-12-24` | `ship-agent` | Shipped and archived |
 
 ## Next Step
 
-**Ready for:** `/build .agents/sdd/features/DESIGN_R5_HARNESS_ADAPTERS.md`
+**Ready for:** `/build .agents/sdd/archive/R5-HARNESS-ADAPTERS/DESIGN_R5_HARNESS_ADAPTERS.md`

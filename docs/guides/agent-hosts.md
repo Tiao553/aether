@@ -255,11 +255,29 @@ To read a stored output, use the path or the `restore:` command that Aether show
 | `status` warns `host_binary_changed` or `host_version_changed` | The host was updated. Run `aether host install` again |
 | `verified: false` | This host version is not proven: no blocking and no replacement |
 | `status` warns `broken_command` | Node.js or Aether moved. Run `aether host install` again |
-| `manifest_corrupt: root mismatch` | The project was moved or renamed. Run `aether host uninstall` for that host, then `aether host install` again with the same flags |
+| `manifest_corrupt: root mismatch` | The project was moved, renamed or copied. Follow [Moved, renamed or copied project](#moved-renamed-or-copied-project): a plain `install` would change the scope |
 | `manifest_corrupt: not verifiable with Git` | The folder has a `.git`, but Git is not on `PATH` or cannot read the repository (ownership, damaged index). Fix that and run the command again |
 | `uninstall` warns `previous_content_not_restored` | The saved copy of your settings does not match the file without Aether's entries, so only those entries were removed |
 | `install` fails with exit `6` | Another install is running, or the file holds Aether entries that the manifest does not know. Remove those entries by hand |
 | `install` fails with exit `2` | The host file is not valid JSON, is a link, or is on a network share. Nothing was written |
+
+## Moved, renamed or copied project
+
+The default `project_id` comes from the project path, so a plain `install` in the new folder gets a new scope. Your provider files keep the old one: nothing is injected and, with `--enforce`, every tool is refused. For each host, in the new folder:
+
+```bash
+aether host uninstall --host claude --json
+```
+
+The report has a `reinstall_with` field, for example `--workspace local --project my-app-1a2b3c4d --role builder --enforce`. Add exactly those flags to the install:
+
+```bash
+aether host install --host claude --workspace local --project my-app-1a2b3c4d --role builder --enforce --json
+```
+
+- **No recognized entry:** `uninstall` exits `6` and its message ends with `reinstall_with`. Copy it, delete `.aether/hosts/<host>.json` and the old Aether hooks by hand, then install with those flags.
+- **Already uninstalled or reinstalled:** the old scope is in the `scope` of your files in `.aether/providers/`. Run `install` with its three values as `--workspace`, `--project` and `--role`, and add `--enforce` if you used it: the provider files do not record that.
+- **A copy that must be independent:** uninstall in the copy, then install with a new `--project` (keep `--enforce` if you want it) and change the `scope` in every file of the copy's `.aether/providers/` to match.
 
 ## Remove by hand
 

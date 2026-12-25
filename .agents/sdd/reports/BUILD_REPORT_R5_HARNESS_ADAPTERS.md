@@ -24,8 +24,8 @@
 | Chunk 3 Codex, Copilot, Antigravity | PASS | E2E nativo `PASS` nos 3 hosts (tabela abaixo). `npm run verify` exit 0, 52 arquivos, 567 testes | ver `git log` |
 | Chunk 4 Convivência | PASS | 14 testes em `host-coexistence.test.ts`, com processos reais do `dist/cli/bin.js`; 6 mutações numa cópia do pacote fizeram os testes falhar. Nenhum defeito em `src/` | ver `git log` |
 | Chunk 5 Entrega | PASS | `npm run verify` exit 0, 55 arquivos, 601 testes; `npm run verify:pack` exit 0, 15/15 grupos; `--install-proof` PASS nos 4 hosts | ver `git log` |
-| Fase 3.5 Validate | BLOCKED | Rodada 1 (`01a24c5`): `BLOCKED`, 79,70. Rodada 2 (`7e7b6d7`): `CONDITIONAL`, 95,23 nas cinco dimensões, todas acima de 90, 26 achados anteriores fechados, 2 MEDIUM e 12 LOW novos. Rodada 3, a última (`33d8397`): `CONDITIONAL`, 96,58, todas as dimensões >= 94, 1 MEDIUM (DEL-R5-18) e 7 LOW abertos. Parada pela seção 8 do GOAL | `VALIDATION_REPORT_R5_HARNESS_ADAPTERS.md` |
-| Fase 4 Ship | NÃO INICIADA | Depende da decisão do usuário (abaixo) | |
+| Fase 3.5 Validate | CONFERÊNCIA EXTRA | Rodada 1 (`01a24c5`): `BLOCKED`, 79,70. Rodada 2 (`7e7b6d7`): `CONDITIONAL`, 95,23 nas cinco dimensões, todas acima de 90, 26 achados anteriores fechados, 2 MEDIUM e 12 LOW novos. Rodada 3, a última (`33d8397`): `CONDITIONAL`, 96,58, todas as dimensões >= 94, 1 MEDIUM (DEL-R5-18) e 7 LOW abertos. Parada pela seção 8 do GOAL | `VALIDATION_REPORT_R5_HARNESS_ADAPTERS.md` |
+| Fase 4 Ship | PENDING | Depende da conferência extra | |
 
 ## Parada: validação não passou em 3 rodadas
 
@@ -34,7 +34,7 @@
 - **Contorno que já existe:** `install` com `--workspace`, `--project` e `--role` iguais aos do `scope` antigo.
 - **Gates em `33d8397`:** `verify` exit 0 (61 arquivos, 750 testes, nenhum pulado), `verify:pack` exit 0 (15/15), `e2e:hosts` exit 0 (4 hosts `PASS`), digests globais iguais.
 - **Decisão do usuário:** (1) autorizar a correção e uma conferência extra, restrita ao DEL-R5-18, ou (2) aceitar o DEL-R5-18 como pendência e liberar a Fase 4.
-- Correção não iniciada, para não alterar o commit validado sem autorização.
+- **Resposta do usuário:** opção 1 (`corrige`). A correção está em "Correção pós-rodada 3 (DEL-R5-18)"; o goal foi retomado.
 
 ## Itens herdados do R3
 
@@ -173,6 +173,17 @@ Os 14 achados da rodada 2 (`ROADMAP_R5_HARNESS_ADAPTERS.md`). `N` = `tests/unit/
 - **Vermelho antes** (contra `7e7b6d7`): 26 falhas e 74 passando nos três arquivos de teste. Os casos (a) e (c) do CODE-R5-16 passam lá, por serem lacuna de teste; falham com o mutante.
 - **Depois:** `typecheck` e `build` limpos; `npx vitest run` com 61 arquivos e 750 testes, todos passando, nenhum pulado.
 - **Lock sob disputa:** 150 rodadas de 6 processos sobre lock órfão (metade com claim órfão): 0 sobreposições, 0 erros crus.
+- **Não refeito:** `verify`, `verify:pack`, `e2e:hosts`; nenhum host real.
+
+## Correção pós-rodada 3 (DEL-R5-18)
+
+Autorizada pelo usuário, com uma conferência extra restrita a este achado (fora do limite de 3 rodadas). `T` = `tests/integration/host-moved-project.test.ts`.
+
+- **Correção (`host-install.ts`):** o relatório do `uninstall` traz `scope`, `enforce` e `reinstall_with`; o erro de projeto movido sem entrada reconhecida repete as flags; `plan` e `install` mandam rodar `uninstall` antes. Exit codes iguais. Guia, `cli.md`, RUNBOOK §6 e §8 e DESIGN atualizados.
+- **Aviso em campo próprio:** as flags saem em `reinstall_with`, não como item de `warnings`, cuja lista exata é fixada em `host-install-remediation.test.ts`.
+- **Manifesto movido hostil:** o schema aceita qualquer string não vazia no escopo; o que não passa em `SCOPE_ID_RE` fica fora do relatório e da mensagem (T "never repeats").
+- **Vermelho antes** (`src` de `f4e819c` em cópia): 38 dos 41 testes de T falham (os 3 de documentação passam com os documentos novos; com os de `f4e819c` falham os 41).
+- **Depois:** `typecheck` e `build` limpos; `npx vitest run` com 62 arquivos e 791 testes, todos passando.
 - **Não refeito:** `verify`, `verify:pack`, `e2e:hosts`; nenhum host real.
 
 ## Rastreabilidade AT -> prova

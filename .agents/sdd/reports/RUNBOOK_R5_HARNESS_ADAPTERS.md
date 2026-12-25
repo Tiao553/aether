@@ -78,14 +78,22 @@ O `agy` se atualiza sozinho.
 
 Os hooks guardam o caminho absoluto de `node` e de `bin.js`. Depois de mover o Aether, atualizar o Node ou trocar de versão: `aether host install --host <id>` (mesmas flags de antes, inclusive `--enforce`). No Codex, aprovar de novo em `/hooks`.
 
-**Projeto movido, renomeado ou copiado:** o manifesto guarda a raiz antiga e deixa de ser confiável (`install` sai com `6`). Na pasta nova:
+**Projeto movido, renomeado ou copiado:** o manifesto guarda a raiz antiga e deixa de ser confiável (`install` sai com `6`). O `project_id` padrão vem do caminho: um `install` sem flags muda o escopo, os arquivos de `.aether/providers/` deixam de valer (nada é injetado) e, com `--enforce`, toda ferramenta é negada. Na pasta nova, para cada host:
 
 ```bash
 aether host uninstall --host <id> --json
-aether host install --host <id>
 ```
 
-O `uninstall` retira só as entradas que o próprio Aether escreveria (aviso `manifest_root_mismatch`), sem restaurar nada do manifesto. Entrada editada por você fica (`modified_entry_kept`): apagar à mão. Se nenhuma for reconhecida, ele sai com `6`: seguir o passo 1 da §8 e apagar o manifesto.
+O relatório traz `reinstall_with`, por exemplo `--workspace local --project orig-7d722c5c --role builder --enforce`. Acrescentar exatamente essas flags ao `install` (o `--enforce` só aparece se a instalação antiga o tinha):
+
+```bash
+aether host install --host <id> <flags de reinstall_with>
+```
+
+O `uninstall` retira só as entradas que o próprio Aether escreveria (aviso `manifest_root_mismatch`), sem restaurar nada do manifesto. Entrada editada por você fica (`modified_entry_kept`): apagar à mão. Se nenhuma for reconhecida, ele sai com `6` e a mensagem termina com `reinstall_with`: **copiar as flags**, seguir o passo 1 da §8, apagar o manifesto e instalar com elas.
+
+- **Já desinstalou (ou reinstalou sem as flags):** o escopo antigo está no campo `scope` dos arquivos de `.aether/providers/`. Rodar `install` com os três valores em `--workspace`, `--project` e `--role`, mais `--enforce` se usava (os providers não registram isso).
+- **Cópia que deve ser independente:** `uninstall` na cópia, `install` com um `--project` novo e ajustar o `scope` de todos os arquivos de `.aether/providers/` da cópia.
 
 ## 7. Rollback
 
@@ -124,7 +132,7 @@ node -e "const fs=require('fs'),p=require('path');const c=JSON.parse(fs.readFile
 
 Este comando **sobrescreve** o arquivo: edições feitas depois do `install` se perdem. Projeto movido: ele recusa; use só o passo 1.
 
-3. Apagar `.aether/hosts/<host>.json`.
+3. Apagar `.aether/hosts/<host>.json`. Se for reinstalar depois, anotar antes `scope` e `enforce` desse arquivo (§6).
 
 Instalação com `--scope user`: os mesmos passos sobre os arquivos globais do host, rodando no home; o manifesto fica em `~/.aether/hosts/`.
 

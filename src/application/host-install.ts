@@ -346,7 +346,11 @@ async function computePlan(target: HostTarget, deps: HostInstallDeps): Promise<P
   const current = readConfig(deps.files, probe.configPath, adapter);
   const previous = await readManifest(probe, adapter, deps);
   if (previous.kind === 'corrupt') {
-    throw operational(`Host manifest is corrupt (${previous.reason}): ${probe.manifestPath}`);
+    const next = previous.moved
+      ? `; the project was moved or renamed: run \`aether host uninstall --host ${adapter.id}\` first, ` +
+        'then install with the flags it reports'
+      : '';
+    throw operational(`Host manifest is corrupt (${previous.reason}): ${probe.manifestPath}${next}`);
   }
   const manifest = previous.kind === 'ok' ? previous.manifest : null;
   const scope = resolveScope(target, deps.files, probe.base, manifest?.scope);
@@ -634,7 +638,26 @@ export interface UninstallReport {
   readonly host: HostId;
   readonly action: 'restored' | 'edited' | 'deleted' | 'manifest_only' | 'not_installed';
   readonly target: string;
+  /** What the removed install recorded, to install the same again; `null` and `false` when unknown. */
+  readonly scope: ScopeRef | null;
+  readonly enforce: boolean;
+  /** Moved project only: the `install` flags that keep the scope and `--enforce`. */
+  readonly reinstall_with: string | null;
   readonly warnings: readonly string[];
+}
+
+/** The scope of a manifest, only if `install` would accept it: a moved manifest is not trusted. */
+function recordedScope(manifest: HostInstallManifest): ScopeRef | null {
+  return Object.values(manifest.scope).every((value) => SCOPE_ID_RE.test(value)) ? manifest.scope : null;
+}
+
+function reinstallFlags(manifest: HostInstallManifest): string | null {
+  const scope = recordedScope(manifest);
+  if (!scope) return null;
+  // A value that starts with `-` is only read as a value in the `--flag=value` form.
+  const flag = (name: string, value: string): string => `--${name}${value.startsWith('-') ? '=' : ' '}${value}`;
+  const flags = [flag('workspace', scope.workspace_id), flag('project', scope.project_id), flag('role', scope.role)];
+  return [...flags, ...(manifest.enforce ? ['--enforce'] : [])].join(' ');
 }
 
 /** The JSON of stored file bytes, or undefined when they are not readable JSON. */
@@ -674,6 +697,9 @@ function removeRecognized(
       host: adapter.id,
       action,
       target: layout.configPath,
+      scope: recordedScope(old),
+      enforce: old.enforce,
+      reinstall_with: reinstallFlags(old),
       warnings: ['manifest_root_mismatch', ...warnings],
     };
   };
@@ -698,8 +724,10 @@ function removeRecognized(
     }
   }
   if (text === current.text) {
+    const flags = reinstallFlags(old);
     throw operational(
-      `Host manifest is corrupt (root mismatch) and ${layout.configPath} holds no entry Aether recognizes; nothing changed.`,
+      `Host manifest is corrupt (root mismatch) and ${layout.configPath} holds no entry Aether recognizes; nothing changed.` +
+        (flags ? ` Note these flags before deleting the manifest, reinstall_with: ${flags}` : ''),
     );
   }
   text = pruneContainers(text, emptied);
@@ -718,11 +746,15 @@ export async function uninstallHost(target: HostTarget, deps: HostInstallDeps): 
   const report = (
     action: UninstallReport['action'],
     warnings: readonly string[] = [],
+    removed?: HostInstallManifest,
   ): UninstallReport => ({
     schema: 'aether.HostUninstallReport/v1',
     host: adapter.id,
     action,
     target: layout.configPath,
+    scope: removed ? recordedScope(removed) : null,
+    enforce: removed?.enforce ?? false,
+    reinstall_with: null,
     warnings,
   });
 
@@ -747,11 +779,11 @@ export async function uninstallHost(target: HostTarget, deps: HostInstallDeps): 
     }
     const { config } = state.manifest;
     const current = readConfig(deps.files, layout.configPath, adapter);
-    const done = (result: UninstallReport): UninstallReport => {
+    const done = (action: UninstallReport['action'], warnings: readonly string[] = []): UninstallReport => {
       deps.files.remove(layout.manifestPath);
-      return result;
+      return report(action, warnings, state.manifest);
     };
-    if (current === null) return done(report('manifest_only', ['config_missing']));
+    if (current === null) return done('manifest_only', ['config_missing']);
 
     const mode = deps.files.mode(layout.configPath);
     const remove = (): void => {
@@ -774,7 +806,7 @@ export async function uninstallHost(target: HostTarget, deps: HostInstallDeps): 
     if (config.exact_restore && sha256(current.bytes) === config.installed_sha256) {
       if (untouched) {
         remove();
-        return done(report('deleted'));
+        return done('deleted');
       }
       if (config.existed_before) {
         const previous = Buffer.from(config.previous_content_base64 ?? '', 'base64');
@@ -785,7 +817,7 @@ export async function uninstallHost(target: HostTarget, deps: HostInstallDeps): 
         // without Git nothing else proves the manifest was written here.
         if (sameDocument(text, previousDocument(previous))) {
           rewrite(previous);
-          return done(report('restored'));
+          return done('restored');
         }
         warnings.push('previous_content_not_restored');
       }
@@ -794,10 +826,10 @@ export async function uninstallHost(target: HostTarget, deps: HostInstallDeps): 
     if (markerIn(text, adapter.id)) warnings.push('modified_entry_kept');
     if (untouched) {
       remove();
-      return done(report('deleted', warnings));
+      return done('deleted', warnings);
     }
     if (text !== current.text) rewrite(Buffer.from(text, 'utf8'));
-    return done(report('edited', warnings));
+    return done('edited', warnings);
   } finally {
     release();
   }

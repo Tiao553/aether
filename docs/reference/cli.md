@@ -338,6 +338,8 @@ aether host uninstall --host <id> [--scope project|user] [--root <dir>]
 
 A JSON error in a host configuration reports line and column only, never the content.
 
+The `uninstall` report carries the `scope` and `enforce` of the install it removed (`null` and `false` for `not_installed`). `reinstall_with` is `null` except for a moved or renamed project, where it holds the `install` flags that keep both, such as `--workspace local --project my-app-1a2b3c4d --role builder --enforce`. Pass them to `install`: the default `project_id` comes from the path, so a plain `install` there changes the scope. If the old manifest holds a scope `install` would not accept, `scope` and `reinstall_with` are `null`.
+
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
 | `--host <id>` | yes, except `detect` and `status` | — | `claude`, `codex`, `copilot` or `antigravity`. |
@@ -371,7 +373,7 @@ The reports are `aether.HostDetectReport/v1`, `aether.HostPlanReport/v1`, `aethe
 | `previous_content_not_restored` | `uninstall` removed only Aether's entries: the saved copy did not match the rest of the file. |
 | `unverified_host_version` | The host is not a proven version. |
 | `enforce_removed` | `install` or `plan` without `--enforce` over an install that had it. |
-| `manifest_root_mismatch` | `uninstall` of a moved project removed the entries it recognized. |
+| `manifest_root_mismatch` | `uninstall` of a moved project removed the entries it recognized. Install again with the flags in `reinstall_with`. |
 
 A manifest is not trusted when Git tracks it, when there is a `.git` folder but Git cannot answer, when a path in it is relative, UNC or under `/proc`, or when it points elsewhere: `plan` and `install` exit `6`, and `uninstall` changes nothing. The one exception is a project that was moved or renamed, where `uninstall` removes only the entries Aether itself would have written and deletes the stale manifest.
 

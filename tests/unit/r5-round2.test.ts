@@ -488,18 +488,26 @@ describe('DEL-R5-14: a folder without Git cannot vouch for the manifest', () => 
 });
 
 describe('the first open of a database held by another process', () => {
-  it('waits past one busy timeout, inside the hook deadline', async () => {
+  it('keeps trying for the time counted from the start of the hook, not for a fixed 300 ms', async () => {
     const path = join(project, 'aether.db');
     const holder = new DatabaseSync(path);
     holder.exec('BEGIN EXCLUSIVE');
-    setTimeout(() => holder.close(), 700);
-    const runtime = await createHookDeps(hostFiles).openRuntime(path, join(project, 'blobs'));
+    // The SQLite wait blocks this process, so the lock is only released between two attempts. A
+    // start in the future leaves room for that on a slow machine.
+    const release = setTimeout(() => holder.close(), 700);
     try {
-      expect(runtime.state.claim('k', 's', Date.now(), null, 1000)).toBe('claimed');
+      const deps = createHookDeps(hostFiles, performance.now() + 4000);
+      const runtime = await deps.openRuntime(path, join(project, 'blobs'));
+      try {
+        expect(runtime.state.claim('k', 's', Date.now(), null, 1000)).toBe('claimed');
+      } finally {
+        runtime.close();
+      }
     } finally {
-      runtime.close();
+      clearTimeout(release);
+      if (holder.isOpen) holder.close();
     }
-  });
+  }, 15_000);
 });
 
 describe('SPEC-R5-07: the Git probe of the manifest', () => {

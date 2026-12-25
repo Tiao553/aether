@@ -68,9 +68,9 @@ function isStale(path: string): boolean {
 
 /**
  * How a file operation fails when contenders race for the same lock: taken, already gone, or (on
- * Windows) delete pending.
+ * Windows) delete pending. A directory in its place is EPERM on Windows and EISDIR on Linux.
  */
-const CONTENTION = new Set(['EEXIST', 'ENOENT', 'EPERM', 'EACCES']);
+const CONTENTION = new Set(['EEXIST', 'ENOENT', 'EPERM', 'EACCES', 'EISDIR']);
 
 /** Removes a lock or claim; false when another process is in the way. */
 function discard(path: string): boolean {

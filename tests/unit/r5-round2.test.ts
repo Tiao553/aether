@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadHostAdapter } from '../../src/adapters/hosts/registry.js';
@@ -486,6 +487,21 @@ describe('DEL-R5-14: a folder without Git cannot vouch for the manifest', () => 
   });
 });
 
+describe('the first open of a database held by another process', () => {
+  it('waits past one busy timeout, inside the hook deadline', async () => {
+    const path = join(project, 'aether.db');
+    const holder = new DatabaseSync(path);
+    holder.exec('BEGIN EXCLUSIVE');
+    setTimeout(() => holder.close(), 700);
+    const runtime = await createHookDeps(hostFiles).openRuntime(path, join(project, 'blobs'));
+    try {
+      expect(runtime.state.claim('k', 's', Date.now(), null, 1000)).toBe('claimed');
+    } finally {
+      runtime.close();
+    }
+  });
+});
+
 describe('SPEC-R5-07: the Git probe of the manifest', () => {
   it('runs with GIT_OPTIONAL_LOCKS=0', async () => {
     await install();
@@ -496,7 +512,7 @@ describe('SPEC-R5-07: the Git probe of the manifest', () => {
     if (process.platform === 'win32') {
       writeFileSync(join(fake, 'git.cmd'), `@>>"%~dp0..\\git.log" echo [%GIT_OPTIONAL_LOCKS%]\r\n@exit /b 1\r\n`);
     } else {
-      writeFileSync(join(fake, 'git'), `#!/bin/sh\necho "[$GIT_OPTIONAL_LOCKS]" >> "$(dirname "$0")/../git.log"\nexit 1\n`);
+      writeFileSync(join(fake, 'git'), `#!/bin/sh\necho "[$GIT_OPTIONAL_LOCKS]" >> "\${0%/*}/../git.log"\nexit 1\n`);
       chmodSync(join(fake, 'git'), 0o755);
     }
     vi.stubEnv('PATH', fake);

@@ -35,6 +35,8 @@ O formato segue [Keep a Changelog 1.1.0](https://keepachangelog.com/pt-BR/1.1.0/
 
 - Caminhos de exemplo incorretos corrigidos nos comandos da documentação (requisição, providers e fixtures).
 - Diagramas que não renderizavam no site do GitHub Pages corrigidos.
+- Hooks simultâneos em um projeto sem banco insistem na abertura até 1 s do início, em vez de cerca de 300 ms; em máquina lenta respondiam neutro com `database is locked`. Encontrado pelo CI depois da validação.
+- No Linux, uma pasta no lugar do lock de instalação passa a contar como lock ocupado (`EISDIR`), como no Windows.
 - Página de arquitetura deixa de afirmar que um teste cobre todos os imports de adaptadores no domínio e na aplicação; hoje ele cobre dois arquivos.
 - Afirmações que atribuíam ao `context admit` funcionalidades exclusivas do `benchmark run` (orçamento proporcional, ranking de relevância, política de artefatos extensos e materializador) corrigidas.
 

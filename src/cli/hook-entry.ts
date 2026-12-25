@@ -15,7 +15,9 @@ import type { HostFiles } from '../ports/host-files.js';
 export const HOOK_DEADLINE_MS = 1500;
 export const HOOK_BUSY_TIMEOUT_MS = 250;
 export const MAX_HOOK_STDIN_BYTES = 10 * 1024 * 1024;
+/** At least this long, and up to `OPEN_RETRY_UNTIL_MS` after the start: the last try still fits the deadline. */
 const OPEN_RETRY_WINDOW_MS = 300;
+const OPEN_RETRY_UNTIL_MS = 1000;
 
 function readStdin(): Promise<Buffer | null> {
   return new Promise((done, reject) => {
@@ -36,7 +38,7 @@ function readStdin(): Promise<Buffer | null> {
   });
 }
 
-async function openRuntime(dbPath: string, blobDir: string): Promise<HookRuntime> {
+async function openRuntime(dbPath: string, blobDir: string, startedAt: number): Promise<HookRuntime> {
   const [sqlite, stateStore, blob, counter, snip, metadata, source, providers] = await Promise.all([
     import('../adapters/sqlite/sqlite-store.js'),
     import('../adapters/sqlite/hook-state-store.js'),
@@ -57,7 +59,7 @@ async function openRuntime(dbPath: string, blobDir: string): Promise<HookRuntime
     }
   };
   // Switching a fresh database to WAL ignores the busy timeout, so a concurrent first run retries.
-  const giveUp = performance.now() + OPEN_RETRY_WINDOW_MS;
+  const giveUp = Math.max(performance.now() + OPEN_RETRY_WINDOW_MS, startedAt + OPEN_RETRY_UNTIL_MS);
   let opened: ReturnType<typeof open> | undefined;
   while (!opened) {
     try {
@@ -95,7 +97,8 @@ async function openRuntime(dbPath: string, blobDir: string): Promise<HookRuntime
   };
 }
 
-export function createHookDeps(files: HostFiles): HookRunDeps {
+/** `startedAt` is on the `performance.now()` clock. */
+export function createHookDeps(files: HostFiles, startedAt = performance.now()): HookRunDeps {
   let validator: Promise<ContractValidator> | undefined;
   return {
     files,
@@ -110,13 +113,14 @@ export function createHookDeps(files: HostFiles): HookRunDeps {
           new contracts.ContractValidator(registry.loadSchemaRegistry(), { eagerCompile: false }),
       )),
     loadProviderFiles: async (dir) => (await import('../adapters/fixture-providers/provider-files.js')).loadProviderFiles(dir),
-    openRuntime,
+    openRuntime: (dbPath, blobDir) => openRuntime(dbPath, blobDir, startedAt),
   };
 }
 
 /** `argv` starts at `hook`, `run`. Ends the process. */
 export async function runHookEntry(argv: readonly string[]): Promise<void> {
   const startMs = Date.now();
+  const startedAt = performance.now();
   // Only the single final write below may reach stdout, whatever a dependency prints.
   const writeStdout = process.stdout.write.bind(process.stdout);
   process.stdout.write = () => true;
@@ -248,7 +252,7 @@ export async function runHookEntry(argv: readonly string[]): Promise<void> {
       enforce: values.enforce,
       nodePath: process.execPath,
       binPath,
-      deps: createHookDeps(hostFiles),
+      deps: createHookDeps(hostFiles, startedAt),
       onClaimed: (release) => {
         abandon = release;
       },

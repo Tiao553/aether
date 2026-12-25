@@ -839,7 +839,7 @@ Desempenho: processo novo por evento, até 3 tentativas, limite 500 ms. O CI rod
 | Erro | Tratamento | Retry |
 |------|------------|-------|
 | stdin vazio, inválido, > 10 MiB | neutro, exit 0 | não |
-| DB ocupado | busy 250 ms → neutro | não |
+| DB ocupado | busy 250 ms → neutro | só na abertura, até 1 s do início do hook |
 | Lease ocupado | espera 600 ms → neutro | sim, limitado |
 | Provider inválido | sem injeção | não |
 | Autorização ilegível | não nega; registra | não |

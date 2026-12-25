@@ -58,7 +58,7 @@ No PowerShell: `Get-Content .aether/telemetry/hooks.ndjson -Tail 20`.
 
 ## 4. Banco travado
 
-O hook espera 250 ms pelo lock. Se não conseguir, responde neutro (exit `0`) e registra o erro (`database is locked` ou `commit_failed`) em `stderr` e na telemetria, que não depende do SQLite.
+O hook espera 250 ms por lock e, ao abrir o banco, repete a tentativa até 1 s depois de iniciar. Se não conseguir, responde neutro (exit `0`) e registra o erro (`database is locked` ou `commit_failed`) em `stderr` e na telemetria, que não depende do SQLite.
 
 1. Fechar o processo que segura o banco (outra sessão, cliente SQLite, `aether` em execução longa).
 2. O próximo evento funciona sem intervenção. Não apagar `aether.db-wal` nem `aether.db-shm` com processos abertos.

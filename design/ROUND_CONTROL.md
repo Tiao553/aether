@@ -53,7 +53,7 @@ Legenda de status: `PENDING` | `READY_FOR_DEFINE` | `READY_FOR_DESIGN` | `READY_
 | **R4** | `R4-CONTINUITY-TELEMETRY` | Onda 1 (MVP) | `AE-07`, `AE-08` | `R2` `PASS` | `PASS (15/15)` | `PASS` | `PASS` | `97.55 / 97.02 / 96.00 / 96.93 (PASS)` | `PASS` | `SHIPPED` | `r4-continuity-telemetry` / `v0.4.0-r4` (`master`) |
 | **R4.1** | `R4.1-CORE-HARDENING-ADAPTIVE-CONTEXT` | Onda 1.5 (Hardening) | `GAP-01..06`, Seções 8–10, `BL-R4-01/02/12/15` | `R4` `PASS` | `PASS (15/15)` | `PASS` | `PASS` | `97.53 / 99.50 / 98.00 / 98.63 (PASS)` | `PASS` | `SHIPPED` | `r4.1-core-hardening-adaptive-context` / `v0.4.1-r4.1` (`master`) |
 | **R3** | `R3-CTX-DATA-PLANE` | Onda 2 | `AE-03`, saldo `BL-R2-*` / `BL-R4-*` / `BL-R41-01` | `R4.1` `PASS` | `PASS (15/15)` | `PASS` | `PASS` | `96.90 / 96.50 / 95.00 / 96.61 (PASS)` | `PASS` | `SHIPPED` | `r3-ctx-data-plane` / `v0.5.0-r3` (`master`) |
-| **R5** | `R5-HARNESS-ADAPTERS` | Onda 2 | Olimpo `F2` / `F4`, Seção 8 v0.4 | `R4` `PASS` + `R3` `PASS` | `PENDING` | `PENDING` | `PENDING` | `- / - / - / -` | `PENDING` | `READY_FOR_DEFINE` | `-` |
+| **R5** | `R5-HARNESS-ADAPTERS` | Onda 2 | Olimpo `F2` / `F4`, Seção 8 v0.4 | `R4` `PASS` + `R3` `PASS` | `PASS (14/15)` | `PASS` | `PASS` | `98 / 94 / 97.4 / 96.58 (CONDITIONAL, rodada 3)` | `PENDING` | `BLOCKED` | branch `r5-harness-adapters` |
 
 ---
 

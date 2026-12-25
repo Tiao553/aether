@@ -6,14 +6,29 @@
 |-----------|-------|
 | Feature | R5-HARNESS-ADAPTERS |
 | Generated At | 2026-12-24 |
-| Current Score | 95,23/100 (cinco dimensões); 94,80 (três crews), SHA `7e7b6d7` |
+| Current Score | 96,58/100 (cinco dimensões); 96,45 (três crews), SHA `33d8397` |
 | Target Score | 5 dimensões >= 90, zero MEDIUM |
-| Current Verdict | CONDITIONAL (rodada 2) |
+| Current Verdict | CONDITIONAL (rodada 3, a última); goal parado pela seção 8 do GOAL |
 | Related Validation | `VALIDATION_REPORT_R5_HARNESS_ADAPTERS.md` |
 
-## Rodada 2
+## Rodada 3 (aberto)
 
-14 achados abertos: 2 MEDIUM, 12 LOW. Ordem: MEDIUM; depois os LOW de segurança, requisito, robustez, texto e testes. Itens 3 e 5 mexem em `isGitTracked` (junto com o 14); 4, 6 e 14 no leitor de providers; 2 e 9 na mesma linha de `enforce_active`: não paralelizar esses grupos.
+8 itens: 1 MEDIUM, 7 LOW. Não há rodada 4 prevista: antes de corrigir, o usuário decide entre autorizar a correção do item 1 com uma conferência extra ou aceitar o risco e liberar a Fase 4. Os itens 3, 4 e 5 tocam `host-install.ts`; 5 e 4, `git-tracking.ts`; 6 e 7, `host-files.ts`: não paralelizar cada grupo.
+
+| # | Pri. | Achado | Arquivos | Critério de pronto |
+|---|------|--------|----------|--------------------|
+| 1 | P2 | DEL-R5-18 | `RUNBOOK` §6; `docs/guides/agent-hosts.md` (Troubleshooting); `host-install.ts` (relatório do `uninstall`, se for por código) | Seguindo só o texto: instalar com `--enforce`, autorização `active`, renomear, desinstalar e reinstalar mantém o mesmo `scope` e o `enforce`; `SessionStart` injeta e `PreToolUse` não nega. Teste que executa esse roteiro e falha em `33d8397` |
+| 2 | P3 | CODE-R5-21 | `tests/unit/` | Os três mutantes (marcar `omitted:` sem anúncio; sem prioridade para `authorization`; sem prazo de leitura) fazem um teste falhar |
+| 3 | P3 | CODE-R5-19 (= SPEC-R5-12) | `host-install.ts`; `provider-files.ts` | 101 arquivos sem `--enforce`: `status` traz `provider_files_over_limit`. Arquivos não lidos por tempo aparecem na telemetria |
+| 4 | P3 | DEL-R5-20 (= SPEC-R5-13) | `host-install.ts`; `git-tracking.ts` | Sem `git` no PATH: a mensagem diz "não verificável" e o que fazer; o primeiro `install` avisa ou recusa antes de escrever |
+| 5 | P3 | DEL-R5-19 (inclui CODE-R5-20) | `host-install.ts`; `git-tracking.ts` | `root: /./proc/self/cwd` é recusado; com `GIT_DIR`, `GIT_LITERAL_PATHSPECS` ou `GIT_INDEX_FILE` alheios, manifesto rastreado segue `tracked` |
+| 6 | P3 | CODE-R5-18 | `host-files.ts` | Pasta sem permissão de escrita: o erro nomeia a permissão, não "another host operation"; corrida do lock continua sem erro cru |
+| 7 | P3 | CODE-R5-14 (resíduo) | `host-files.ts` | Um concorrente não apaga claim alheio (teste com a concorrência injetada), ou comentário corrigido e risco aceito no BUILD_REPORT |
+| 8 | P3 | SPEC-R5-11 | `DESIGN` linha 445 | A frase sobre `host_binary_changed` concorda com a linha 478 |
+
+## Rodada 2 (histórico: 13 fechados; CODE-R5-14 parcial, reaberto no item 7 acima)
+
+14 achados na época: 2 MEDIUM, 12 LOW. Ordem: MEDIUM; depois os LOW de segurança, requisito, robustez, texto e testes. Itens 3 e 5 mexem em `isGitTracked` (junto com o 14); 4, 6 e 14 no leitor de providers; 2 e 9 na mesma linha de `enforce_active`: não paralelizar esses grupos.
 
 | # | Pri. | Achado | Arquivos | Comportamento exigido | Teste que tem de falhar em `7e7b6d7` |
 |---|------|--------|----------|-----------------------|--------------------------------------|
@@ -32,12 +47,12 @@
 | 13 | P3 | CODE-R5-16 | `tests/unit/` | (a) terceiro item muda e o aviso do item gigante não se repete; (b) revogação com arquivo quebrado (item 1); (c) retomada com o `.takeover` já tomado. | (b) falha em `7e7b6d7`. (a) e (c) são lacuna de teste: o código atual passa; têm de falhar com o mutante (nunca gravar `omitted:`; tirar o claim). |
 | 14 | P3 | CODE-R5-17 | `src/cli/provider-files.ts`, `src/adapters/fixture-providers/`, `src/cli/commands/host.ts` | Um leitor em `adapters/` com política de erro injetada; consulta ao Git em um adapter. Sem mudar comportamento. | Teste de arquitetura: nem `provider-files.ts` importa `node:fs` nem `commands/host.ts` monta argumentos do git. Falha hoje. |
 
-### Antes da rodada 3 (a última)
+### Antes da rodada 3 (cumprido; LOW restantes listados acima)
 
-- [ ] Itens 1 e 2 corrigidos, com teste vermelho antes e verde depois (bastam para tirar os MEDIUM).
-- [ ] LOW: corrigir ou levar ao backlog do SHIPPED, dizendo qual.
-- [ ] `npm run verify`, `npm run verify:pack` e `npm run e2e:hosts` no mesmo SHA, um depois do outro.
-- [ ] BUILD_REPORT atualizado.
+- [x] Itens 1 e 2 corrigidos, com teste vermelho antes e verde depois (bastam para tirar os MEDIUM).
+- [x] LOW: corrigir ou levar ao backlog do SHIPPED, dizendo qual.
+- [x] `npm run verify`, `npm run verify:pack` e `npm run e2e:hosts` no mesmo SHA, um depois do outro.
+- [x] BUILD_REPORT atualizado.
 
 ## Rodada 1 (histórico: os 24 itens estão fechados)
 
@@ -78,8 +93,8 @@ P1 = CRITICAL/HIGH; P2 = MEDIUM; P3 = LOW (podem ir para o backlog do SHIPPED). 
 
 ### Antes da rodada 2
 
-- [ ] Itens 1 a 14 corrigidos, cada um com o teste vermelho antes e verde depois.
-- [ ] `npm run verify` e `npm run verify:pack` sozinhos, um depois do outro, no mesmo SHA.
-- [ ] `npm run e2e:hosts`: tentar uma execução única dos 4 hosts (obrigatória no commit final).
-- [ ] BUILD_REPORT atualizado (desvios e rastreabilidade do AT-533 e AT-541).
-- [ ] Voltam as três crews: todas têm achados abertos.
+- [x] Itens 1 a 14 corrigidos, cada um com o teste vermelho antes e verde depois.
+- [x] `npm run verify` e `npm run verify:pack` sozinhos, um depois do outro, no mesmo SHA.
+- [x] `npm run e2e:hosts`: tentar uma execução única dos 4 hosts (obrigatória no commit final).
+- [x] BUILD_REPORT atualizado (desvios e rastreabilidade do AT-533 e AT-541).
+- [x] Voltam as três crews: todas têm achados abertos.

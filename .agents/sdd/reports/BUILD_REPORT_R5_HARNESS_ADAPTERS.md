@@ -24,8 +24,17 @@
 | Chunk 3 Codex, Copilot, Antigravity | PASS | E2E nativo `PASS` nos 3 hosts (tabela abaixo). `npm run verify` exit 0, 52 arquivos, 567 testes | ver `git log` |
 | Chunk 4 Convivência | PASS | 14 testes em `host-coexistence.test.ts`, com processos reais do `dist/cli/bin.js`; 6 mutações numa cópia do pacote fizeram os testes falhar. Nenhum defeito em `src/` | ver `git log` |
 | Chunk 5 Entrega | PASS | `npm run verify` exit 0, 55 arquivos, 601 testes; `npm run verify:pack` exit 0, 15/15 grupos; `--install-proof` PASS nos 4 hosts | ver `git log` |
-| Fase 3.5 Validate | EM CURSO | Rodada 1 (`01a24c5`): `BLOCKED`, 79,70. Rodada 2 (`7e7b6d7`): `CONDITIONAL`, 95,23 nas cinco dimensões, todas acima de 90, 26 achados anteriores fechados, 2 MEDIUM e 12 LOW novos | `VALIDATION_REPORT_R5_HARNESS_ADAPTERS.md` |
-| Fase 4 Ship | PENDING | | |
+| Fase 3.5 Validate | BLOCKED | Rodada 1 (`01a24c5`): `BLOCKED`, 79,70. Rodada 2 (`7e7b6d7`): `CONDITIONAL`, 95,23 nas cinco dimensões, todas acima de 90, 26 achados anteriores fechados, 2 MEDIUM e 12 LOW novos. Rodada 3, a última (`33d8397`): `CONDITIONAL`, 96,58, todas as dimensões >= 94, 1 MEDIUM (DEL-R5-18) e 7 LOW abertos. Parada pela seção 8 do GOAL | `VALIDATION_REPORT_R5_HARNESS_ADAPTERS.md` |
+| Fase 4 Ship | NÃO INICIADA | Depende da decisão do usuário (abaixo) | |
+
+## Parada: validação não passou em 3 rodadas
+
+- **Regra:** seção 8 do GOAL. Estado do goal: `BLOCKED`. Nenhum merge, tag ou arquivamento foi feito; `master` continua sem o R5.
+- **O que falta:** só o DEL-R5-18 (MEDIUM). O procedimento de projeto movido (RUNBOOK §6 e guia) manda `uninstall` + `install`; o `project_id` padrão vem do caminho, então muda. A injeção para sem aviso e, com `--enforce`, toda ferramenta é negada. Reproduzido pela DeliveryCrew, pela CouncilCrew e pelo orquestrador (`orig-7d722c5c` -> `renamed-17cd0f08`).
+- **Contorno que já existe:** `install` com `--workspace`, `--project` e `--role` iguais aos do `scope` antigo.
+- **Gates em `33d8397`:** `verify` exit 0 (61 arquivos, 750 testes, nenhum pulado), `verify:pack` exit 0 (15/15), `e2e:hosts` exit 0 (4 hosts `PASS`), digests globais iguais.
+- **Decisão do usuário:** (1) autorizar a correção e uma conferência extra, restrita ao DEL-R5-18, ou (2) aceitar o DEL-R5-18 como pendência e liberar a Fase 4.
+- Correção não iniciada, para não alterar o commit validado sem autorização.
 
 ## Itens herdados do R3
 
